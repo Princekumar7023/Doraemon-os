@@ -5,6 +5,9 @@
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
 
+// The first test compiles every route, which takes longer than 5 s on a cold Jest cache.
+jest.setTimeout(30_000);
+
 process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://dummy.supabase.invalid';
 process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'sb_publishable_dummy';
 

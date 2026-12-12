@@ -1,0 +1,100 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+
+import { supabase } from '@/lib/supabase';
+
+import type { Transaction } from './logic';
+import type { ParsedEntry } from './validators';
+
+/** The id is chosen on the phone before the first attempt, so a retry cannot save twice. */
+export type NewEntry = ParsedEntry & { id: string };
+export type NewTransactions = { entries: NewEntry[]; source: Transaction['source'] };
+
+const KEY = ['transactions'] as const;
+const COLUMNS = 'id, kind, amount, category, note, occurred_on, source';
+const WRITE = { mutationKey: KEY, scope: { id: 'transactions' } };
+
+// Newest first, so a cap only ever cuts the oldest rows.
+const MAX_ROWS = 1000;
+
+async function fetchTransactions(): Promise<Transaction[]> {
+  const { data, error } = await supabase
+    .from('transactions')
+    .select(COLUMNS)
+    .is('deleted_at', null)
+    .order('occurred_on', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(MAX_ROWS);
+  if (error) throw error;
+  return data as Transaction[];
+}
+
+export function useTransactions() {
+  return useQuery({ queryKey: KEY, queryFn: fetchTransactions });
+}
+
+/** Changes the cached list, if it has been loaded. */
+function edit(client: QueryClient, change: (rows: Transaction[]) => Transaction[]) {
+  client.setQueryData<Transaction[]>(KEY, (rows) => rows && change(rows));
+}
+
+// Reload from the server after the last pending write; earlier ones would bring back old rows.
+function reloadWhenIdle(client: QueryClient) {
+  if (client.isMutating({ mutationKey: KEY }) === 1) {
+    void client.invalidateQueries({ queryKey: KEY });
+  }
+}
+
+export function useAddTransactions() {
+  const client = useQueryClient();
+  const toRows = ({ entries, source }: NewTransactions): Transaction[] =>
+    entries.map(({ id, kind, amount, category, note, date }) => ({
+      id,
+      kind,
+      amount,
+      category,
+      note,
+      occurred_on: date,
+      source,
+    }));
+
+  return useMutation({
+    ...WRITE,
+    // One statement, so either every entry is saved or none is.
+    mutationFn: async (input: NewTransactions) => {
+      const { error } = await supabase.from('transactions').upsert(toRows(input), { onConflict: 'id' });
+      if (error) throw error;
+    },
+    onMutate: () => client.cancelQueries({ queryKey: KEY }),
+    onSuccess: (_data, input) => {
+      const added = toRows(input);
+      const ids = new Set(added.map((row) => row.id));
+      edit(client, (rows) => [...added, ...rows.filter((row) => !ids.has(row.id))]);
+    },
+    onSettled: () => reloadWhenIdle(client),
+  });
+}
+
+/** Soft delete: the row stays in the database with `deleted_at` set. */
+export function useDeleteTransaction() {
+  const client = useQueryClient();
+  return useMutation({
+    ...WRITE,
+    mutationFn: async (row: Transaction) => {
+      // Asking for the row back makes "nothing was updated" an error, not a silent success.
+      const { error } = await supabase
+        .from('transactions')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', row.id)
+        .select('id')
+        .single();
+      if (error) throw error;
+    },
+    onMutate: async (row) => {
+      await client.cancelQueries({ queryKey: KEY });
+      edit(client, (rows) => rows.filter((r) => r.id !== row.id));
+    },
+    onError: (_error, row) =>
+      edit(client, (rows) => [...rows.filter((r) => r.id !== row.id), row]),
+    onSettled: () => reloadWhenIdle(client),
+  });
+}

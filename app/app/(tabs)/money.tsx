@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { MoneyScreen } from '@/features/money/MoneyScreen';
 
-export default function MoneyScreen() {
-  return <Placeholder title="Money" />;
-}
+export default MoneyScreen;
