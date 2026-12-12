@@ -105,10 +105,12 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 **Interfaces:** `secureStorage` (get/set/remove over `expo-secure-store`, chunking values over 2000 bytes); `supabase` client (session in `secureStorage`, auto refresh); `AuthProvider` + `useAuth(): { status: 'loading'|'signedOut'|'signedIn'; session; signIn(email, password): Promise<{error: string|null}>; signOut(): Promise<void> }`; dates helpers from the shared names above; `CATEGORIES: { expense: readonly string[]; income: readonly string[] }` from Global Constraints.
 
-- [ ] **Step 1: Write failing tests.** `dates`: `todayIST(new Date('2026-12-11T19:00:00Z'))` is `'2026-12-12'`; `todayIST(new Date('2026-12-11T18:29:00Z'))` is `'2026-12-11'`; `istDayRange('2026-12-12')` equals `{ from: '2026-12-11T18:30:00.000Z', to: '2026-12-12T18:30:00.000Z' }`; `formatINR(1234.5)` is `'₹1,234.50'`. `auth`: no session → `'signedOut'`; on `SIGNED_OUT` event the query cache is cleared; bad password returns `{ error: 'Invalid email or password' }`. `shell`: tab labels are exactly `Home, Tasks, Money, Assistant, More`; the More screen lists `Notes, Health, Habits, Focus, Learn, News, Mail, Settings`; the shell renders with the network offline without throwing.
-- [ ] **Step 2: Implement.** Sign-in screen has email and password only, no signup link. Tabs are placeholders for now except sign-out in Settings stub.
-- [ ] **Step 3: Verify:** `cd app && npm test && npm run typecheck` → PASS.
-- [ ] **Step 4: Commit** `feat(app): auth, tab shell, IST date helpers`
+- [x] **Step 1: Write failing tests.** `dates`: `todayIST(new Date('2026-12-11T19:00:00Z'))` is `'2026-12-12'`; `todayIST(new Date('2026-12-11T18:29:00Z'))` is `'2026-12-11'`; `istDayRange('2026-12-12')` equals `{ from: '2026-12-11T18:30:00.000Z', to: '2026-12-12T18:30:00.000Z' }`; `formatINR(1234.5)` is `'₹1,234.50'`. `auth`: no session → `'signedOut'`; on `SIGNED_OUT` event the query cache is cleared; bad password returns `{ error: 'Invalid email or password' }`. `shell`: tab labels are exactly `Home, Tasks, Money, Assistant, More`; the More screen lists `Notes, Health, Habits, Focus, Learn, News, Mail, Settings`; the shell renders with the network offline without throwing.
+- [x] **Step 2: Implement.** Sign-in screen has email and password only, no signup link. Tabs are placeholders for now except sign-out in Settings stub.
+- [x] **Step 3: Verify:** `cd app && npm test && npm run typecheck` → PASS.
+- [x] **Step 4: Commit** `feat(app): auth, tab shell, IST date helpers`
+
+- **Done as built:** `app/app/more/` has `_layout.tsx` and one placeholder per More screen (later tasks replace them; `settings.tsx` holds the sign-out stub), listed in `app/src/lib/more-screens.ts`. Tabs come from `expo-router/js-tabs`. The app opens from the stored session, so it stays signed in when it starts offline.
 
 ---
 
