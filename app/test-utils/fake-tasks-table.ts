@@ -1,0 +1,112 @@
+/**
+ * In-memory stand-in for `supabase.from('tasks')`, covering only the calls the app makes.
+ * No network and no Supabase project. A hard delete throws, so any test would catch one.
+ */
+export type FakeRow = {
+  id: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  priority: number;
+  done_at: string | null;
+  deleted_at: string | null;
+};
+
+type Op = 'select' | 'insert' | 'update';
+type Call = { op: Op; payload?: Record<string, unknown>; filters: [string, unknown][] };
+
+export function createFakeTasksTable() {
+  let nextId = 0;
+  const table = {
+    rows: [] as FakeRow[],
+    calls: [] as Call[],
+    /** Set to make every request fail, as it does when the phone is offline. */
+    error: null as { message: string } | null,
+
+    add(row: Partial<FakeRow> & { title: string }): FakeRow {
+      const full: FakeRow = {
+        id: `task-${++nextId}`,
+        notes: null,
+        due_at: null,
+        priority: 2,
+        done_at: null,
+        deleted_at: null,
+        ...row,
+      };
+      table.rows.push(full);
+      return full;
+    },
+
+    reset() {
+      table.rows = [];
+      table.calls = [];
+      table.error = null;
+      nextId = 0;
+    },
+
+    writes: () => table.calls.filter((call) => call.op !== 'select'),
+
+    from(name: string) {
+      if (name !== 'tasks') throw new Error(`Unexpected table: ${name}`);
+      const call: Call = { op: 'select', filters: [] };
+      let single = false;
+
+      const run = () => {
+        table.calls.push(call);
+        if (table.error) return { data: null, error: table.error };
+
+        const matches = (row: FakeRow) =>
+          call.filters.every(([column, value]) => row[column as keyof FakeRow] === value);
+        let found: FakeRow[];
+        if (call.op === 'insert') {
+          found = [table.add(call.payload as { title: string })];
+        } else {
+          found = table.rows.filter(matches);
+          if (call.op === 'update') found.forEach((row) => Object.assign(row, call.payload));
+        }
+
+        const data = found.map((row) => ({ ...row }));
+        if (!single) return { data, error: null };
+        return data.length === 1
+          ? { data: data[0], error: null }
+          : { data: null, error: { message: 'no rows' } };
+      };
+
+      const filter = (column: string, value: unknown) => {
+        call.filters.push([column, value]);
+        return query;
+      };
+      const query = {
+        select: () => query,
+        insert(payload: Record<string, unknown>) {
+          call.op = 'insert';
+          call.payload = payload;
+          return query;
+        },
+        update(payload: Record<string, unknown>) {
+          call.op = 'update';
+          call.payload = payload;
+          return query;
+        },
+        delete(): never {
+          throw new Error('Hard delete is not allowed: set deleted_at instead');
+        },
+        eq: filter,
+        is: filter,
+        order: () => query,
+        single() {
+          single = true;
+          return query;
+        },
+        then<A, B>(
+          resolve: (value: ReturnType<typeof run>) => A,
+          reject?: (reason: unknown) => B,
+        ) {
+          return Promise.resolve().then(run).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+  return table;
+}

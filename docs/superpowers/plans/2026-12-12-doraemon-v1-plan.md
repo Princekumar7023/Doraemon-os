@@ -143,10 +143,12 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 **Interfaces:** `type Task = { id: string; title: string; notes: string|null; due_at: string|null; priority: 1|2|3; done_at: string|null }`; `isDueToday(task: Task, today: string): boolean` (compares the IST date of `due_at`); `sortTasks(tasks: Task[]): Task[]` (not done first, then priority 1 before 3, then earlier `due_at`, no-due last); hooks `useTasks(filter: 'all'|'today'|'done')`, `useCreateTask()`, `useToggleTask()`, `useDeleteTask()` (soft delete sets `deleted_at`). Priority 1 is high.
 
-- [ ] **Step 1: Write failing tests:** `isDueToday` for `due_at '2026-12-11T19:00:00Z'` and today `'2026-12-12'` is true (00:30 IST); for `'2026-12-11T18:00:00Z'` is false; no `due_at` is false; `sortTasks` orders `[done p1, open p3 no-due, open p1 due tomorrow, open p1 due today]` into open p1 due today, open p1 due tomorrow, open p3 no-due, done p1.
-- [ ] **Step 2: Implement** screens: list with Today/All/Done filter, add form (title, due date and time picker, priority), tap to toggle, swipe or button to delete.
+- [x] **Step 1: Write failing tests:** `isDueToday` for `due_at '2026-12-11T19:00:00Z'` and today `'2026-12-12'` is true (00:30 IST); for `'2026-12-11T18:00:00Z'` is false; no `due_at` is false; `sortTasks` orders `[done p1, open p3 no-due, open p1 due tomorrow, open p1 due today]` into open p1 due today, open p1 due tomorrow, open p3 no-due, done p1.
+- [x] **Step 2: Implement** screens: list with Today/All/Done filter, add form (title, due date and time picker, priority), tap to toggle, swipe or button to delete.
 - [ ] **Step 3: Verify:** `cd app && npm test` → PASS; on the dev build, a created task appears and survives app restart.
-- [ ] **Step 4: Commit** `feat(tasks): task list with today filter and priorities`
+- [x] **Step 4: Commit** `feat(tasks): task list with today filter and priorities`
+
+- **Done as built:** Step 3 stays unticked until Prince does the on-phone check (`npm test` passes). Date and time use `@expo/ui/community/datetime-picker` (no new dependency); the digits picked are always read as IST. Delete is a button with a confirm dialog. The screen opens on All; a task added from Today gets today's date. A date without a time is stored as 00:00 IST and shown as a date only. New shared hook `app/src/lib/useToday.ts` (IST today that rolls over while the app is open). Screen tests are in `app/__tests__/tasks-screen.test.tsx`, with a fake table in `app/test-utils/`.
 
 ---
 
