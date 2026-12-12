@@ -7,6 +7,7 @@ import { Alert, type AlertButton } from 'react-native';
 import HomeTab from '../app/(tabs)/index';
 import NotesRoute from '../app/more/notes';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
+import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
 
 const mockTable = createFakeNotesTable();
 jest.mock('@/lib/supabase', () => ({
@@ -152,7 +153,7 @@ describe('list', () => {
   it('keeps the note and says so when deleting fails', async () => {
     mockTable.add({ id: 'a', title: 'stays' });
     await renderNotes();
-    mockTable.error = { message: 'offline' };
+    mockTable.error = NETWORK_ERROR;
 
     await press('delete-a');
     await answerAlert('Delete');
@@ -247,6 +248,19 @@ describe('editor', () => {
     await press('save-note');
     await waitFor(() => expect(editor()).toBeNull());
     expect(mockTable.rows).toMatchObject([{ title: 'T', body: 'long thought', folder: 'Work' }]);
+  });
+
+  it('does not blame the internet when the server refuses a note', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderNotes();
+    await press('new-note');
+    await type('note-body', 'long thought');
+    mockTable.error = DENIED_ERROR;
+    await press('save-note');
+
+    await waitFor(() => expect(screen.getByTestId('note-error')).toHaveTextContent(/code 42501/));
+    expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
+    expect(value('note-body')).toBe('long thought');
   });
 
   it('does not duplicate when the reply was lost and the text was then changed', async () => {
@@ -365,6 +379,19 @@ describe('quick capture', () => {
     await waitFor(() => expect(sheet()).toBeNull());
     expect(mockTable.writes()).toHaveLength(1);
     expect(mockTable.rows).toHaveLength(1);
+  });
+
+  it('does not blame the internet when the server refuses a quick capture', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderNotes();
+    await open();
+    await type('capture-text', 'remember this');
+    mockTable.error = DENIED_ERROR;
+    await press('capture-save');
+
+    await waitFor(() => expect(screen.getByTestId('capture-error')).toHaveTextContent(/code 42501/));
+    expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
+    expect(value('capture-text')).toBe('remember this');
   });
 
   it('keeps the text when saving fails, and a retry does not duplicate', async () => {

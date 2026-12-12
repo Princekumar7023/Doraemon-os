@@ -14,6 +14,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDay } from '@/features/tasks/logic';
 import { formatINR } from '@/lib/dates';
+import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
 
@@ -85,9 +86,15 @@ export function MoneyScreen() {
         onManual={() => setEditing({ drafts: [blankDraft(today)], source: 'manual', skipped: 0 })}
       />
 
-      {remove.isError && <Banner>Delete nahi hua. Internet check karo.</Banner>}
+      {remove.isError && (
+        <Banner>
+          {failureText(remove.error, 'Delete nahi hua.', 'Delete nahi hua. Internet check karo.')}
+        </Banner>
+      )}
       {list.isError && rows && (
-        <Banner tone="offline">Refresh nahi hua. Neeche kheench ke dobara try karo.</Banner>
+        <Banner tone={failureKind(list.error) === 'network' ? 'offline' : 'warning'}>
+          Refresh nahi hua. Neeche kheench ke dobara try karo.
+        </Banner>
       )}
     </View>
   );

@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Banner } from '@/components/ui/Banner';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
+import { failureText } from '@/lib/errors';
 import { space } from '@/theme/theme';
 
 import {
@@ -73,7 +74,11 @@ export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
       }}>
       {save.isError && (
         <Banner testID="note-error">
-          Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.
+          {failureText(
+            save.error,
+            'Save nahi hua. Aapka text yahin safe hai.',
+            'Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.',
+          )}
         </Banner>
       )}
       {problem === 'too-long' && <Banner>{tooLongMessage(body.length)}</Banner>}

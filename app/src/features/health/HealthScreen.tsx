@@ -15,6 +15,7 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { color, motion, space } from '@/theme/theme';
 
@@ -182,7 +183,11 @@ export function HealthScreen() {
       )}
       {failedWater && (
         <Banner testID="water-error">
-          Paani save nahi hua. Internet check karke dobara dabao.
+          {failureText(
+            addWater.error,
+            'Paani save nahi hua.',
+            'Paani save nahi hua. Internet check karke dobara dabao.',
+          )}
         </Banner>
       )}
       {savedMl !== null && (
@@ -208,10 +213,18 @@ export function HealthScreen() {
         <Banner tone="warning">Goal load nahi hua, abhi default goal dikh raha hai.</Banner>
       )}
       {(removeWater.isError || removeMeal.isError) && (
-        <Banner>Delete nahi hua. Internet check karo.</Banner>
+        <Banner>
+          {failureText(
+            removeWater.error ?? removeMeal.error,
+            'Delete nahi hua.',
+            'Delete nahi hua. Internet check karo.',
+          )}
+        </Banner>
       )}
       {failed && entries.length > 0 && (
-        <Banner tone="offline">Refresh nahi hua. Neeche kheench ke dobara try karo.</Banner>
+        <Banner tone={failureKind(water.error ?? meals.error) === 'network' ? 'offline' : 'warning'}>
+          Refresh nahi hua. Neeche kheench ke dobara try karo.
+        </Banner>
       )}
       {entries.length > 0 && (
         <AppText variant="label" tone="text2" style={styles.heading}>

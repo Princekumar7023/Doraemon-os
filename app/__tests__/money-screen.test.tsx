@@ -8,6 +8,7 @@ import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } 
 
 import MoneyTab from '../app/(tabs)/money';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
+import { DENIED_ERROR } from '../test-utils/errors';
 
 const mockTable = createFakeTransactionsTable();
 jest.mock('@/lib/supabase', () => ({
@@ -247,6 +248,20 @@ describe('adding by text', () => {
     await press('confirm-entries');
     await waitFor(() => expect(preview()).toBeNull());
     expect(mockTable.rows).toHaveLength(3);
+  });
+
+  it('does not blame the internet when the server refuses the entries', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    aiReturns(THREE);
+    await renderScreen();
+    await parse('three things');
+    await waitFor(() => expect(preview()).toBeOnTheScreen());
+    mockTable.error = DENIED_ERROR;
+    await press('confirm-entries');
+
+    await waitFor(() => expect(screen.getByTestId('save-error')).toHaveTextContent(/code 42501/));
+    expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
+    expect(value('entry-amount-0')).toBe('120');
   });
 
   it('lets the preview be edited and entries removed', async () => {

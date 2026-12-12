@@ -18,7 +18,7 @@ export type FakeTransaction = {
 
 type Op = 'select' | 'upsert' | 'update';
 type Call = { op: Op; payload?: unknown; filters: [string, unknown][] };
-type Failure = { message: string };
+type Failure = { message: string; code?: string };
 
 const violation = (row: FakeTransaction): string | null => {
   if (!['manual', 'ai'].includes(row.source)) return 'transactions_source_check';

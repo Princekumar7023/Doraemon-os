@@ -7,6 +7,7 @@ import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AiError, AiOfflineError, callAi } from '@/lib/ai';
+import { failureText } from '@/lib/errors';
 import { color, size, space, stroke } from '@/theme/theme';
 
 import { parseCalories } from './logic';
@@ -111,7 +112,11 @@ export function MealEntry() {
 
   const saveError = add.isError && (
     <Banner testID="meal-save-error">
-      Save nahi hua. Jo likha woh safe hai; internet check karke dobara dabao.
+      {failureText(
+        add.error,
+        'Save nahi hua. Jo likha woh safe hai.',
+        'Save nahi hua. Jo likha woh safe hai; internet check karke dobara dabao.',
+      )}
     </Banner>
   );
 

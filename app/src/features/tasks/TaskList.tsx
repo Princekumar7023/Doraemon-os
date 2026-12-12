@@ -12,6 +12,7 @@ import type { Mood } from '@/components/ui/Mascot';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { color, radius, size, space, stroke } from '@/theme/theme';
 
@@ -69,10 +70,18 @@ export function TaskList({ filter, onFilterChange, onAdd }: Props) {
       </View>
 
       {(toggle.isError || remove.isError) && (
-        <Banner>Change save nahi hua. Internet check karo.</Banner>
+        <Banner>
+          {failureText(
+            toggle.error ?? remove.error,
+            'Change save nahi hua.',
+            'Change save nahi hua. Internet check karo.',
+          )}
+        </Banner>
       )}
       {tasks.isError && tasks.data && (
-        <Banner tone="offline">Refresh nahi hua. Neeche kheench ke dobara try karo.</Banner>
+        <Banner tone={failureKind(tasks.error) === 'network' ? 'offline' : 'warning'}>
+          Refresh nahi hua. Neeche kheench ke dobara try karo.
+        </Banner>
       )}
 
       {tasks.data ? (

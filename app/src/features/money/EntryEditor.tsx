@@ -13,6 +13,7 @@ import { Screen } from '@/components/ui/Screen';
 import { formatDay } from '@/features/tasks/logic';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
+import { failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
 
@@ -226,7 +227,11 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
         {add.isError && (
           <View style={styles.banner}>
             <Banner testID="save-error">
-              Save nahi hua. Internet check karke Confirm dobara dabao.
+              {failureText(
+                add.error,
+                'Save nahi hua.',
+                'Save nahi hua. Internet check karke Confirm dobara dabao.',
+              )}
             </Banner>
           </View>
         )}

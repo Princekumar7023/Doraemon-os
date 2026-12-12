@@ -6,6 +6,7 @@ import { Banner, Toast } from '@/components/ui/Banner';
 import { Fab } from '@/components/ui/Button';
 import { PlusIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
+import { failureText } from '@/lib/errors';
 import { motion, size, space } from '@/theme/theme';
 
 import { DEFAULT_FOLDER, noteFromText, noteProblem, tooLongMessage } from './logic';
@@ -95,7 +96,11 @@ function CaptureSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       onShow={() => setTimeout(() => input.current?.focus(), 100)}>
       {capture.isError && (
         <Banner testID="capture-error">
-          Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.
+          {failureText(
+            capture.error,
+            'Save nahi hua. Aapka text yahin safe hai.',
+            'Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.',
+          )}
         </Banner>
       )}
       {problem === 'too-long' && draft && <Banner>{tooLongMessage(draft.body.length)}</Banner>}

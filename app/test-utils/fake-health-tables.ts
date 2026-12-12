@@ -24,7 +24,7 @@ type Name = 'water_logs' | 'meal_logs' | 'user_settings';
 type Row = Record<string, unknown>;
 type Op = 'select' | 'upsert' | 'update';
 type Call = { table: Name; op: Op; payload?: unknown };
-type Failure = { message: string };
+type Failure = { message: string; code?: string };
 
 const COLUMNS: Record<Name, string[]> = {
   water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],

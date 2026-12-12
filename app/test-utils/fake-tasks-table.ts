@@ -21,7 +21,7 @@ export function createFakeTasksTable() {
     rows: [] as FakeRow[],
     calls: [] as Call[],
     /** Set to make every request fail, as it does when the phone is offline. */
-    error: null as { message: string } | null,
+    error: null as { message: string; code?: string } | null,
 
     add(row: Partial<FakeRow> & { title: string }): FakeRow {
       const full: FakeRow = {

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
+import { failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { space } from '@/theme/theme';
 
@@ -144,7 +145,13 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
 
         {create.isError && (
           <View style={styles.banner}>
-            <Banner>Save nahi hua. Internet check karke phir try karo.</Banner>
+            <Banner>
+              {failureText(
+                create.error,
+                'Save nahi hua.',
+                'Save nahi hua. Internet check karke phir try karo.',
+              )}
+            </Banner>
           </View>
         )}
 

@@ -16,7 +16,7 @@ export type FakeNote = {
 
 type Op = 'select' | 'upsert' | 'update';
 type Call = { op: Op; payload?: unknown; filters: [string, unknown][] };
-type Failure = { message: string };
+type Failure = { message: string; code?: string };
 
 /** Postgres `length()` counts characters, not UTF-16 units. */
 const length = (text: string) => [...text].length;

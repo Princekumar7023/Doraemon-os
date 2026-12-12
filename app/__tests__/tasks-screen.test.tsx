@@ -5,6 +5,7 @@ import type { PropsWithChildren } from 'react';
 import { Alert, BackHandler, type AlertButton } from 'react-native';
 
 import TasksScreen from '../app/(tabs)/tasks';
+import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
 
 const mockTable = createFakeTasksTable();
@@ -202,12 +203,29 @@ it('keeps what was typed when saving fails', async () => {
   await renderScreen();
   await press('add-task');
   await type('Buy milk');
-  mockTable.error = { message: 'offline' };
+  mockTable.error = NETWORK_ERROR;
   await press('save-task');
 
   await waitFor(() =>
     expect(screen.getByText('Save nahi hua. Internet check karke phir try karo.')).toBeOnTheScreen(),
   );
+  expect(screen.getByTestId('task-title').props.value).toBe('Buy milk');
+});
+
+it('does not blame the internet when the server refuses a save', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderScreen();
+  await press('add-task');
+  await type('Buy milk');
+  mockTable.error = DENIED_ERROR;
+  await press('save-task');
+
+  await waitFor(() =>
+    expect(
+      screen.getByText('Save nahi hua. Server ne mana kar diya (code 42501). Thodi der baad try karo.'),
+    ).toBeOnTheScreen(),
+  );
+  expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
   expect(screen.getByTestId('task-title').props.value).toBe('Buy milk');
 });
 
@@ -258,7 +276,7 @@ it('deletes only after confirming, and only softly', async () => {
 it('shows a message when a change cannot be saved', async () => {
   mockTable.add({ title: 'water plants' });
   await renderScreen();
-  mockTable.error = { message: 'offline' };
+  mockTable.error = NETWORK_ERROR;
 
   await press('toggle-task-1');
 

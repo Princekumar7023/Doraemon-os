@@ -8,6 +8,7 @@ import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } 
 
 import HealthRoute from '../app/more/health';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
+import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
 
 const mockDb = createFakeHealthTables();
 jest.mock('@/lib/supabase', () => ({
@@ -506,11 +507,30 @@ describe('deleting from the list', () => {
     expect(mockDb.water[0].deleted_at).not.toBeNull();
   });
 
+  it('does not blame the internet when the server refuses water or a meal', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    aiReturns(THALI);
+    await renderScreen();
+    await estimate('thali');
+    await waitFor(() => expect(preview()).toBeOnTheScreen());
+    mockDb.error = DENIED_ERROR;
+
+    await press('meal-confirm');
+    await waitFor(() =>
+      expect(screen.getByTestId('meal-save-error')).toHaveTextContent(/code 42501/),
+    );
+    await press('water-250');
+    await waitFor(() => expect(screen.getByTestId('water-error')).toHaveTextContent(/code 42501/));
+
+    expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
+    shows('meal-preview', '~350 kcal');
+  });
+
   it('brings the entry back and says so when deleting fails', async () => {
     mockDb.addWater({ ml: 500 });
     await renderScreen();
 
-    mockDb.error = { message: 'offline' };
+    mockDb.error = NETWORK_ERROR;
     await press('water-undo');
 
     await waitFor(() =>
