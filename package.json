@@ -1,0 +1,15 @@
+{
+  "name": "doraemon-root",
+  "private": true,
+  "description": "Repo-root tooling for Doraemon (Supabase CLI). The Expo app lives in app/.",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "create-user": "node scripts/create-user.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
+  }
+}
