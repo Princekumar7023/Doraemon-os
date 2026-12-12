@@ -27,6 +27,9 @@ credentials.json
 supabase/.temp/
 supabase/.branches/
 
+# Deno writes this when running `deno test supabase/functions` from the repo root
+/deno.lock
+
 # local tool settings
 .claude/settings.local.json
 
