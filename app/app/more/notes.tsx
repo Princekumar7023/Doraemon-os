@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { NotesScreen } from '@/features/notes/NotesScreen';
 
-export default function NotesScreen() {
-  return <Placeholder title="Notes" />;
-}
+export default NotesScreen;

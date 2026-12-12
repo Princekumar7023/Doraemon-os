@@ -177,10 +177,12 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 **Interfaces:** `matchesQuery(note: {title: string; body: string}, q: string): boolean` (case-insensitive, matches title or body, empty query matches all); hooks `useNotes(folder?: string, q?: string)`, `useSaveNote()`, `useDeleteNote()` (soft delete); `quickCapture(text: string)` saves into folder `Inbox` with the first line as title; a floating "+" quick-capture button available on Home and Notes.
 
-- [ ] **Step 1: Write failing tests:** `matchesQuery({title:'Gym plan', body:'legs'}, 'GYM')` true; `'LEGS'` true; `'yoga'` false; `''` true; `quickCapture('Idea: app\nmore text')` inserts `title 'Idea: app'`, `folder 'Inbox'`.
-- [ ] **Step 2: Implement** notes list with folders and search, editor, quick capture.
-- [ ] **Step 3: Verify:** `npm test` → PASS.
-- [ ] **Step 4: Commit** `feat(notes): notes with folders, search and quick capture`
+- [x] **Step 1: Write failing tests:** `matchesQuery({title:'Gym plan', body:'legs'}, 'GYM')` true; `'LEGS'` true; `'yoga'` false; `''` true; `quickCapture('Idea: app\nmore text')` inserts `title 'Idea: app'`, `folder 'Inbox'`.
+- [x] **Step 2: Implement** notes list with folders and search, editor, quick capture.
+- [x] **Step 3: Verify:** `npm test` → PASS.
+- [x] **Step 4: Commit** `feat(notes): notes with folders, search and quick capture`
+
+- **Done as built:** `npm test` passes; the on-phone check is Prince's and is still open. Notes are ordered by last save (`updated_at`), newest first, with IST dates. The app refuses an empty or whitespace-only note (the database would accept one) and text over the 100,000-character body limit, keeping it on screen. Each new note gets its id on the phone and is saved with an upsert, so a double tap or a retry cannot duplicate. Delete is soft, behind a confirm dialog; closing with unsaved text asks first. The editor and quick capture are full-screen modals. The list shows the newest 1000 notes, and search and folder filters run on the phone. A quick capture whose first line is over 500 characters keeps the whole text in the body. Home now has the "+" button over its placeholder (Task 10 keeps it). Extra files: `NoteSheet.tsx`, `QuickCapture.tsx`, `app/__tests__/notes-screen.test.tsx`, `app/test-utils/fake-notes-table.ts`.
 
 ---
 
