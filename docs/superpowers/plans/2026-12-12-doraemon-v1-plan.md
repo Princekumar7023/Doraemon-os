@@ -259,6 +259,28 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 ---
 
+### Task 8c: Accurate calories
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Goal:** calorie numbers that are mostly accurate and the same every time. The AI is not the source of the numbers.
+
+1. The AI only splits the text into items with a quantity and unit. The app works out calories as grams x kcal per 100 g from a local food table with household measures.
+2. The table comes from IFCT 2017, then USDA FoodData Central, then Open Food Facts for packaged products; every row names its source, and nothing unverified is in it. At least 150 foods (`docs/design/food-table-sources.md`).
+3. A food that is not in the table uses the AI's estimate, labelled "andaza (AI)"; table items are labelled "table se".
+4. The preview shows grams and the assumed portion; each can be changed (grams, or small / medium / large) and the total recalculates. Nothing is saved before Confirm.
+5. Zero or negative portions, more than 5000 kcal in a meal and empty text are rejected. No item is silently dropped.
+
+- [x] **Step 1: Tests first,** no network or Docker: the table, matching, portions and the AI's answer (`__tests__/meal.test.ts`), the screen with fake tables and a mocked `callAi` (`__tests__/meal-screen.test.tsx`), and Deno tests for the prompt and temperature.
+- [x] **Step 2: Build** it; `npm test`, `npm run typecheck` and an Android bundle pass.
+- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 4: Commit** `feat(health): calories from a food table`
+
+- **Done as built:** `npm test` (655), typecheck, `npx expo-doctor` (20/20), the Android bundle and `deno test supabase/functions` (35) pass. `supabase/tests/03_meal_items.test.sql` was **not run** (it needs Docker). The table has 245 foods; a fourth source, INDB, covers cooked Indian dishes the other three lack. **Deploy (not done):** `npx supabase db push` for `20261212000005_meal_items.sql` (`meal_logs.items`), and `npx supabase functions deploy ai` for the new `estimate_meal` prompt at temperature 0. Until the function is deployed, meals are still the AI's andaza, because the old one sends no quantities; until the migration is applied, meals save without their items. The AI still sends a guess for every item, since it cannot know the table; the app discards it for table foods. A saved meal whose calories are edited loses its item breakdown (a database trigger). The saved list and edit form do not show items.
+- **For later tasks:** Task 9's meal action must go through `parseMeal` and `toDraftItems` (`health/meal.ts`), not save the model's calories.
+
+---
+
 ### Task 9: Assistant chat with confirmed actions
 
 **Claude Code run: Model: Opus 5.5 · High**

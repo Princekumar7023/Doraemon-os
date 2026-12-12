@@ -3,7 +3,7 @@
 // details, keys, tokens or prompts ever reach the client or the logs.
 
 import type { ChatMessage } from '../_shared/groq.ts';
-import { buildMessages, isAiTask } from './prompts.ts';
+import { buildMessages, isAiTask, temperatureFor } from './prompts.ts';
 
 export const MAX_INPUT_CHARS = 20_000;
 /** Raw body cap, checked before parsing; generous for JSON escaping of a 20 000-char input. */
@@ -15,7 +15,7 @@ export type Deps = {
   /** consume_ai_quota() as the user: true when a call was counted, false when the cap is reached. */
   consumeQuota(jwt: string): Promise<boolean>;
   refundQuota(jwt: string): Promise<void>;
-  groq(messages: ChatMessage[]): Promise<unknown>;
+  groq(messages: ChatMessage[], temperature?: number): Promise<unknown>;
 };
 
 const reply = (status: number, body: unknown) =>
@@ -82,7 +82,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!allowed) return fail(429, 'quota_exceeded');
 
   try {
-    const data = await deps.groq(messages);
+    const data = await deps.groq(messages, temperatureFor(body.task));
     return reply(200, { data });
   } catch (err) {
     // Log the error class only: messages could in theory echo upstream text.

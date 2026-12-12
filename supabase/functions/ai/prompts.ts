@@ -42,9 +42,15 @@ const TASK_PROMPTS: Record<AiTask, string> = {
   ].join('\n'),
 
   estimate_meal: [
-    'Task: estimate calories for the meal described (Indian portions unless stated otherwise).',
-    'Output: {"items":[{"name":string,"calories":integer}],"total":integer}',
-    'These are rough estimates; total is the sum of item calories. If no food is described, return {"items":[],"total":0}.',
+    'Task: split the meal described (English, Hindi or Hinglish) into its foods and drinks, with how much of each. The app looks each one up in its own food table and works out the calories itself.',
+    'Output: {"items":[{"name":string,"qty":number,"unit":string,"size":"small"|"medium"|"large","grams":integer,"calories":integer}],"total":integer}',
+    'name: one food or drink, in lowercase Roman script, without the quantity, using the common name (e.g. "roti", "dal", "chawal", "chicken biryani").',
+    'qty: the number said (ek = 1, do = 2, aadha = 0.5, dedh = 1.5); 1 when none is said; never 0.',
+    'unit: one of piece, katori, bowl, plate, cup, glass, slice, tbsp, tsp, packet, g, ml. Use what was said, else the natural one for that food. Use g or ml only when the user wrote a weight or volume, and then qty is that number.',
+    'size: "medium" unless the user said small/chhota or large/bada.',
+    'grams and calories: your rough guess for the whole quantity of that item (Indian portions). The app uses it only for a food its table does not have, and ignores it otherwise.',
+    'List every food and drink mentioned, each separately: never leave one out, never merge two, never add one that was not mentioned. A named dish stays one item (e.g. "aloo paratha").',
+    'total is the sum of item calories. If no food is described, return {"items":[],"total":0}.',
   ].join('\n'),
 
   assistant: [
@@ -83,6 +89,14 @@ const TASK_PROMPTS: Record<AiTask, string> = {
     'One item per given email, same id. summary: one short sentence. needsAction is true only when the email clearly asks the user to do something. Amounts mentioned stay as written (INR unless stated).',
   ].join('\n'),
 };
+
+/**
+ * How freely the model may answer. Reading a meal has one right answer, and the same text should
+ * be read the same way every time; other tasks keep the adapter's default.
+ */
+export function temperatureFor(task: AiTask): number | undefined {
+  return task === 'estimate_meal' ? 0 : undefined;
+}
 
 export function buildMessages(task: AiTask, input: unknown): ChatMessage[] {
   if (!isAiTask(task)) throw new Error('unknown task');

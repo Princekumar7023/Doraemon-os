@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertThrows } from 'jsr:@std/assert@1';
 
-import { AI_TASKS, buildMessages, isAiTask } from './prompts.ts';
+import { AI_TASKS, buildMessages, isAiTask, temperatureFor } from './prompts.ts';
 
 Deno.test('the seven tasks shared with the app', () => {
   assertEquals([...AI_TASKS].sort(), [
@@ -59,4 +59,18 @@ Deno.test('user-facing tasks ask for Hinglish', () => {
 Deno.test('unknown task throws', () => {
   // deno-lint-ignore no-explicit-any
   assertThrows(() => buildMessages('nope' as any, {}));
+});
+
+Deno.test('estimate_meal asks for items with a quantity and unit, leaving none out', () => {
+  const sys = buildMessages('estimate_meal', { text: '2 roti' })[0].content;
+  for (const key of ['name', 'qty', 'unit', 'size', 'grams', 'calories', 'katori', 'plate']) {
+    assert(sys.includes(key), key);
+  }
+  assert(/never leave one out/i.test(sys));
+  assert(/ignores it otherwise/i.test(sys));
+});
+
+Deno.test('reading a meal is not left to chance', () => {
+  assertEquals(temperatureFor('estimate_meal'), 0);
+  assertEquals(temperatureFor('assistant'), undefined);
 });

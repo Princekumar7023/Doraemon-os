@@ -4,12 +4,16 @@ import { istDayRange, todayIST } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
 import { newestFirst, type Goals, type MealLog, type WaterLog } from './logic';
+import type { SavedItem } from './meal';
 
 type Table = 'water_logs' | 'meal_logs';
 
 /** The id is chosen on the phone before the first attempt, so a retry cannot save twice. */
 export type NewWater = Pick<WaterLog, 'id' | 'ml'>;
-export type NewMeal = Pick<MealLog, 'id' | 'description' | 'calories' | 'estimated'>;
+export type NewMeal = Pick<MealLog, 'id' | 'description' | 'calories' | 'estimated'> & {
+  /** Grams and source per item; left out for calories typed by hand. */
+  items?: SavedItem[];
+};
 
 const COLUMNS: Record<Table, string> = {
   water_logs: 'id, ml, logged_at',
@@ -98,17 +102,26 @@ function put<T extends { id: string; logged_at: string }>(client: QueryClient, t
   );
 }
 
-function useAdd<N extends { id: string }, T extends N & { logged_at: string }>(table: Table) {
+/** The server's answer to a column it does not have yet: the migration for it is not applied. */
+const lacksItems = (error: { code?: string; message?: string }) =>
+  (error.code === 'PGRST204' || error.code === '42703') && /\bitems\b/.test(error.message ?? '');
+
+function useAdd<N extends { id: string }, T extends { id: string; logged_at: string }>(
+  table: Table,
+) {
   const client = useQueryClient();
   return useMutation({
     ...write(table),
     // `logged_at` is left to the database, so a retry does not move the entry.
     mutationFn: async (input: N): Promise<T> => {
-      const { data, error } = await supabase
-        .from(table)
-        .upsert(input, { onConflict: 'id' })
-        .select(COLUMNS[table])
-        .single();
+      const upsert = (row: object) =>
+        supabase.from(table).upsert(row, { onConflict: 'id' }).select(COLUMNS[table]).single();
+      let { data, error } = await upsert(input);
+      // The meal itself matters more than its breakdown, so it is saved without one.
+      if (error && 'items' in input && lacksItems(error)) {
+        const { items: _items, ...rest } = input as N & { items?: unknown };
+        ({ data, error } = await upsert(rest));
+      }
       if (error) throw error;
       return data as unknown as T;
     },

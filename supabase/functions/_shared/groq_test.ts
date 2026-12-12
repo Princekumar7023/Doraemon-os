@@ -117,3 +117,11 @@ Deno.test('error messages never contain the key, the prompt or the upstream body
     assertFalse('cause' in err, 'no upstream cause attached');
   }
 });
+
+Deno.test('temperature: the default, or what the task asks for, including 0', async () => {
+  for (const [temperature, sent] of [[undefined, 0.3], [0, 0]] as const) {
+    const { fetch, seen } = stubFetch([completion('{}')]);
+    await groqJson(messages, { apiKey: KEY, fetch, temperature });
+    assertEquals(seen[0].body.temperature, sent);
+  }
+});

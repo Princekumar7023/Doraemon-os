@@ -1,52 +1,52 @@
-import { uuid } from 'expo';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { TrashIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import { color, size, space, stroke } from '@/theme/theme';
 
+import { foodById } from './foods';
+import {
+  checkItems,
+  hasGrams,
+  isChosen,
+  isEstimate,
+  MAX_GRAMS,
+  newItem,
+  parseGrams,
+  pickSize,
+  portionText,
+  renameItem,
+  setCalories,
+  setGrams,
+  sizeChoices,
+  SOURCE_LABEL,
+  toDraftItems,
+  type DraftItem,
+  type ParsedItem,
+} from './meal';
 import {
   DESCRIPTION_MAX,
   MAX_ITEM_CALORIES,
   MAX_ITEMS,
   MAX_MEAL_CALORIES,
   NAME_MAX,
-  validateMealEstimate,
-  type MealEstimate,
 } from './validators';
 
-/** An item while it is being edited: the calories are whatever has been typed. */
-export type DraftItem = { key: string; name: string; calories: string };
-
-/** What the AI proposes; the id is fixed here so that a retried Confirm cannot save twice. */
+/** What is proposed; the id is fixed here so that a retried Confirm cannot save twice. */
 export type Draft = { id: string; description: string; items: DraftItem[]; editing: boolean };
 
-export function toMealDraft(description: string, estimate: MealEstimate): Draft {
-  return {
-    id: uuid.v4(),
-    description,
-    editing: false,
-    items: estimate.items.map(({ name, calories }) => ({
-      key: uuid.v4(),
-      name,
-      calories: String(calories),
-    })),
-  };
+export function toMealDraft(id: string, description: string, parsed: ParsedItem[]): Draft {
+  const items = toDraftItems(parsed);
+  // Opened for editing straight away if something still has to be typed.
+  return { id, description, items, editing: items.some((item) => item.calories === '') };
 }
 
-/** The items as they would be saved, checked like the AI's own; null if they cannot be. */
-export function checkItems(items: DraftItem[]): MealEstimate | null {
-  return validateMealEstimate({
-    items: items.map(({ name, calories }) => ({
-      name,
-      calories: /^\s*\d+\s*$/.test(calories) ? Number(calories) : NaN,
-    })),
-  });
-}
+const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 
 type Props = {
   draft: Draft;
@@ -54,41 +54,51 @@ type Props = {
   disabled: boolean;
 };
 
-/** The proposed meal. It can be read, or opened up and corrected, before anything is saved. */
+/** The proposed meal. Portions, and if need be the items, can be corrected before it is saved. */
 export function MealPreview({ draft, onChange, disabled }: Props) {
   const total = checkItems(draft.items)?.total;
-  const setItem = (key: string, patch: Partial<DraftItem>) =>
+  const badGrams = draft.items.some(
+    (item) => hasGrams(item) && parseGrams(item.grams) === null,
+  );
+  const setItem = (next: DraftItem) =>
     onChange({
       ...draft,
-      items: draft.items.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+      items: draft.items.map((item) => (item.key === next.key ? next : item)),
     });
 
   return (
     <View testID="meal-preview" style={styles.preview}>
       <AppText variant="label" tone="text2">
-        Estimate (AI ka andaaza). Abhi saved nahi hai.
+        {isEstimate(draft.items)
+          ? 'Estimate (AI ka andaaza). Abhi saved nahi hai.'
+          : 'Table se hisaab. Abhi saved nahi hai.'}
       </AppText>
 
       {draft.editing ? (
-        <>
-          <Input
-            testID="meal-description"
-            accessibilityLabel="What did you eat"
-            value={draft.description}
-            onChangeText={(description) => onChange({ ...draft, description })}
-            editable={!disabled}
-            multiline
-            maxLength={DESCRIPTION_MAX}
-            style={styles.text}
-          />
-          {draft.items.map((item, index) => (
-            <View key={item.key} style={styles.item}>
+        <Input
+          testID="meal-description"
+          accessibilityLabel="What did you eat"
+          value={draft.description}
+          onChangeText={(description) => onChange({ ...draft, description })}
+          editable={!disabled}
+          multiline
+          maxLength={DESCRIPTION_MAX}
+          style={styles.text}
+        />
+      ) : (
+        <AppText variant="strong">{draft.description}</AppText>
+      )}
+
+      {draft.items.map((item, index) => (
+        <View key={item.key} style={styles.item}>
+          {draft.editing ? (
+            <View style={styles.row}>
               <View style={styles.name}>
                 <Input
                   testID={`item-name-${index}`}
                   accessibilityLabel="Item name"
                   value={item.name}
-                  onChangeText={(name) => setItem(item.key, { name })}
+                  onChangeText={(name) => setItem(renameItem(item, name))}
                   editable={!disabled}
                   maxLength={NAME_MAX}
                   placeholder="Item"
@@ -99,7 +109,7 @@ export function MealPreview({ draft, onChange, disabled }: Props) {
                   testID={`item-calories-${index}`}
                   accessibilityLabel="Item calories"
                   value={item.calories}
-                  onChangeText={(calories) => setItem(item.key, { calories })}
+                  onChangeText={(calories) => setItem(setCalories(item, calories))}
                   editable={!disabled}
                   keyboardType="number-pad"
                   maxLength={5}
@@ -116,37 +126,31 @@ export function MealPreview({ draft, onChange, disabled }: Props) {
                 }}
               />
             </View>
-          ))}
-          <View style={styles.line}>
-            <Button
-              testID="item-add"
-              variant="ghost"
-              label="Item add karo"
-              disabled={disabled || draft.items.length >= MAX_ITEMS}
-              onPress={() =>
-                onChange({
-                  ...draft,
-                  items: [...draft.items, { key: uuid.v4(), name: '', calories: '' }],
-                })
-              }
-            />
-          </View>
-        </>
-      ) : (
-        <>
-          <AppText variant="strong">{draft.description}</AppText>
-          {draft.items.map((item) => (
-            <AppText key={item.key} tone="text2">
-              {`${item.name} · ${item.calories} kcal`}
-            </AppText>
-          ))}
-        </>
+          ) : (
+            <AppText>{`${item.name} · ${item.calories || '?'} kcal`}</AppText>
+          )}
+          <Portion item={item} index={index} disabled={disabled} onChange={setItem} />
+        </View>
+      ))}
+
+      {draft.editing && (
+        <View style={styles.line}>
+          <Button
+            testID="item-add"
+            variant="ghost"
+            label="Item add karo"
+            disabled={disabled || draft.items.length >= MAX_ITEMS}
+            onPress={() => onChange({ ...draft, items: [...draft.items, newItem()] })}
+          />
+        </View>
       )}
 
       {total === undefined ? (
         <View style={styles.banner}>
           <Banner>
-            {`Har item ka naam aur 0-${MAX_ITEM_CALORIES} calories likho. Total 1 se ${MAX_MEAL_CALORIES} ke beech.`}
+            {badGrams
+              ? `Har item ke grams 1 se ${MAX_GRAMS} ke beech likho.`
+              : `Har item ka naam aur 0-${MAX_ITEM_CALORIES} calories likho. Total 1 se ${MAX_MEAL_CALORIES} ke beech.`}
           </Banner>
         </View>
       ) : (
@@ -170,6 +174,66 @@ export function MealPreview({ draft, onChange, disabled }: Props) {
   );
 }
 
+type PortionProps = {
+  item: DraftItem;
+  index: number;
+  disabled: boolean;
+  onChange: (item: DraftItem) => void;
+};
+
+/** How much of an item was assumed, where its calories came from, and how to change the amount. */
+function Portion({ item, index, disabled, onChange }: PortionProps) {
+  const food = item.foodId ? foodById(item.foodId) : null;
+  const grams = parseGrams(item.grams);
+  const choices = sizeChoices(item);
+  const assumed = [
+    item.source === 'manual' ? null : portionText(item),
+    item.source === 'manual' ? null : grams === null ? 'grams pata nahi' : `${grams} g`,
+    food ? `${SOURCE_LABEL.table}: ${food.name}` : SOURCE_LABEL[item.source],
+  ];
+
+  return (
+    <>
+      <AppText testID={`item-portion-${index}`} variant="caption" tone="text2">
+        {assumed.filter(Boolean).join(' · ')}
+      </AppText>
+      {choices.length > 0 && (
+        <View style={styles.sizes}>
+          {choices.map((choice) => (
+            <Chip
+              key={choice.size}
+              testID={`item-size-${index}-${choice.size}`}
+              label={SIZE_LABEL[choice.size]}
+              selected={isChosen(item, choice)}
+              disabled={disabled}
+              onPress={() => onChange(pickSize(item, choice))}
+            />
+          ))}
+          {hasGrams(item) && (
+            <View style={styles.grams}>
+              <View style={styles.name}>
+                <Input
+                  testID={`item-grams-${index}`}
+                  accessibilityLabel={`${item.name || 'item'} grams`}
+                  value={item.grams}
+                  onChangeText={(text) => onChange(setGrams(item, text))}
+                  editable={!disabled}
+                  keyboardType="number-pad"
+                  maxLength={5}
+                  placeholder="grams"
+                />
+              </View>
+              <AppText variant="label" tone="text2">
+                g
+              </AppText>
+            </View>
+          )}
+        </View>
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   preview: {
     gap: space.sm,
@@ -179,9 +243,19 @@ const styles = StyleSheet.create({
     borderBottomColor: color.divider,
   },
   text: { maxHeight: size.multilineMax },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  item: { gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   name: { flex: 2 },
   calories: { flex: 1 },
+  // Wraps, so a narrow phone or large text moves the grams box down rather than squeezing it.
+  sizes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  grams: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    flexGrow: 1,
+    flexBasis: size.multilineMax,
+  },
   line: { flexDirection: 'row' },
   // Banner brings its own side margin, for lists; the preview already has one.
   banner: { marginHorizontal: -space.xl },

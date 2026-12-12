@@ -43,6 +43,7 @@ Deno.serve((req) =>
       const { error } = await asUser(jwt).rpc('refund_ai_quota');
       if (error) throw new Error('refund_ai_quota failed');
     },
-    groq: (messages) => groqJson(messages, { apiKey: Deno.env.get('GROQ_API_KEY') ?? '', fetch }),
+    groq: (messages, temperature) =>
+      groqJson(messages, { apiKey: Deno.env.get('GROQ_API_KEY') ?? '', fetch, temperature }),
   })
 );

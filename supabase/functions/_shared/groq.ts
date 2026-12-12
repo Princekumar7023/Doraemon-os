@@ -27,10 +27,12 @@ export class BadJson extends Error {
 
 type Outcome = { ok: true; value: unknown } | { ok: false; kind: 'retry' | 'stop' | 'bad_json' };
 
+type GroqDeps = { apiKey: string; fetch: typeof fetch; temperature?: number };
+
 async function tryModel(
   model: string,
   messages: ChatMessage[],
-  deps: { apiKey: string; fetch: typeof fetch },
+  deps: GroqDeps,
 ): Promise<Outcome> {
   let res: Response;
   try {
@@ -41,7 +43,7 @@ async function tryModel(
         model,
         messages,
         response_format: { type: 'json_object' },
-        temperature: 0.3,
+        temperature: deps.temperature ?? 0.3,
         max_completion_tokens: 4096,
         reasoning_effort: 'low',
         include_reasoning: false,
@@ -71,10 +73,7 @@ async function tryModel(
   }
 }
 
-export async function groqJson(
-  messages: ChatMessage[],
-  deps: { apiKey: string; fetch: typeof fetch },
-): Promise<unknown> {
+export async function groqJson(messages: ChatMessage[], deps: GroqDeps): Promise<unknown> {
   if (!deps.apiKey) throw new AiUnavailable();
 
   let lastWasBadJson = false;

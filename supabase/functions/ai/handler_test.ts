@@ -188,3 +188,19 @@ Deno.test('response bodies never contain the API key, the JWT or error details',
     assertFalse(text.includes('boom'), text);
   }
 });
+
+Deno.test('a meal is read at temperature 0, other tasks at the default', async () => {
+  const seen: (number | undefined)[] = [];
+  for (const task of ['estimate_meal', 'parse_expenses']) {
+    const { deps } = makeDeps();
+    const res = await handle(req({ task, input: { text: '2 roti' } }), {
+      ...deps,
+      groq: (_messages: ChatMessage[], temperature?: number) => {
+        seen.push(temperature);
+        return Promise.resolve({});
+      },
+    });
+    assertEquals(res.status, 200);
+  }
+  assertEquals(seen, [0, undefined]);
+});

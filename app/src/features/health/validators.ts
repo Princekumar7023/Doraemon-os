@@ -15,12 +15,10 @@ const clean = (text: string, max: number) =>
 
 /** A meal as typed, ready to save; '' if there is nothing in it. */
 export const cleanDescription = (text: string) => clean(text, DESCRIPTION_MAX);
+export const cleanName = (name: string) => clean(name, NAME_MAX);
 
 const Item = z.object({
-  name: z
-    .string()
-    .transform((name) => clean(name, NAME_MAX))
-    .pipe(z.string().min(1)),
+  name: z.string().transform(cleanName).pipe(z.string().min(1)),
   calories: z.number().int().min(0).max(MAX_ITEM_CALORIES),
 });
 

@@ -17,6 +17,7 @@ export type FakeMeal = {
   estimated: boolean;
   logged_at: string;
   deleted_at: string | null;
+  items?: unknown;
 };
 export type FakeSettings = { water_goal_ml: number; calorie_goal: number };
 
@@ -33,7 +34,7 @@ const SETTINGS_WRITABLE = ['water_goal_ml', 'calorie_goal'];
 
 const COLUMNS: Record<Name, string[]> = {
   water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],
-  meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at'],
+  meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at', 'items'],
   user_settings: ['user_id', 'water_goal_ml', 'calorie_goal'],
 };
 
@@ -49,6 +50,10 @@ function violation(table: Name, row: Row): string | null {
     const length = [...description.replace(/^ +| +$/g, '')].length;
     if (length < 1 || length > 1000) return 'meal_logs_description_check';
     if (!wholeIn(row.calories, 0, 20000)) return 'meal_logs_calories_check';
+    const items = row.items as unknown[] | null | undefined;
+    if (items != null && !(Array.isArray(items) && items.length >= 1 && items.length <= 30)) {
+      return 'meal_logs_items_check';
+    }
   }
   return null;
 }
@@ -66,6 +71,8 @@ export function createFakeHealthTables() {
     error: null as Failure | null,
     /** Tables whose requests fail. */
     failing: new Set<Name>(),
+    /** Set to answer like a database where the `items` migration has not been applied. */
+    noItemsColumn: false,
     /** Set to lose the answer of the next write after the server has already applied it. */
     loseNextReply: false,
 
@@ -103,6 +110,7 @@ export function createFakeHealthTables() {
       db.filtered = [];
       db.error = null;
       db.failing = new Set();
+      db.noItemsColumn = false;
       db.loseNextReply = false;
       nextId = 0;
     },
@@ -132,6 +140,10 @@ export function createFakeHealthTables() {
         let found: Row[];
         if (call.op === 'upsert') {
           if (table === 'user_settings') return { data: null, error: { message: 'not allowed' } };
+          if (db.noItemsColumn && 'items' in (call.payload as Row)) {
+            const message = "Could not find the 'items' column of 'meal_logs' in the schema cache";
+            return { data: null, error: { message, code: 'PGRST204' } };
+          }
           const incoming = call.payload as Row & { id: string };
           const old = rows().find((row) => row.id === incoming.id);
           const defaults: Row = { logged_at: new Date().toISOString(), deleted_at: null };

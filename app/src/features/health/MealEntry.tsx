@@ -10,22 +10,18 @@ import { failureText } from '@/lib/errors';
 import { size, space } from '@/theme/theme';
 
 import { parseCalories } from './logic';
-import { checkItems, MealPreview, toMealDraft, type Draft } from './MealPreview';
+import { checkItems, isEstimate, parseMeal, savedItems } from './meal';
+import { MealPreview, toMealDraft, type Draft } from './MealPreview';
 import { useAddMeal, type NewMeal } from './queries';
-import {
-  cleanDescription,
-  DESCRIPTION_MAX,
-  MAX_MEAL_CALORIES,
-  validateMealEstimate,
-} from './validators';
+import { cleanDescription, DESCRIPTION_MAX, MAX_MEAL_CALORIES } from './validators';
 
 const NO_FOOD = 'Khana samajh nahi aaya. Thoda detail likho, ya calories khud likho.';
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
 const MANUAL_HINT = 'Calories khud bhi likh sakte ho.';
 
 /**
- * Logging a meal: describe it and confirm the AI's estimate, or type the calories yourself.
- * Nothing is saved without a tap on Confirm or Save.
+ * Logging a meal: describe it, check what the app worked out, and confirm; or type the calories
+ * yourself. The AI only splits the text into items. Nothing is saved without Confirm or Save.
  */
 export function MealEntry() {
   const add = useAddMeal();
@@ -53,13 +49,13 @@ export function MealEntry() {
       const result = await callAi('estimate_meal', { text: description }, (raw) => {
         const items = (raw as { items?: unknown } | null)?.items;
         if (Array.isArray(items) && items.length === 0) return null;
-        const valid = validateMealEstimate(raw);
-        if (!valid) throw new Error('unusable estimate');
-        return valid;
+        const parsed = parseMeal(raw);
+        if (!parsed) throw new Error('unusable estimate');
+        return parsed;
       });
       // A late answer must not replace what Prince is doing by then.
       if (mine !== request.current) return;
-      if (result) setPreview(toMealDraft(description, result));
+      if (result) setPreview(toMealDraft(uuid.v4(), description, result));
       else setMessage({ text: NO_FOOD, tone: 'warning' });
     } catch (error) {
       if (mine !== request.current) return;
@@ -131,7 +127,13 @@ export function MealEntry() {
             busy={add.isPending}
             onPress={() => {
               if (!checked || !eaten) return;
-              save({ id: preview.id, description: eaten, calories: checked.total, estimated: true });
+              save({
+                id: preview.id,
+                description: eaten,
+                calories: checked.total,
+                estimated: isEstimate(preview.items),
+                items: savedItems(preview.items),
+              });
             }}
             style={styles.fill}
           />
