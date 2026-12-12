@@ -70,6 +70,7 @@ up.
 | `Banner`, `Toast`      | errors, warnings, offline; a short success word                     |
 | `Skeleton`             | loading                                                             |
 | `BigNumber`            | a total that counts to its new value                                |
+| `ProgressBar`          | how far along a goal is, with the figure written beside it          |
 | `Enter`, `useEntering` | staggered entrance for the first rows of a list                     |
 | `Mascot`               | the robot                                                           |
 

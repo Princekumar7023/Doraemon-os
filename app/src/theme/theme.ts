@@ -56,6 +56,8 @@ export const size = {
   icon: 24,
   iconSmall: 18,
   checkbox: 26,
+  /** The thickness of a progress bar. */
+  bar: 12,
   /** The round "+" button. */
   fab: 56,
   /** A text box with several lines, before it starts to scroll. */

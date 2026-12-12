@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { HealthScreen } from '@/features/health/HealthScreen';
 
-export default function HealthScreen() {
-  return <Placeholder title="Health" />;
-}
+export default HealthScreen;

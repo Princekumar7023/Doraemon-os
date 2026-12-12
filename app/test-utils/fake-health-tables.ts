@@ -1,0 +1,227 @@
+/**
+ * In-memory stand-in for `supabase.from(...)` for `water_logs`, `meal_logs` and `user_settings`,
+ * covering only the calls the app makes. It enforces the database's columns, check constraints and
+ * defaults (supabase/migrations), so a row the real table would refuse fails here too. A hard
+ * delete throws, so any test would catch one.
+ */
+export type FakeWater = {
+  id: string;
+  ml: number;
+  logged_at: string;
+  deleted_at: string | null;
+};
+export type FakeMeal = {
+  id: string;
+  description: string;
+  calories: number;
+  estimated: boolean;
+  logged_at: string;
+  deleted_at: string | null;
+};
+export type FakeSettings = { water_goal_ml: number; calorie_goal: number };
+
+type Name = 'water_logs' | 'meal_logs' | 'user_settings';
+type Row = Record<string, unknown>;
+type Op = 'select' | 'upsert' | 'update';
+type Call = { table: Name; op: Op; payload?: unknown };
+type Failure = { message: string };
+
+const COLUMNS: Record<Name, string[]> = {
+  water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],
+  meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at'],
+  user_settings: ['user_id', 'water_goal_ml', 'calorie_goal'],
+};
+
+const wholeIn = (value: unknown, min: number, max: number) =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+function violation(table: Name, row: Row): string | null {
+  const unknown = Object.keys(row).find((column) => !COLUMNS[table].includes(column));
+  if (unknown) return `column ${unknown} does not exist`;
+  if (table === 'water_logs' && !wholeIn(row.ml, 1, 5000)) return 'water_logs_ml_check';
+  if (table === 'meal_logs') {
+    const description = typeof row.description === 'string' ? row.description : '';
+    const length = [...description.replace(/^ +| +$/g, '')].length;
+    if (length < 1 || length > 1000) return 'meal_logs_description_check';
+    if (!wholeIn(row.calories, 0, 20000)) return 'meal_logs_calories_check';
+  }
+  return null;
+}
+
+export function createFakeHealthTables() {
+  let nextId = 0;
+  const db = {
+    water: [] as FakeWater[],
+    meals: [] as FakeMeal[],
+    settings: null as FakeSettings | null,
+    calls: [] as Call[],
+    /** Set to make every request fail, as it does when the phone is offline. */
+    error: null as Failure | null,
+    /** Tables whose requests fail. */
+    failing: new Set<Name>(),
+    /** Set to lose the answer of the next write after the server has already applied it. */
+    loseNextReply: false,
+
+    addWater(row: Partial<FakeWater> = {}): FakeWater {
+      const full = {
+        id: `water-${++nextId}`,
+        ml: 250,
+        logged_at: new Date().toISOString(),
+        deleted_at: null,
+        ...row,
+      };
+      db.water.push(full);
+      return full;
+    },
+
+    addMeal(row: Partial<FakeMeal> = {}): FakeMeal {
+      const full = {
+        id: `meal-${++nextId}`,
+        description: 'meal',
+        calories: 100,
+        estimated: true,
+        logged_at: new Date().toISOString(),
+        deleted_at: null,
+        ...row,
+      };
+      db.meals.push(full);
+      return full;
+    },
+
+    reset() {
+      db.water = [];
+      db.meals = [];
+      db.settings = { water_goal_ml: 3000, calorie_goal: 2000 };
+      db.calls = [];
+      db.error = null;
+      db.failing = new Set();
+      db.loseNextReply = false;
+      nextId = 0;
+    },
+
+    writes: () => db.calls.filter((call) => call.op !== 'select'),
+
+    from(name: string) {
+      if (!(name in COLUMNS)) throw new Error(`Unexpected table: ${name}`);
+      const table = name as Name;
+      const call: Call = { table, op: 'select' };
+      const filters: ((row: Row) => boolean)[] = [];
+      let single: 'single' | 'maybe' | null = null;
+      let limit = Infinity;
+      let order: { column: string; ascending: boolean } | null = null;
+
+      const rows = (): Row[] => {
+        if (table === 'water_logs') return db.water;
+        if (table === 'meal_logs') return db.meals;
+        return db.settings ? [db.settings] : [];
+      };
+
+      const run = (): { data: unknown; error: Failure | null } => {
+        db.calls.push(call);
+        if (db.error) return { data: null, error: db.error };
+        if (db.failing.has(table)) return { data: null, error: { message: 'failed' } };
+
+        let found: Row[];
+        if (call.op === 'upsert') {
+          if (table === 'user_settings') return { data: null, error: { message: 'not allowed' } };
+          const incoming = call.payload as Row & { id: string };
+          const old = rows().find((row) => row.id === incoming.id);
+          const defaults: Row = { logged_at: new Date().toISOString(), deleted_at: null };
+          if (table === 'meal_logs') defaults.estimated = true;
+          const merged: Row = { ...defaults, ...old, ...incoming };
+          const bad = violation(table, merged);
+          if (bad) return { data: null, error: { message: bad } };
+          if (old) Object.assign(old, merged);
+          else rows().push(merged);
+          found = [merged];
+        } else {
+          found = rows().filter((row) => filters.every((matches) => matches(row)));
+          if (call.op === 'update') found.forEach((row) => Object.assign(row, call.payload));
+          if (call.op === 'select' && order) {
+            const { column, ascending } = order;
+            found = [...found].sort(
+              (a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1),
+            );
+          }
+        }
+
+        if (call.op !== 'select' && db.loseNextReply) {
+          db.loseNextReply = false;
+          return { data: null, error: { message: 'connection lost' } };
+        }
+
+        const data = found.slice(0, limit).map((row) => ({ ...row }));
+        if (!single) return { data, error: null };
+        if (data.length === 0 && single === 'maybe') return { data: null, error: null };
+        return data.length === 1
+          ? { data: data[0], error: null }
+          : { data: null, error: { message: 'no rows' } };
+      };
+
+      const known = (column: string) => {
+        if (!COLUMNS[table].includes(column)) throw new Error(`Unknown column: ${column}`);
+      };
+      const where = (column: string, matches: (value: unknown) => boolean) => {
+        known(column);
+        filters.push((row) => matches(row[column]));
+        return query;
+      };
+      const query = {
+        select(columns = '*') {
+          if (columns !== '*') columns.split(',').forEach((column) => known(column.trim()));
+          return query;
+        },
+        upsert(payload: unknown, options?: { onConflict?: string }) {
+          if (options?.onConflict !== 'id') throw new Error('upsert must be on id');
+          call.op = 'upsert';
+          call.payload = payload;
+          return query;
+        },
+        insert(): never {
+          throw new Error('Use upsert on id, so that a retry cannot save twice');
+        },
+        update(payload: Row) {
+          Object.keys(payload).forEach(known);
+          call.op = 'update';
+          call.payload = payload;
+          return query;
+        },
+        delete(): never {
+          throw new Error('Hard delete is not allowed: set deleted_at instead');
+        },
+        eq: (column: string, value: unknown) => where(column, (v) => v === value),
+        is: (column: string, value: unknown) => where(column, (v) => v === value),
+        gte: (column: string, value: string) =>
+          where(column, (v) => Date.parse(v as string) >= Date.parse(value)),
+        lt: (column: string, value: string) =>
+          where(column, (v) => Date.parse(v as string) < Date.parse(value)),
+        order(column: string, options?: { ascending?: boolean }) {
+          known(column);
+          order = { column, ascending: options?.ascending ?? true };
+          return query;
+        },
+        limit(count: number) {
+          limit = count;
+          return query;
+        },
+        single() {
+          single = 'single';
+          return query;
+        },
+        maybeSingle() {
+          single = 'maybe';
+          return query;
+        },
+        then<A, B>(
+          resolve: (value: ReturnType<typeof run>) => A,
+          reject?: (reason: unknown) => B,
+        ) {
+          return Promise.resolve().then(run).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+  db.reset();
+  return db;
+}

@@ -211,10 +211,12 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 **Interfaces:** `validateMealEstimate(raw: unknown): { items: {name: string; calories: number}[]; total: number } | null` (each item calories integer 0-3000, total 1-5000, `total` recomputed as the sum of items and any mismatch with the model's total is ignored); `sumToday<T extends { logged_at: string }>(rows: T[], pick: (r: T) => number, today: string): number` (IST day); hooks `useAddWater(ml)` (quick buttons 250 and 500 ml), `useAddMeal()`; meal flow `callAi('estimate_meal', { text }, validateMealEstimate)` → preview showing "Estimate" → Confirm saves `estimated = true`.
 
-- [ ] **Step 1: Write failing tests:** `validateMealEstimate({items:[{name:'roti',calories:-1}],total:80})` is `null`; `{items:[{name:'dal',calories:150},{name:'roti',calories:100}],total:9999}` returns `total 250`; total over 5000 returns `null`; `sumToday` counts a row at `'2026-12-11T19:00:00Z'` for today `'2026-12-12'` and excludes `'2026-12-11T18:00:00Z'`.
-- [ ] **Step 2: Implement** Health screen: progress bars against `water_goal_ml` and `calorie_goal` from `user_settings`.
-- [ ] **Step 3: Verify:** `npm test` → PASS.
-- [ ] **Step 4: Commit** `feat(health): water and calorie logging with AI estimate`
+- [x] **Step 1: Write failing tests:** `validateMealEstimate({items:[{name:'roti',calories:-1}],total:80})` is `null`; `{items:[{name:'dal',calories:150},{name:'roti',calories:100}],total:9999}` returns `total 250`; total over 5000 returns `null`; `sumToday` counts a row at `'2026-12-11T19:00:00Z'` for today `'2026-12-12'` and excludes `'2026-12-11T18:00:00Z'`.
+- [x] **Step 2: Implement** Health screen: progress bars against `water_goal_ml` and `calorie_goal` from `user_settings`.
+- [x] **Step 3: Verify:** `npm test` → PASS.
+- [x] **Step 4: Commit** `feat(health): water and calorie logging with AI estimate`
+
+- **Done as built:** `npm test` (449), typecheck and an Android bundle pass; Prince's on-phone check is still to do. **Deploy first:** `water_logs` and `meal_logs` had no `deleted_at`, so migration `20261212000002_health_soft_delete.sql` adds it (`npx supabase db push`); it has not been run against a database, and until it is, Health cannot load its entries. No Edge Function change. The screen shows today's (IST) entries, newest first. Water is +250 or +500 ml with Undo for the latest glass; a second tap on the same button within 600 ms is ignored. An AI estimate saves `estimated = true`; calories typed by hand (1-5000) save `estimated = false`. One bad item rejects the whole AI answer. If the goals cannot load, the defaults are shown and said to be. New shared component `ProgressBar`. Extra files: `MealEntry.tsx`, `app/__tests__/health-screen.test.tsx`, `app/test-utils/fake-health-tables.ts`.
 
 ---
 

@@ -1,0 +1,39 @@
+import { StyleSheet, View } from 'react-native';
+
+import { color, radius, size, type Accent } from '@/theme/theme';
+
+type Props = {
+  /** 0 to 100; anything outside is drawn as empty or full. */
+  percent: number;
+  tone: Accent;
+  /** What is being measured, for screen readers. */
+  label: string;
+  testID?: string;
+};
+
+/** How far along a goal is. The figure must also be written beside it. */
+export function ProgressBar({ percent, tone, label, testID }: Props) {
+  const now = Math.min(100, Math.max(0, Math.round(percent) || 0));
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now }}
+      style={styles.track}>
+      <View style={[styles.fill, { width: `${now}%`, backgroundColor: color[tone] }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    height: size.bar,
+    borderRadius: radius.pill,
+    backgroundColor: color.higher,
+    overflow: 'hidden',
+  },
+  // Its colour is set on mount and never changes, so Android keeps the rounded corners.
+  fill: { height: '100%', borderRadius: radius.pill },
+});
