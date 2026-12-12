@@ -1,6 +1,11 @@
 import { uuid } from 'expo';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { Banner } from '@/components/ui/Banner';
+import { Chip } from '@/components/ui/Chip';
+import { Input } from '@/components/ui/Input';
+import { space } from '@/theme/theme';
 
 import {
   cleanDraft,
@@ -67,33 +72,28 @@ export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
         if (!note) setTimeout(() => titleInput.current?.focus(), 100);
       }}>
       {save.isError && (
-        <Text testID="note-error" className="bg-red-50 px-4 py-2 text-red-700">
-          Could not save. Your text is still here; check your internet and tap Save again.
-        </Text>
+        <Banner testID="note-error">
+          Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.
+        </Banner>
       )}
-      {problem === 'too-long' && (
-        <Text className="bg-red-50 px-4 py-2 text-red-700">{tooLongMessage(body.length)}</Text>
-      )}
+      {problem === 'too-long' && <Banner>{tooLongMessage(body.length)}</Banner>}
       {problem === 'empty' && note && (
-        <Text className="bg-amber-50 px-4 py-2 text-amber-800">
-          A note needs a title or some text.
-        </Text>
+        <Banner tone="warning">Note mein title ya kuch text chahiye.</Banner>
       )}
 
-      <View className="px-4 pt-3">
-        <TextInput
+      <View style={styles.fields}>
+        <Input
           ref={titleInput}
           testID="note-title"
           accessibilityLabel="Title"
+          variant="heading"
           value={title}
           onChangeText={setTitle}
           editable={!save.isPending}
           maxLength={TITLE_MAX}
           placeholder="Title"
-          placeholderTextColor="#94a3b8"
-          className="mb-2 rounded-lg border border-slate-300 px-3 py-2 text-lg text-slate-900"
         />
-        <TextInput
+        <Input
           testID="note-folder"
           accessibilityLabel="Folder"
           value={folder}
@@ -101,45 +101,42 @@ export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
           editable={!save.isPending}
           maxLength={FOLDER_MAX}
           placeholder="Folder (Inbox)"
-          placeholderTextColor="#94a3b8"
-          className="mb-2 rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
         />
         <ScrollView
           horizontal
-          className="mb-2 grow-0"
+          style={styles.folders}
           keyboardShouldPersistTaps="handled"
-          contentContainerClassName="gap-2">
+          contentContainerStyle={styles.chips}>
           {folders.map((name) => (
-            <Pressable
+            <Chip
               key={name}
               testID={`pick-folder-${name}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: folder === name }}
+              label={name}
+              selected={folder === name}
               onPress={() => setFolder(name)}
               disabled={save.isPending}
-              className={`rounded-full border px-3 py-1 ${
-                folder === name ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-              }`}>
-              <Text className={folder === name ? 'font-semibold text-white' : 'text-slate-700'}>
-                {name}
-              </Text>
-            </Pressable>
+            />
           ))}
         </ScrollView>
       </View>
 
-      <TextInput
+      <Input
         testID="note-body"
         accessibilityLabel="Note"
         value={body}
         onChangeText={setBody}
         editable={!save.isPending}
         multiline
-        textAlignVertical="top"
-        placeholder="Write here…"
-        placeholderTextColor="#94a3b8"
-        className="mx-4 mb-3 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
+        placeholder="Yahan likho…"
+        style={styles.body}
       />
     </NoteSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  fields: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.sm },
+  folders: { flexGrow: 0, marginBottom: space.sm },
+  chips: { gap: space.sm },
+  body: { flex: 1, marginHorizontal: space.xl, marginBottom: space.md },
+});

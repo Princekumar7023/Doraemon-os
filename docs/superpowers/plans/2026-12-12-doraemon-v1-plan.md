@@ -186,6 +186,23 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 ---
 
+### Task 7b: UI foundation
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/theme/`, `app/src/components/ui/`, `docs/design/ui-style-guide.md`, `docs/design/brand/` (the brand sheets), `app/__tests__/theme.test.ts`; restyle Tasks, Money, Notes, the tab bar, More and sign-in; modify `app/app.json` (icon, dark only) and `AGENTS.md`.
+
+**Interfaces:** one theme file holds every colour, spacing, radius, font size and motion value; no raw hex in components. Shared components: `Screen, Tile, Button, Input, Chip, Row, EmptyState, Skeleton, Banner, BigNumber, Mascot`. Dark only. Rozha One for display and big numbers, Hind for body, system font as fallback. One icon set. No behaviour, data logic or tested business rule changes. Brand sheets in `docs/design/brand/` win over text; the robot in `app/assets/mascot/` replaces the sunflower, and the streak is 7 dots.
+
+- [x] **Step 1: Tests.** `theme.test.ts` measures contrast for every text/background pair (body ≥ 4.5:1, large text ≥ 3:1, control edges ≥ 3:1) and fails below; no hex colour outside the theme; a missing mascot file renders nothing. All earlier tests still pass.
+- [x] **Step 2: Build** the theme, components and restyled screens; write the style guide. **Verify:** `npm test`, `npm run typecheck`, `npx expo-doctor` and an Android bundle all pass.
+- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 4: Commit** `feat(ui): design system and dark restyle`
+
+**Done as built:** 370 tests, typecheck, expo-doctor (20/20) and the Android bundle pass, also with a mascot picture removed. Screens were also checked in Expo Go on an emulator against in-memory sample data (no Supabase project involved), which found and led to fixes for: a blank first screen after launch, money totals stuck at ₹0.00, and square corners on the main button's edge. `motion.test.tsx` covers the first two. `Tile` and `dayPartIST` are ready for Home (Task 10) and unused until then. A few tests changed only the on-screen copy they look for. Not checked on a real phone: frame rate and haptics. The app icon and splash show only in a built APK.
+
+---
+
 ### Task 8: Water and calories
 
 **Claude Code run: Model: Sonnet 5.5 · High**

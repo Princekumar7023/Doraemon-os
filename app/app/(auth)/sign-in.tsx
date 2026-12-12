@@ -1,10 +1,23 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Mascot } from '@/components/ui/Mascot';
+import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { space } from '@/theme/theme';
 
-const inputClass = 'mb-3 rounded-lg border border-slate-300 px-4 py-3 text-base text-slate-900';
+/** What `signIn` reports, as it is shown. An unknown message is shown as it is. */
+const HINGLISH: Record<string, string> = {
+  'Invalid email or password': 'Email ya password galat hai.',
+  'Cannot reach the server. Check your internet connection.':
+    'Server tak nahi pahunch paaye. Internet check karo.',
+  'Sign in failed. Please try again.': 'Sign in nahi hua. Phir try karo.',
+};
 
 export default function SignIn() {
   const { signIn } = useAuth();
@@ -16,70 +29,81 @@ export default function SignIn() {
   async function submit() {
     if (busy) return;
     if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+      setError('Email aur password dono likho.');
       return;
     }
     setError(null);
     setBusy(true);
     const result = await signIn(email, password);
-    setError(result.error);
+    setError(result.error && (HINGLISH[result.error] ?? result.error));
     setBusy(false);
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-white">
-      <ScrollView
-        contentContainerClassName="flex-grow justify-center px-6"
-        keyboardShouldPersistTaps="handled">
-        <Text className="mb-8 text-center text-3xl font-bold text-slate-900">Doraemon</Text>
+    <Screen>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.brand}>
+            <Mascot mood="happy" />
+            <AppText variant="hero" accessibilityRole="header">
+              Doraemon
+            </AppText>
+            <AppText variant="strong" tone="pink" style={styles.center}>
+              Suraj ke saath, din ka hisaab.
+            </AppText>
+          </View>
 
-        {!isSupabaseConfigured && (
-          <Text className="mb-4 text-center text-base text-red-600">
-            This build has no server settings. See app/.env.example.
-          </Text>
-        )}
+          {!isSupabaseConfigured && (
+            <View style={styles.banner}>
+              <Banner>Is build mein server settings nahi hain. app/.env.example dekho.</Banner>
+            </View>
+          )}
 
-        <TextInput
-          accessibilityLabel="Email"
-          placeholder="Email"
-          placeholderTextColor="#94a3b8"
-          className={inputClass}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-        />
-        <TextInput
-          accessibilityLabel="Password"
-          placeholder="Password"
-          placeholderTextColor="#94a3b8"
-          className={inputClass}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          onSubmitEditing={submit}
-        />
+          <Input
+            accessibilityLabel="Email"
+            placeholder="Email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+          />
+          <Input
+            accessibilityLabel="Password"
+            placeholder="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            onSubmitEditing={submit}
+          />
 
-        {error && (
-          <Text accessibilityRole="alert" className="mb-3 text-base text-red-600">
-            {error}
-          </Text>
-        )}
+          {error && (
+            <View style={styles.banner}>
+              <Banner>{error}</Banner>
+            </View>
+          )}
 
-        <Pressable
-          testID="sign-in"
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={submit}
-          className={`items-center rounded-lg bg-blue-600 py-3 ${busy ? 'opacity-50' : ''}`}>
-          <Text className="text-base font-semibold text-white">{busy ? 'Signing in…' : 'Sign in'}</Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <Button
+            testID="sign-in"
+            label={busy ? 'Signing in…' : 'Sign in'}
+            busy={busy}
+            onPress={submit}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.md },
+  brand: { alignItems: 'center', marginBottom: space.lg },
+  center: { textAlign: 'center' },
+  // Banner brings its own side margin, for lists; here the page already has one.
+  banner: { marginHorizontal: -space.xl },
+});

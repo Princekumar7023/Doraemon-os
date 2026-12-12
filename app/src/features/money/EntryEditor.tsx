@@ -2,12 +2,19 @@ import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { uuid } from 'expo';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Input } from '@/components/ui/Input';
+import { Screen } from '@/components/ui/Screen';
 import { formatDay } from '@/features/tasks/logic';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
+import { color, space, stroke } from '@/theme/theme';
 
 import { totals } from './logic';
 import { useAddTransactions, type NewEntry, type NewTransactions } from './queries';
@@ -102,137 +109,138 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
   const picked = drafts.find((draft) => draft.id === picking);
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerClassName="p-4" keyboardShouldPersistTaps="handled">
-      {source === 'ai' && (
-        <Text className="mb-3 text-slate-600">AI suggestion. Check before saving.</Text>
-      )}
-      {skipped > 0 && (
-        <Text className="mb-3 text-amber-800">
-          {`${skipped} entry use nahi ho payi. Zaroorat ho to haath se add karo.`}
-        </Text>
-      )}
+    <Screen title="Kharcha">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {source === 'ai' && (
+          <View>
+            <AppText>{`${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'} mili. Abhi saved nahi hain.`}</AppText>
+            <AppText variant="caption" tone="text2">
+              AI suggestion. Check before saving.
+            </AppText>
+          </View>
+        )}
+        {skipped > 0 && (
+          <View style={styles.banner}>
+            <Banner tone="warning">
+              {`${skipped} entry use nahi ho payi. Zaroorat ho to haath se add karo.`}
+            </Banner>
+          </View>
+        )}
 
-      {drafts.map((draft, index) => (
-        <View key={draft.id} className="mb-4 rounded-lg border border-slate-200 p-3">
-          <View className="mb-3 flex-row items-center gap-2">
-            {(['expense', 'income'] as const).map((kind) => (
-              <Chip
-                key={kind}
-                testID={`entry-kind-${kind}-${index}`}
-                label={kind === 'expense' ? 'Expense' : 'Income'}
-                selected={draft.kind === kind}
-                onPress={() => changeKind(draft, kind)}
-              />
-            ))}
-            <View className="flex-1" />
-            {source === 'ai' && (
-              <Pressable
-                testID={`entry-remove-${index}`}
-                accessibilityRole="button"
-                onPress={() => setDrafts((current) => current.filter((d) => d.id !== draft.id))}
-                className="py-2 pl-3">
-                <Text className="text-sm text-red-600">Remove</Text>
-              </Pressable>
+        {drafts.map((draft, index) => (
+          <View key={draft.id} style={styles.entry}>
+            <View style={styles.line}>
+              {(['expense', 'income'] as const).map((kind) => (
+                <Chip
+                  key={kind}
+                  testID={`entry-kind-${kind}-${index}`}
+                  label={kind === 'expense' ? 'Expense' : 'Income'}
+                  selected={draft.kind === kind}
+                  onPress={() => changeKind(draft, kind)}
+                />
+              ))}
+              <View style={styles.fill} />
+              {source === 'ai' && (
+                <Button
+                  testID={`entry-remove-${index}`}
+                  variant="ghost"
+                  label="Remove"
+                  onPress={() => setDrafts((current) => current.filter((d) => d.id !== draft.id))}
+                />
+              )}
+            </View>
+
+            <Input
+              testID={`entry-amount-${index}`}
+              accessibilityLabel="Amount in rupees"
+              variant="amount"
+              value={draft.amount}
+              onChangeText={(amount) => change(draft.id, { amount })}
+              keyboardType="decimal-pad"
+              maxLength={14}
+              autoFocus={source === 'manual'}
+              placeholder="Amount (₹)"
+            />
+            {entries[index] === null && draft.amount !== '' && (
+              <View style={styles.banner}>
+                <Banner>{`Amount ₹0.01 se ${formatINR(MAX_AMOUNT)} ke beech likho.`}</Banner>
+              </View>
             )}
-          </View>
 
-          <TextInput
-            testID={`entry-amount-${index}`}
-            accessibilityLabel="Amount in rupees"
-            value={draft.amount}
-            onChangeText={(amount) => change(draft.id, { amount })}
-            keyboardType="decimal-pad"
-            maxLength={14}
-            autoFocus={source === 'manual'}
-            placeholder="Amount (₹)"
-            placeholderTextColor="#94a3b8"
-            className="mb-2 rounded-lg border border-slate-300 px-3 py-3 text-lg text-slate-900"
-          />
-          {entries[index] === null && draft.amount !== '' && (
-            <Text className="mb-2 text-red-700">
-              {`Enter an amount from ₹0.01 to ${formatINR(MAX_AMOUNT)}.`}
-            </Text>
-          )}
+            <View style={styles.line}>
+              {CATEGORIES[draft.kind].map((category) => (
+                <Chip
+                  key={category}
+                  testID={`entry-category-${category}-${index}`}
+                  label={category}
+                  selected={draft.category === category}
+                  onPress={() => change(draft.id, { category })}
+                />
+              ))}
+            </View>
 
-          <View className="mb-2 flex-row flex-wrap gap-2">
-            {CATEGORIES[draft.kind].map((category) => (
-              <Chip
-                key={category}
-                testID={`entry-category-${category}-${index}`}
-                label={category}
-                selected={draft.category === category}
-                onPress={() => change(draft.id, { category })}
+            <Input
+              testID={`entry-note-${index}`}
+              accessibilityLabel="Note"
+              value={draft.note}
+              onChangeText={(note) => change(draft.id, { note })}
+              maxLength={NOTE_MAX}
+              placeholder="Note (optional)"
+            />
+
+            <View style={styles.line}>
+              <Button
+                testID={`entry-date-${index}`}
+                variant="ghost"
+                label={formatDay(draft.date)}
+                onPress={() => setPicking(draft.id)}
               />
-            ))}
+            </View>
           </View>
+        ))}
 
-          <TextInput
-            testID={`entry-note-${index}`}
-            accessibilityLabel="Note"
-            value={draft.note}
-            onChangeText={(note) => change(draft.id, { note })}
-            maxLength={NOTE_MAX}
-            placeholder="Note (optional)"
-            placeholderTextColor="#94a3b8"
-            className="mb-2 rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
+        {picked && (
+          <DateTimePicker
+            mode="date"
+            presentation="dialog"
+            // Only the digits matter: they are read back as an India date.
+            value={localDate(picked.date)}
+            maximumDate={localDate(today)}
+            onValueChange={onPicked}
+            onDismiss={() => setPicking(null)}
           />
+        )}
 
-          <Pressable
-            testID={`entry-date-${index}`}
-            accessibilityRole="button"
-            onPress={() => setPicking(draft.id)}
-            className="self-start rounded-lg border border-slate-300 px-4 py-2">
-            <Text className="text-slate-900">{formatDay(draft.date)}</Text>
-          </Pressable>
+        <View style={styles.total}>
+          <AppText tone="text2">Total</AppText>
+          <AppText testID="preview-total" variant="amount" style={styles.sum}>
+            {[
+              sum.expense > 0 || sum.income === 0 ? `Spend ${formatINR(sum.expense)}` : null,
+              sum.income > 0 ? `Income ${formatINR(sum.income)}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </AppText>
         </View>
-      ))}
 
-      {picked && (
-        <DateTimePicker
-          mode="date"
-          presentation="dialog"
-          // Only the digits matter: they are read back as an India date.
-          value={localDate(picked.date)}
-          maximumDate={localDate(today)}
-          onValueChange={onPicked}
-          onDismiss={() => setPicking(null)}
+        {add.isError && (
+          <View style={styles.banner}>
+            <Banner testID="save-error">
+              Save nahi hua. Internet check karke Confirm dobara dabao.
+            </Banner>
+          </View>
+        )}
+
+        <Button
+          testID="confirm-entries"
+          label={add.isPending ? 'Saving…' : `Confirm ${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'}`}
+          disabled={!canSave}
+          busy={add.isPending}
+          onPress={save}
         />
-      )}
-
-      <Text testID="preview-total" className="mb-3 text-base text-slate-700">
-        {[
-          sum.expense > 0 || sum.income === 0 ? `Spend ${formatINR(sum.expense)}` : null,
-          sum.income > 0 ? `Income ${formatINR(sum.income)}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
-
-      {add.isError && (
-        <Text testID="save-error" className="mb-3 text-red-700">
-          Could not save. Check your internet and tap Confirm again.
-        </Text>
-      )}
-
-      <Pressable
-        testID="confirm-entries"
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSave }}
-        disabled={!canSave}
-        onPress={save}
-        className={`mb-3 items-center rounded-lg bg-blue-600 py-3 ${canSave ? '' : 'opacity-50'}`}>
-        <Text className="text-base font-semibold text-white">
-          {add.isPending ? 'Saving…' : 'Confirm'}
-        </Text>
-      </Pressable>
-      <Pressable
-        testID="cancel-entries"
-        accessibilityRole="button"
-        onPress={onClose}
-        className="items-center py-3">
-        <Text className="text-base text-slate-600">Cancel</Text>
-      </Pressable>
-    </ScrollView>
+        <Button testID="cancel-entries" variant="ghost" label="Cancel" onPress={onClose} />
+      </ScrollView>
+    </Screen>
   );
 }
 
@@ -241,19 +249,17 @@ function localDate(day: string): Date {
   return new Date(year, month - 1, date);
 }
 
-type ChipProps = { testID: string; label: string; selected: boolean; onPress: () => void };
-
-function Chip({ testID, label, selected, onPress }: ChipProps) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={`rounded-full border px-3 py-2 ${
-        selected ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-      }`}>
-      <Text className={selected ? 'font-semibold text-white' : 'text-slate-700'}>{label}</Text>
-    </Pressable>
-  );
-}
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { padding: space.xl, gap: space.md },
+  banner: { marginHorizontal: -space.xl },
+  entry: {
+    gap: space.sm,
+    paddingBottom: space.lg,
+    borderBottomWidth: stroke.divider,
+    borderBottomColor: color.divider,
+  },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  total: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  sum: { flex: 1, textAlign: 'right' },
+});

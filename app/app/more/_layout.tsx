@@ -1,10 +1,25 @@
 import { Stack } from 'expo-router';
 
 import { MORE_SCREENS } from '@/lib/more-screens';
+import { useTextStyle } from '@/theme/fonts';
+import { color } from '@/theme/theme';
 
 export default function MoreLayout() {
+  const { fontFamily, fontSize, fontWeight } = useTextStyle('heading');
   return (
-    <Stack>
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: color.base },
+        headerTintColor: color.text,
+        headerShadowVisible: false,
+        headerTitleStyle: {
+          fontFamily,
+          fontSize,
+          fontWeight: fontWeight as '700' | undefined,
+        },
+        contentStyle: { backgroundColor: color.base },
+        animation: 'fade',
+      }}>
       {MORE_SCREENS.map(({ name, title }) => (
         <Stack.Screen key={name} name={name} options={{ title }} />
       ))}

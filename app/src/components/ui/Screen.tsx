@@ -1,0 +1,72 @@
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef, type PropsWithChildren } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { color, motion, space } from '@/theme/theme';
+import { useMotion } from '@/theme/useMotion';
+
+import { AppText } from './AppText';
+
+type Props = PropsWithChildren<{
+  /** The big heading. Leave out on screens that have a navigation header. */
+  title?: string;
+  /** False under a navigation header, which already clears the status bar. */
+  topInset?: boolean;
+}>;
+
+/** The page: dark, clear of the status bar, arriving with a short fade and slide. */
+export function Screen({ children, title, topInset = true }: Props) {
+  const insets = useSafeAreaInsets();
+  const moving = useMotion();
+  const opacity = useSharedValue(moving ? 0 : 1);
+  const offset = useSharedValue(moving ? motion.slide : 0);
+
+  // Runs on mount whatever navigation says, then again on each return. A focus event must not be
+  // what makes the page visible: the first screen after launch does not always get one.
+  const focused = useIsFocused();
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!moving) {
+      opacity.set(1);
+      offset.set(0);
+      return;
+    }
+    if (arrived.current && !focused) return;
+    arrived.current = true;
+    opacity.set(0);
+    offset.set(motion.slide);
+    opacity.set(withTiming(1, { duration: motion.fadeMs }));
+    offset.set(withSpring(0, motion.spring.standard));
+  }, [focused, moving, opacity, offset]);
+
+  const enter = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    transform: [{ translateY: offset.get() }],
+  }));
+
+  return (
+    <View style={[styles.page, { paddingTop: topInset ? insets.top : 0 }]}>
+      <Animated.View style={[styles.fill, enter]}>
+        {title && (
+          <AppText variant="title" accessibilityRole="header" style={styles.title}>
+            {title}
+          </AppText>
+        )}
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.base },
+  fill: { flex: 1 },
+  title: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xs },
+});

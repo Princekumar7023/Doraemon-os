@@ -1,0 +1,118 @@
+/**
+ * Every colour, spacing, radius, type size and motion value in the app.
+ * Nothing else may hold a hex value. Rules: docs/design/ui-style-guide.md.
+ * New text/background pairs must be added to contrast.ts.
+ */
+
+export const color = {
+  /** Surfaces, darkest to lightest. All solid. */
+  base: '#12162B', // the page
+  raised: '#1A1F3B', // tab bar, blocks
+  higher: '#232949', // inputs, pressed rows, banners
+  top: '#2D3459', // sheets and toasts
+
+  text: '#F6F1E8',
+  text2: '#AEB4D2',
+
+  /** Outlines of inputs and controls. */
+  edge: '#6C74A0',
+  /** The same edge on the `top` surface, where `edge` is below 3:1. */
+  edgeOnTop: '#858DB8',
+  /** Decoration only: never the sole boundary of a control. */
+  divider: '#262C4D',
+
+  /** Accents, one job each. */
+  yellow: '#FFD257', // brand and the one main button per screen
+  yellowEdge: '#A87A1E', // the side of that button
+  onYellow: '#12162B',
+  pink: '#FF93B7', // money
+  blue: '#86B6FF', // tasks and time
+  green: '#74DDA9', // health and income
+  indigo: '#B5B9FF', // night
+} as const;
+
+export const tile = {
+  pink: '#3C2038',
+  blue: '#1C2E55',
+  green: '#17342C',
+  yellow: '#3B3419',
+} as const;
+
+/** The day-arc tile on Home: its tint and its accent follow the hour in India. */
+export const dayTint = {
+  subah: { background: '#3F2A36', accent: color.pink },
+  dopahar: { background: '#1E3560', accent: color.blue },
+  shaam: { background: '#3E3216', accent: color.yellow },
+  raat: { background: '#1C2150', accent: color.indigo },
+} as const;
+
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32, xxxl: 48 } as const;
+
+export const radius = { tile: 28, tilePressed: 22, button: 18, input: 16, pill: 999 } as const;
+
+export const size = {
+  /** The smallest touch target. */
+  touch: 48,
+  icon: 24,
+  iconSmall: 18,
+  checkbox: 26,
+  /** The round "+" button. */
+  fab: 56,
+  /** A text box with several lines, before it starts to scroll. */
+  multilineMax: 112,
+  mascotSmall: 72,
+  mascot: 140,
+  mascotLarge: 180,
+  /** Extra room at the bottom of a list so its last row can be scrolled clear of the "+". */
+  fabClearance: 96,
+  tabPill: { width: 60, height: 32 },
+} as const;
+
+export const stroke = { divider: 1, control: 2 } as const;
+
+/** How far the main button's face sits above its side, and sinks when pressed. */
+export const sink = 4;
+
+export const family = {
+  display: 'RozhaOne_400Regular',
+  body: 'Hind_400Regular',
+  medium: 'Hind_500Medium',
+  semibold: 'Hind_600SemiBold',
+  bold: 'Hind_700Bold',
+} as const;
+
+/** `weight` is used only while the fonts are still loading, or if they fail to. */
+export const type = {
+  hero: { fontSize: 48, lineHeight: 62, family: family.display, weight: '700' },
+  title: { fontSize: 32, lineHeight: 44, family: family.display, weight: '700' },
+  heading: { fontSize: 22, lineHeight: 32, family: family.display, weight: '700' },
+  amount: { fontSize: 22, lineHeight: 30, family: family.display, weight: '700' },
+  body: { fontSize: 16, lineHeight: 24, family: family.body, weight: '400' },
+  strong: { fontSize: 17, lineHeight: 26, family: family.semibold, weight: '600' },
+  button: { fontSize: 17, lineHeight: 26, family: family.bold, weight: '700' },
+  label: { fontSize: 14, lineHeight: 22, family: family.medium, weight: '500' },
+  caption: { fontSize: 13, lineHeight: 20, family: family.body, weight: '400' },
+} as const;
+
+/** The phone's font-size setting is honoured; only the already large display sizes are capped. */
+export const maxFontScale = { display: 1.3, tab: 1.2 } as const;
+
+export const motion = {
+  /** Off under Jest, so that everything is where it ends up at once. */
+  enabled: process.env.NODE_ENV !== 'test',
+  spring: {
+    fast: { stiffness: 400, damping: 30, mass: 1 },
+    standard: { stiffness: 250, damping: 26, mass: 1 },
+  },
+  fadeMs: 180,
+  slide: 24,
+  pressScale: 0.97,
+  stagger: { stepMs: 40, max: 6 },
+  countUpMs: 600,
+  pulseMs: 800,
+  pulseLow: 0.55,
+  toastMs: 2500,
+} as const;
+
+export type Accent = 'yellow' | 'pink' | 'blue' | 'green' | 'indigo';
+export type TileTone = keyof typeof tile;

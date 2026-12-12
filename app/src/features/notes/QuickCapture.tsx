@@ -1,12 +1,16 @@
 import { uuid } from 'expo';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { Banner, Toast } from '@/components/ui/Banner';
+import { Fab } from '@/components/ui/Button';
+import { PlusIcon } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
+import { motion, size, space } from '@/theme/theme';
 
 import { DEFAULT_FOLDER, noteFromText, noteProblem, tooLongMessage } from './logic';
 import { closeUnlessDirty, NoteSheet } from './NoteSheet';
 import { useQuickCapture } from './queries';
-
-const SAVED_MS = 2500;
 
 /**
  * The floating "+" button and the box it opens. Put it last inside a screen.
@@ -18,31 +22,27 @@ export function QuickCapture({ inset = 0 }: { inset?: number }) {
 
   useEffect(() => {
     if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), SAVED_MS);
+    const timer = setTimeout(() => setSaved(false), motion.toastMs);
     return () => clearTimeout(timer);
   }, [saved]);
 
   return (
     <>
       {saved && (
-        <View
-          className="absolute left-4 right-24 rounded-lg bg-slate-800 px-4 py-3"
-          style={{ bottom: 20 + inset }}>
-          <Text className="text-white">{`Saved to ${DEFAULT_FOLDER}`}</Text>
+        <View style={[styles.toast, { bottom: space.xl + inset }]}>
+          <Toast>{`Saved to ${DEFAULT_FOLDER}`}</Toast>
         </View>
       )}
-      <Pressable
+      <Fab
         testID="quick-capture"
-        accessibilityRole="button"
-        accessibilityLabel="Quick capture"
+        icon={PlusIcon}
+        label="Quick capture"
         onPress={() => {
           setSaved(false);
           setOpen(true);
         }}
-        className="absolute right-4 h-14 w-14 items-center justify-center rounded-full bg-blue-600"
-        style={{ bottom: 16 + inset, elevation: 4 }}>
-        <Text className="text-3xl text-white">+</Text>
-      </Pressable>
+        style={[styles.fab, { bottom: space.lg + inset }]}
+      />
       {open && (
         // Unmounted on close, so the next capture starts empty with a new id.
         <CaptureSheet
@@ -94,16 +94,12 @@ function CaptureSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       // autoFocus does not open the keyboard inside an Android Modal.
       onShow={() => setTimeout(() => input.current?.focus(), 100)}>
       {capture.isError && (
-        <Text testID="capture-error" className="bg-red-50 px-4 py-2 text-red-700">
-          Could not save. Your text is still here; check your internet and tap Save again.
-        </Text>
+        <Banner testID="capture-error">
+          Save nahi hua. Aapka text yahin safe hai; internet check karke Save dabao.
+        </Banner>
       )}
-      {problem === 'too-long' && draft && (
-        <Text className="bg-red-50 px-4 py-2 text-red-700">
-          {tooLongMessage(draft.body.length)}
-        </Text>
-      )}
-      <TextInput
+      {problem === 'too-long' && draft && <Banner>{tooLongMessage(draft.body.length)}</Banner>}
+      <Input
         ref={input}
         testID="capture-text"
         accessibilityLabel="Quick note"
@@ -111,11 +107,16 @@ function CaptureSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         onChangeText={setText}
         editable={!capture.isPending}
         multiline
-        textAlignVertical="top"
-        placeholder={'First line is the title…'}
-        placeholderTextColor="#94a3b8"
-        className="m-4 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
+        placeholder="Pehli line title banegi…"
+        style={styles.text}
       />
     </NoteSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  // Stops short of the "+" button.
+  toast: { position: 'absolute', left: space.lg, right: size.fabClearance },
+  fab: { position: 'absolute', right: space.lg },
+  text: { flex: 1, margin: space.xl },
+});

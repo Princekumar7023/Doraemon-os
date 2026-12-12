@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+import type { TextStyle, StyleProp } from 'react-native';
+
+import type { TextVariant } from '@/theme/fonts';
+import { motion } from '@/theme/theme';
+import { useMotion } from '@/theme/useMotion';
+
+import { AppText, type TextTone } from './AppText';
+
+type Props = {
+  /** undefined while unknown; `format` decides what that looks like. */
+  value: number | undefined;
+  format: (value: number) => string;
+  tone?: TextTone;
+  variant?: TextVariant;
+  style?: StyleProp<TextStyle>;
+};
+
+/**
+ * A large number that counts to its new value. The count runs on the JavaScript side (only this
+ * text redraws); it is skipped under reduce-motion and in tests.
+ */
+export function BigNumber({ value, format, tone, variant = 'hero', style }: Props) {
+  const moving = useMotion();
+  const target = value ?? Number.NaN;
+  // The figure the count has reached. It stays put while the value is unknown, so it is always a
+  // real number to count on from.
+  const [shown, setShown] = useState(0);
+  const last = useRef(0);
+
+  useEffect(() => {
+    const from = last.current;
+    if (!moving || !Number.isFinite(target) || from === target) return;
+    let frame = 0;
+    const started = Date.now();
+    const step = () => {
+      const t = Math.min(1, (Date.now() - started) / motion.countUpMs);
+      // Fast at first, settling at the end.
+      const at = t < 1 ? from + (target - from) * (1 - (1 - t) ** 3) : target;
+      last.current = at;
+      setShown(at);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [moving, target]);
+
+  const counting = moving && Number.isFinite(target);
+
+  return (
+    <AppText
+      variant={variant}
+      tone={tone}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      // Screen readers get the real figure, not one that is still counting.
+      accessibilityLabel={format(target)}
+      style={style}>
+      {format(counting ? shown : target)}
+    </AppText>
+  );
+}

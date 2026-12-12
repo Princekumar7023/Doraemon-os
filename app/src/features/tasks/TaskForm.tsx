@@ -1,9 +1,16 @@
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Input } from '@/components/ui/Input';
+import { Screen } from '@/components/ui/Screen';
 import { useToday } from '@/lib/useToday';
+import { space } from '@/theme/theme';
 
 import { dueAtIST, formatDay, formatTime, PRIORITY_LABELS, type Task } from './logic';
 import { useCreateTask, type NewTask } from './queries';
@@ -64,103 +71,100 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
   };
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerClassName="p-4" keyboardShouldPersistTaps="handled">
-      <Text className="mb-1 text-sm text-slate-500">Title</Text>
-      <TextInput
-        testID="task-title"
-        accessibilityLabel="Title"
-        autoFocus
-        value={title}
-        onChangeText={setTitle}
-        maxLength={500}
-        placeholder="What needs doing?"
-        placeholderTextColor="#94a3b8"
-        returnKeyType="done"
-        onSubmitEditing={save}
-        className="mb-4 rounded-lg border border-slate-300 px-3 py-3 text-base text-slate-900"
-      />
-
-      <Text className="mb-1 text-sm text-slate-500">Due (IST)</Text>
-      <View className="mb-4 flex-row items-center gap-2">
-        <Pressable
-          testID="due-date"
-          accessibilityRole="button"
-          onPress={() => setPicking('date')}
-          className="rounded-lg border border-slate-300 px-4 py-3">
-          <Text className="text-slate-900">{day ? formatDay(day) : 'Set date'}</Text>
-        </Pressable>
-        <Pressable
-          testID="due-time"
-          accessibilityRole="button"
-          onPress={() => setPicking('time')}
-          className="rounded-lg border border-slate-300 px-4 py-3">
-          <Text className="text-slate-900">{time ? formatTime(time) : 'Set time'}</Text>
-        </Pressable>
-        {day && (
-          <Pressable
-            testID="due-clear"
-            accessibilityRole="button"
-            onPress={() => {
-              setDay(null);
-              setTime(null);
-            }}
-            className="px-2 py-3">
-            <Text className="text-blue-600">Clear</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {picking && (
-        <DateTimePicker
-          mode={picking}
-          presentation="dialog"
-          value={pickerValue(day ?? today, time ?? DEFAULT_TIME)}
-          onValueChange={onPicked}
-          onDismiss={() => setPicking(null)}
+    <Screen title="Naya kaam">
+      <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <AppText variant="label" tone="text2">
+          Title
+        </AppText>
+        <Input
+          testID="task-title"
+          accessibilityLabel="Title"
+          autoFocus
+          value={title}
+          onChangeText={setTitle}
+          maxLength={500}
+          placeholder="Kya karna hai?"
+          returnKeyType="done"
+          onSubmitEditing={save}
         />
-      )}
 
-      <Text className="mb-1 text-sm text-slate-500">Priority</Text>
-      <View className="mb-6 flex-row gap-2">
-        {([1, 2, 3] as const).map((value) => (
-          <Pressable
-            key={value}
-            testID={`priority-${value}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: priority === value }}
-            onPress={() => setPriority(value)}
-            className={`flex-1 items-center rounded-lg border py-3 ${
-              priority === value ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-            }`}>
-            <Text className={priority === value ? 'font-semibold text-white' : 'text-slate-700'}>
-              {PRIORITY_LABELS[value]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+        <AppText variant="label" tone="text2" style={styles.label}>
+          Due (IST)
+        </AppText>
+        <View style={styles.line}>
+          <Button
+            testID="due-date"
+            variant="ghost"
+            label={day ? formatDay(day) : 'Set date'}
+            onPress={() => setPicking('date')}
+          />
+          <Button
+            testID="due-time"
+            variant="ghost"
+            label={time ? formatTime(time) : 'Set time'}
+            onPress={() => setPicking('time')}
+          />
+          {day && (
+            <Button
+              testID="due-clear"
+              variant="ghost"
+              label="Clear"
+              onPress={() => {
+                setDay(null);
+                setTime(null);
+              }}
+            />
+          )}
+        </View>
 
-      {create.isError && (
-        <Text className="mb-3 text-red-700">Could not save. Check your internet and try again.</Text>
-      )}
+        {picking && (
+          <DateTimePicker
+            mode={picking}
+            presentation="dialog"
+            value={pickerValue(day ?? today, time ?? DEFAULT_TIME)}
+            onValueChange={onPicked}
+            onDismiss={() => setPicking(null)}
+          />
+        )}
 
-      <Pressable
-        testID="save-task"
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSave }}
-        disabled={!canSave}
-        onPress={save}
-        className={`mb-3 items-center rounded-lg bg-blue-600 py-3 ${canSave ? '' : 'opacity-50'}`}>
-        <Text className="text-base font-semibold text-white">
-          {create.isPending ? 'Saving…' : 'Save'}
-        </Text>
-      </Pressable>
-      <Pressable
-        testID="cancel-task"
-        accessibilityRole="button"
-        onPress={onClose}
-        className="items-center py-3">
-        <Text className="text-base text-slate-600">Cancel</Text>
-      </Pressable>
-    </ScrollView>
+        <AppText variant="label" tone="text2" style={styles.label}>
+          Priority
+        </AppText>
+        <View style={[styles.line, styles.priorities]}>
+          {([1, 2, 3] as const).map((value) => (
+            <Chip
+              key={value}
+              testID={`priority-${value}`}
+              label={PRIORITY_LABELS[value]}
+              selected={priority === value}
+              onPress={() => setPriority(value)}
+            />
+          ))}
+        </View>
+
+        {create.isError && (
+          <View style={styles.banner}>
+            <Banner>Save nahi hua. Internet check karke phir try karo.</Banner>
+          </View>
+        )}
+
+        <Button
+          testID="save-task"
+          label={create.isPending ? 'Saving…' : 'Save'}
+          disabled={!canSave}
+          busy={create.isPending}
+          onPress={save}
+        />
+        <Button testID="cancel-task" variant="ghost" label="Cancel" onPress={onClose} />
+      </ScrollView>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  form: { padding: space.xl, gap: space.sm },
+  label: { marginTop: space.md },
+  line: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  priorities: { marginBottom: space.xl },
+  banner: { marginHorizontal: -space.xl },
+});

@@ -90,7 +90,7 @@ afterEach(() => {
 describe('list', () => {
   it('starts empty', async () => {
     await renderNotes();
-    expect(screen.getByText('No notes yet.')).toBeOnTheScreen();
+    expect(screen.getByText('Abhi koi note nahi hai.')).toBeOnTheScreen();
   });
 
   it('shows the newest first, with IST dates', async () => {
@@ -126,7 +126,7 @@ describe('list', () => {
     expect(listed()).toEqual(['gym']);
 
     await type('notes-search', 'yoga');
-    expect(screen.getByText('No notes match.')).toBeOnTheScreen();
+    expect(screen.getByText('Koi note match nahi hua.')).toBeOnTheScreen();
 
     await type('notes-search', '');
     await press('filter-all');
@@ -158,7 +158,7 @@ describe('list', () => {
     await answerAlert('Delete');
 
     await waitFor(() =>
-      expect(screen.getByText('Could not delete. Check your internet.')).toBeOnTheScreen(),
+      expect(screen.getByText('Delete nahi hua. Internet check karo.')).toBeOnTheScreen(),
     );
     expect(listed()).toEqual(['a']);
   });
@@ -168,7 +168,7 @@ describe('list', () => {
     mockTable.error = { message: 'offline' };
     await renderNotes();
 
-    expect(screen.getByText('Could not load your notes.')).toBeOnTheScreen();
+    expect(screen.getByText('Notes load nahi hue.')).toBeOnTheScreen();
     mockTable.error = null;
     await press('notes-retry');
     await waitFor(() => expect(listed()).toEqual(['a']));
@@ -269,7 +269,7 @@ describe('editor', () => {
     await press('new-note');
     await type('note-body', 'x'.repeat(100_001));
 
-    expect(screen.getByText('Too long to save: 1,00,001 of 1,00,000 characters.')).toBeOnTheScreen();
+    expect(screen.getByText('Bahut lamba hai: 1,00,001 / 1,00,000 characters.')).toBeOnTheScreen();
     expect(screen.getByTestId('save-note')).toBeDisabled();
     expect(value('note-body')).toHaveLength(100_001);
 
@@ -387,7 +387,7 @@ describe('quick capture', () => {
     await open();
     await type('capture-text', 'x'.repeat(100_001));
 
-    expect(screen.getByText('Too long to save: 1,00,001 of 1,00,000 characters.')).toBeOnTheScreen();
+    expect(screen.getByText('Bahut lamba hai: 1,00,001 / 1,00,000 characters.')).toBeOnTheScreen();
     expect(screen.getByTestId('capture-save')).toBeDisabled();
     expect(value('capture-text')).toHaveLength(100_001);
   });

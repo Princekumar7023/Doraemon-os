@@ -88,7 +88,7 @@ afterEach(() => {
 
 it('says when there are no tasks', async () => {
   await renderScreen();
-  expect(screen.getByText('No tasks yet.')).toBeOnTheScreen();
+  expect(screen.getByText('Abhi koi task nahi hai.')).toBeOnTheScreen();
 });
 
 it('filters by Today, All and Done', async () => {
@@ -206,7 +206,7 @@ it('keeps what was typed when saving fails', async () => {
   await press('save-task');
 
   await waitFor(() =>
-    expect(screen.getByText('Could not save. Check your internet and try again.')).toBeOnTheScreen(),
+    expect(screen.getByText('Save nahi hua. Internet check karke phir try karo.')).toBeOnTheScreen(),
   );
   expect(screen.getByTestId('task-title').props.value).toBe('Buy milk');
 });
@@ -263,7 +263,7 @@ it('shows a message when a change cannot be saved', async () => {
   await press('toggle-task-1');
 
   await waitFor(() =>
-    expect(screen.getByText('Could not save that change. Check your internet.')).toBeOnTheScreen(),
+    expect(screen.getByText('Change save nahi hua. Internet check karo.')).toBeOnTheScreen(),
   );
   expect(screen.getByTestId('toggle-task-1')).not.toBeChecked();
 });
@@ -272,7 +272,7 @@ it('offers a retry when the list cannot load', async () => {
   mockTable.add({ title: 'water plants' });
   mockTable.error = { message: 'offline' };
   await renderScreen();
-  expect(screen.getByText('Could not load your tasks.')).toBeOnTheScreen();
+  expect(screen.getByText('Tasks load nahi hue.')).toBeOnTheScreen();
 
   mockTable.error = null;
   await press('retry-tasks');

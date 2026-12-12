@@ -118,7 +118,7 @@ afterEach(() => {
 describe('totals and list', () => {
   it('starts empty, with zero totals', async () => {
     await renderScreen();
-    expect(screen.getByText('No money entries yet.')).toBeOnTheScreen();
+    expect(screen.getByText('Abhi koi entry nahi hai.')).toBeOnTheScreen();
     for (const total of ['total-today', 'total-spent', 'total-income', 'total-net']) {
       shows(total, '₹0.00');
     }
@@ -164,7 +164,7 @@ describe('totals and list', () => {
     mockTable.error = { message: 'offline' };
     await renderScreen();
 
-    expect(screen.getByText('Could not load your entries.')).toBeOnTheScreen();
+    expect(screen.getByText('Entries load nahi hui.')).toBeOnTheScreen();
     shows('total-today', '₹—');
     expect(screen.getByTestId('money-manual')).toBeOnTheScreen();
 
@@ -283,7 +283,7 @@ describe('adding by text', () => {
       await type('entry-amount-1', amount);
       expect(screen.getByTestId('confirm-entries')).toBeDisabled();
       // A blank field needs no error message; anything else typed gets one.
-      const message = screen.queryByText('Enter an amount from ₹0.01 to ₹1,00,00,000.00.');
+      const message = screen.queryByText('Amount ₹0.01 se ₹1,00,00,000.00 ke beech likho.');
       expect(message === null).toBe(amount === '');
       await press('confirm-entries');
       expect(mockTable.writes()).toEqual([]);

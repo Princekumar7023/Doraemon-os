@@ -1,29 +1,23 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { SymbolView } from 'expo-symbols';
+
+import { TabBar } from '@/components/ui/TabBar';
+import { color } from '@/theme/theme';
 
 const TABS = [
-  { name: 'index', title: 'Home', icon: 'home' },
-  { name: 'tasks', title: 'Tasks', icon: 'checklist' },
-  { name: 'money', title: 'Money', icon: 'payments' },
-  { name: 'assistant', title: 'Assistant', icon: 'chat' },
-  { name: 'more', title: 'More', icon: 'more_horiz' },
+  { name: 'index', title: 'Home' },
+  { name: 'tasks', title: 'Tasks' },
+  { name: 'money', title: 'Money' },
+  { name: 'assistant', title: 'Assistant' },
+  { name: 'more', title: 'More' },
 ] as const;
 
 export default function TabLayout() {
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: '#2563eb' }}>
-      {TABS.map(({ name, title, icon }) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{
-            title,
-            tabBarButtonTestID: `tab-${title}`,
-            tabBarIcon: ({ color, size }) => (
-              <SymbolView name={{ android: icon }} tintColor={color} size={size} />
-            ),
-          }}
-        />
+    <Tabs
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.base } }}
+      tabBar={(props) => <TabBar {...props} />}>
+      {TABS.map(({ name, title }) => (
+        <Tabs.Screen key={name} name={name} options={{ title }} />
       ))}
     </Tabs>
   );

@@ -31,7 +31,7 @@ export function noteProblem(draft: NoteDraft): 'empty' | 'too-long' | null {
 
 export function tooLongMessage(length: number): string {
   const count = (n: number) => formatINR(n).replace(/^₹|\.00$/g, '');
-  return `Too long to save: ${count(length)} of ${count(BODY_MAX)} characters.`;
+  return `Bahut lamba hai: ${count(length)} / ${count(BODY_MAX)} characters.`;
 }
 
 /** The draft as it is saved. `folders` are the ones in use, so "work" joins "Work". */

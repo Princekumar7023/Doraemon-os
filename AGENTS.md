@@ -27,6 +27,11 @@ app or in git.
 - `app/src/`: all other app code, imported as `@/...`
 - `app/__tests__/`: Jest tests
 
+## UI
+
+Every new screen must use the theme tokens and shared components, with no raw hex, and must follow
+`docs/design/ui-style-guide.md`.
+
 ## Commands (inside `app/`)
 
 ```bash

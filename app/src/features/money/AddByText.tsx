@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AiError, callAi } from '@/lib/ai';
+import { Banner, type BannerTone } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { AiError, AiOfflineError, callAi } from '@/lib/ai';
 import { todayIST } from '@/lib/dates';
+import { size, space } from '@/theme/theme';
 
 import { validateParsedEntries, type ParsedEntry } from './validators';
 
@@ -19,7 +23,7 @@ type Props = {
 
 export function AddByText({ text, onChangeText, onParsed, onManual }: Props) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; tone: BannerTone } | null>(null);
   const running = useRef(false);
   const mounted = useRef(true);
 
@@ -48,10 +52,15 @@ export function AddByText({ text, onChangeText, onParsed, onManual }: Props) {
         return { entries, skipped: list.length - entries.length };
       });
       if (!mounted.current) return;
-      if (result.entries.length === 0) setMessage(NOTHING_FOUND);
+      if (result.entries.length === 0) setMessage({ text: NOTHING_FOUND, tone: 'warning' });
       else onParsed(result.entries, result.skipped);
     } catch (error) {
-      if (mounted.current) setMessage(error instanceof AiError ? error.message : UNEXPECTED);
+      if (mounted.current) {
+        setMessage({
+          text: error instanceof AiError ? error.message : UNEXPECTED,
+          tone: error instanceof AiOfflineError ? 'offline' : 'warning',
+        });
+      }
     } finally {
       running.current = false;
       if (mounted.current) setBusy(false);
@@ -59,45 +68,44 @@ export function AddByText({ text, onChangeText, onParsed, onManual }: Props) {
   };
 
   return (
-    <View className="px-4 pb-3">
-      <TextInput
-        testID="money-text"
-        accessibilityLabel="Describe your spending or income"
-        value={text}
-        onChangeText={onChangeText}
-        editable={!busy}
-        multiline
-        maxLength={2000}
-        placeholder="aaj 120 chai, 450 auto, 2000 Zomato"
-        placeholderTextColor="#94a3b8"
-        className="mb-2 max-h-28 rounded-lg border border-slate-300 px-3 py-3 text-base text-slate-900"
-      />
+    <View style={styles.box}>
+      <View style={styles.field}>
+        <Input
+          testID="money-text"
+          accessibilityLabel="Describe your spending or income"
+          value={text}
+          onChangeText={onChangeText}
+          editable={!busy}
+          multiline
+          maxLength={2000}
+          placeholder="aaj 120 chai, 450 auto, 2000 Zomato"
+          style={styles.input}
+        />
+      </View>
       {message && (
-        <Text testID="money-message" className="mb-2 text-amber-800">
-          {message}
-        </Text>
+        <Banner testID="money-message" tone={message.tone}>
+          {message.text}
+        </Banner>
       )}
-      <View className="flex-row gap-2">
-        <Pressable
+      <View style={styles.buttons}>
+        <Button
           testID="money-parse"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canParse, busy }}
+          label={busy ? 'Reading…' : 'Add'}
           disabled={!canParse}
+          busy={busy}
           onPress={() => void parse()}
-          className={`flex-1 flex-row items-center justify-center rounded-lg bg-blue-600 py-3 ${
-            canParse ? '' : 'opacity-50'
-          }`}>
-          {busy && <ActivityIndicator color="#ffffff" className="mr-2" />}
-          <Text className="text-base font-semibold text-white">{busy ? 'Reading…' : 'Add'}</Text>
-        </Pressable>
-        <Pressable
-          testID="money-manual"
-          accessibilityRole="button"
-          onPress={onManual}
-          className="items-center justify-center rounded-lg border border-blue-600 px-4 py-3">
-          <Text className="font-semibold text-blue-600">Add by hand</Text>
-        </Pressable>
+          style={styles.fill}
+        />
+        <Button testID="money-manual" variant="ghost" label="Add by hand" onPress={onManual} />
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  box: { gap: space.sm },
+  field: { paddingHorizontal: space.xl },
+  input: { maxHeight: size.multilineMax },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl },
+  fill: { flex: 1 },
+});

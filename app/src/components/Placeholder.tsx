@@ -1,10 +1,19 @@
-import { Text, View } from 'react-native';
+import { EmptyState } from '@/components/ui/EmptyState';
+import type { Mood } from '@/components/ui/Mascot';
+import { Screen } from '@/components/ui/Screen';
+
+type Props = {
+  title: string;
+  mascot?: Mood;
+  /** A tab has no navigation header, so it draws its own heading. */
+  tab?: boolean;
+};
 
 /** Stands in for a screen that a later task builds. */
-export function Placeholder({ title }: { title: string }) {
+export function Placeholder({ title, mascot = 'sleepy', tab = false }: Props) {
   return (
-    <View className="flex-1 items-center justify-center bg-white px-6">
-      <Text className="text-base text-slate-500">{title} is coming soon.</Text>
-    </View>
+    <Screen title={tab ? title : undefined} topInset={tab}>
+      <EmptyState mascot={mascot} title={`${title} abhi ban raha hai.`} />
+    </Screen>
   );
 }

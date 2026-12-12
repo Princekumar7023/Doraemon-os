@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Enter, useEntering } from '@/components/ui/Enter';
+import { IconButton } from '@/components/ui/IconButton';
+import { TrashIcon } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
+import { Row } from '@/components/ui/Row';
+import { Screen } from '@/components/ui/Screen';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useToday } from '@/lib/useToday';
+import { color, size, space } from '@/theme/theme';
 
 import { cut, DEFAULT_FOLDER, formatUpdated, type Note } from './logic';
 import { NoteEditor } from './NoteEditor';
@@ -33,6 +36,8 @@ export function NotesScreen() {
   const folder = picked !== undefined && folders.includes(picked) ? picked : undefined;
   const list = useNotes(folder, search);
   const remove = useDeleteNote();
+  const entering = useEntering(list.data !== undefined);
+  const filtered = search.trim() !== '' || folder !== undefined;
 
   const confirmDelete = (note: Note) =>
     Alert.alert('Delete note?', cut(note.title || note.body, 100), [
@@ -41,39 +46,38 @@ export function NotesScreen() {
     ]);
 
   return (
-    <View className="flex-1 bg-white">
-      <View className="flex-row items-center gap-2 px-4 pt-3">
-        <TextInput
-          testID="notes-search"
-          accessibilityLabel="Search notes"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search"
-          placeholderTextColor="#94a3b8"
-          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
-        />
-        <Pressable
+    <Screen topInset={false}>
+      <View style={styles.top}>
+        <View style={styles.fill}>
+          <Input
+            testID="notes-search"
+            accessibilityLabel="Search notes"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search"
+          />
+        </View>
+        <Button
           testID="new-note"
-          accessibilityRole="button"
+          variant="ghost"
+          label="New note"
           onPress={() => setEditing({ note: null })}
-          className="rounded-lg bg-blue-600 px-4 py-3">
-          <Text className="font-semibold text-white">New note</Text>
-        </Pressable>
+        />
       </View>
 
       <ScrollView
         horizontal
-        className="grow-0"
+        style={styles.folders}
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-2 px-4 py-3">
-        <FolderChip
+        contentContainerStyle={styles.chips}>
+        <Chip
           testID="filter-all"
           label="All"
           selected={folder === undefined}
           onPress={() => setPicked(undefined)}
         />
         {folders.map((name) => (
-          <FolderChip
+          <Chip
             key={name}
             testID={`filter-folder-${name}`}
             label={name}
@@ -83,15 +87,9 @@ export function NotesScreen() {
         ))}
       </ScrollView>
 
-      {remove.isError && (
-        <Text className="bg-red-50 px-4 py-2 text-red-700">
-          Could not delete. Check your internet.
-        </Text>
-      )}
+      {remove.isError && <Banner>Delete nahi hua. Internet check karo.</Banner>}
       {list.isError && list.data && (
-        <Text className="bg-amber-50 px-4 py-2 text-amber-800">
-          Could not refresh. Pull down to try again.
-        </Text>
+        <Banner tone="offline">Refresh nahi hua. Neeche kheench ke dobara try karo.</Banner>
       )}
 
       {list.data ? (
@@ -100,39 +98,50 @@ export function NotesScreen() {
           keyExtractor={(note) => note.id}
           keyboardShouldPersistTaps="handled"
           // Room to scroll the last note out from under the "+" button.
-          contentContainerStyle={{ paddingBottom: 88 + insets.bottom }}
+          contentContainerStyle={{ paddingBottom: size.fabClearance + insets.bottom }}
           refreshControl={
-            <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />
+            <RefreshControl
+              refreshing={list.isRefetching}
+              onRefresh={() => void list.refetch()}
+              colors={[color.yellow]}
+              progressBackgroundColor={color.higher}
+            />
           }
           ListEmptyComponent={
-            <Text className="px-4 py-10 text-center text-slate-500">
-              {search.trim() || folder !== undefined ? 'No notes match.' : 'No notes yet.'}
-            </Text>
+            filtered ? (
+              <EmptyState mascot="thinking" title="Koi note match nahi hua." />
+            ) : (
+              <EmptyState mascot="happy" title="Abhi koi note nahi hai." />
+            )
           }
-          renderItem={({ item }) => (
-            <Row
-              note={item}
-              today={today}
-              onOpen={() => setEditing({ note: item })}
-              onDelete={() => confirmDelete(item)}
-            />
+          renderItem={({ item, index }) => (
+            <Enter index={index} entering={entering}>
+              <NoteRow
+                note={item}
+                today={today}
+                onOpen={() => setEditing({ note: item })}
+                onDelete={() => confirmDelete(item)}
+              />
+            </Enter>
           )}
         />
       ) : (
-        <View className="flex-1 items-center justify-center px-6">
+        <View style={styles.fill}>
           {list.isError ? (
-            <>
-              <Text className="mb-4 text-slate-600">Could not load your notes.</Text>
-              <Pressable
-                testID="notes-retry"
-                accessibilityRole="button"
-                onPress={() => void list.refetch()}
-                className="rounded-lg border border-blue-600 px-5 py-2">
-                <Text className="font-semibold text-blue-600">Try again</Text>
-              </Pressable>
-            </>
+            <EmptyState
+              mascot="sleepy"
+              title="Notes load nahi hue."
+              action={
+                <Button
+                  testID="notes-retry"
+                  variant="ghost"
+                  label="Phir try karo"
+                  onPress={() => void list.refetch()}
+                />
+              }
+            />
           ) : (
-            <ActivityIndicator testID="notes-loading" size="large" />
+            <Skeleton testID="notes-loading" />
           )}
         </View>
       )}
@@ -147,58 +156,52 @@ export function NotesScreen() {
           onClose={() => setEditing(null)}
         />
       )}
-    </View>
-  );
-}
-
-type ChipProps = { testID: string; label: string; selected: boolean; onPress: () => void };
-
-function FolderChip({ testID, label, selected, onPress }: ChipProps) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={`rounded-full border px-4 py-2 ${
-        selected ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-      }`}>
-      <Text className={selected ? 'font-semibold text-white' : 'text-slate-700'}>{label}</Text>
-    </Pressable>
+    </Screen>
   );
 }
 
 type RowProps = { note: Note; today: string; onOpen: () => void; onDelete: () => void };
 
-function Row({ note, today, onOpen, onDelete }: RowProps) {
+function NoteRow({ note, today, onOpen, onDelete }: RowProps) {
   const name = cut(note.title || note.body, 100);
   return (
-    <View className="flex-row items-center border-b border-slate-100 px-4">
-      <Pressable
-        testID={`note-row-${note.id}`}
-        accessibilityRole="button"
-        onPress={onOpen}
-        className="flex-1 py-3 pr-2">
-        <Text numberOfLines={1} className="text-base text-slate-900">
+    <Row
+      testID={`note-row-${note.id}`}
+      onPress={onOpen}
+      trailing={
+        <IconButton
+          testID={`delete-${note.id}`}
+          icon={TrashIcon}
+          label={`Delete ${name}`}
+          onPress={onDelete}
+        />
+      }>
+      <View style={styles.fill}>
+        <AppText variant="strong" numberOfLines={1}>
           {note.title || '(No title)'}
-        </Text>
+        </AppText>
         {note.body !== '' && (
-          <Text numberOfLines={2} className="text-sm text-slate-600">
+          <AppText variant="label" tone="text2" numberOfLines={2}>
             {cut(note.body, PREVIEW)}
-          </Text>
+          </AppText>
         )}
-        <Text className="text-xs text-slate-400">
+        <AppText variant="caption" tone="text2">
           {`${note.folder} · ${formatUpdated(note.updated_at, today)}`}
-        </Text>
-      </Pressable>
-      <Pressable
-        testID={`delete-${note.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={`Delete ${name}`}
-        onPress={onDelete}
-        className="py-3 pl-3">
-        <Text className="text-sm text-red-600">Delete</Text>
-      </Pressable>
-    </View>
+        </AppText>
+      </View>
+    </Row>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
+  },
+  folders: { flexGrow: 0 },
+  chips: { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md },
+});

@@ -1,6 +1,11 @@
 import type { PropsWithChildren } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { SurfaceContext } from '@/components/ui/surface';
+import { color, space, stroke } from '@/theme/theme';
 
 /** Closes at once if nothing would be lost, and asks first if something would. */
 export function closeUnlessDirty(dirty: boolean, onClose: () => void) {
@@ -37,34 +42,41 @@ export function NoteSheet(props: Props) {
       navigationBarTranslucent
       onShow={onShow}
       onRequestClose={onCancel}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <View
-          className="flex-1 bg-white"
-          style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-          <View className="flex-row items-center border-b border-slate-100 px-2 py-2">
-            <Pressable
-              testID={testIDs.cancel}
-              accessibilityRole="button"
-              onPress={onCancel}
-              className="px-3 py-2">
-              <Text className="text-base text-slate-600">Cancel</Text>
-            </Pressable>
-            <Text className="flex-1 text-center text-base font-semibold text-slate-900">{title}</Text>
-            <Pressable
-              testID={testIDs.save}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !canSave }}
-              disabled={!canSave}
-              onPress={onSave}
-              className={`rounded-lg bg-blue-600 px-4 py-2 ${canSave ? '' : 'opacity-50'}`}>
-              <Text className="text-base font-semibold text-white">
-                {saving ? 'Saving…' : 'Save'}
-              </Text>
-            </Pressable>
+      <SurfaceContext value="top">
+        <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+          <View style={[styles.sheet, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+            <View style={styles.bar}>
+              <Button testID={testIDs.cancel} variant="ghost" label="Cancel" onPress={onCancel} />
+              <AppText variant="heading" numberOfLines={1} style={styles.title}>
+                {title}
+              </AppText>
+              <Button
+                testID={testIDs.save}
+                label={saving ? 'Saving…' : 'Save'}
+                disabled={!canSave}
+                busy={saving}
+                onPress={onSave}
+              />
+            </View>
+            {children}
           </View>
-          {children}
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </SurfaceContext>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  sheet: { flex: 1, backgroundColor: color.top },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderBottomWidth: stroke.divider,
+    borderBottomColor: color.divider,
+  },
+  title: { flex: 1, textAlign: 'center' },
+});

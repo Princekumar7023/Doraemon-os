@@ -1,0 +1,25 @@
+/**
+ * The one icon set: Phosphor, regular weight. Add new icons here, imported one by one so that
+ * the whole library does not end up in the app.
+ */
+export { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
+export { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+export { ChatIcon } from 'phosphor-react-native/src/icons/Chat';
+export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
+export { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+export { DropIcon } from 'phosphor-react-native/src/icons/Drop';
+export { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimple';
+export { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
+export { HouseIcon } from 'phosphor-react-native/src/icons/House';
+export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+export { NewspaperIcon } from 'phosphor-react-native/src/icons/Newspaper';
+export { NoteIcon } from 'phosphor-react-native/src/icons/Note';
+export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+export { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
+export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
+export { TimerIcon } from 'phosphor-react-native/src/icons/Timer';
+export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
+export { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
+export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+export { WifiSlashIcon } from 'phosphor-react-native/src/icons/WifiSlash';
+export type { Icon } from 'phosphor-react-native';

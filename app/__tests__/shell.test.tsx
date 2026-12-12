@@ -151,7 +151,7 @@ it('says the server is unreachable when signing in offline', async () => {
   await drainRetries();
 
   await waitFor(() =>
-    expect(screen.getByText('Cannot reach the server. Check your internet connection.')).toBeOnTheScreen(),
+    expect(screen.getByText('Server tak nahi pahunch paaye. Internet check karo.')).toBeOnTheScreen(),
   );
 });
 
@@ -161,6 +161,6 @@ it('asks for both fields before calling the server', async () => {
 
   await press('sign-in');
 
-  expect(screen.getByText('Enter your email and password.')).toBeOnTheScreen();
+  expect(screen.getByText('Email aur password dono likho.')).toBeOnTheScreen();
   expect(offlineFetch).not.toHaveBeenCalled();
 });
