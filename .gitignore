@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+
+# Expo / build output
+.expo/
+dist/
+web-build/
+coverage/
+*.apk
+*.aab
+
+# secrets: never commit. Only the Supabase URL and anon key belong in the app.
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+client_secret*.json
+credentials.json
+*service-account*.json
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# local tool settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

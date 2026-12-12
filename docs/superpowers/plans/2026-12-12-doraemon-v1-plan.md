@@ -1,0 +1,354 @@
+# Doraemon V1 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task (or superpowers:subagent-driven-development if Prince asks). Steps use checkbox (`- [ ]`) syntax for tracking. Tick each box in this file as you finish it.
+
+**Claude Code run:** model and effort are tagged under each task heading; switch with `/model` before the task. One task at a time; stop after each task so Prince can check. Speed matters (target 3-4 days), so keep screens simple, but never skip the tests named in a task.
+
+**Goal:** Ship a daily-use Android app (16 features) on the V2-compatible stack, in two APK drops.
+
+**Architecture:** Expo app talks to Supabase (Auth, Postgres with RLS) and two Edge Functions: `ai` (Groq only, authenticated, per-user daily cap, fixed prompts server-side) and `news-digest` (RSS + Groq, cached per day). The AI only proposes; the app validates and saves after Prince confirms. Gmail and Calendar are read from the phone with Google Sign-In; nothing from Google is stored server-side.
+
+**Tech Stack:** React Native + Expo (EAS internal APK), TypeScript, Expo Router, TanStack Query, NativeWind, zod, expo-notifications, @react-native-google-signin/google-signin; Supabase (Postgres, Auth, Edge Functions on Deno, pgTAP); Groq API; Jest (jest-expo).
+
+**Spec:** `docs/superpowers/specs/2026-12-12-doraemon-v1-design.md`. V2 context: `docs/superpowers/specs/2026-12-11-nexus-life-os-design.md`.
+
+## Global Constraints
+
+- App name `Doraemon`; Android package `app.doraemon.personal`; scheme `doraemon`; Android only; sideloaded APK via EAS internal build.
+- Everything free. Groq only for AI in V1 (no Gemini). Models: `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b` (confirm they are on Groq's free tier; if not, replace in one constant `GROQ_MODELS`).
+- Secrets (Groq key, service-role key) never in the app or the repo; only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are in the app.
+- Every user-owned table: `user_id uuid not null default auth.uid()`, RLS (owner only), uuid ids, soft delete via `deleted_at` where rows can be deleted. A guard test fails if any public table lacks RLS.
+- Public signup disabled; the account is created by `scripts/create-user.sh`.
+- AI never saves anything: it returns proposals; the app validates them and saves only after Prince taps Confirm. AI output is labelled as AI/estimate/suggestion, never as fact.
+- Online-first; no offline sync. Non-AI screens must work when Groq is down.
+- Defaults: currency INR, time zone `Asia/Kolkata`, assistant replies in Hinglish, water goal 3000 ml, calorie goal 2000 kcal, briefing 08:00, water reminders every 2 hours 09:00-21:00, AI daily cap 100.
+- Fixed expense categories: `Food, Transport, Bills, Shopping, Health, Education, Entertainment, Rent, Savings, Other`; income categories: `Salary, Freelance, Gift, Other`.
+- Original icon and UI only; no character artwork.
+
+## Review Focus
+
+1. **Groq down or daily cap reached:** typed error, the rest of the app keeps working.
+2. **Malformed or hostile AI output** (negative amounts, huge numbers, unknown action types, non-JSON): validators reject it and nothing is saved.
+3. **Another user or anonymous request reading Prince's rows:** blocked by RLS.
+4. **Google sign-in expired or denied:** only Mail and Calendar show "Reconnect Google"; Home and all other screens still work.
+5. **Date boundaries:** "today", day totals, streaks and reminders use `Asia/Kolkata`, not UTC (an expense logged at 00:30 IST counts as today).
+
+## File Structure
+
+```
+app/                         Expo app
+  app/                       routes: _layout.tsx, (auth)/sign-in.tsx, (tabs)/{index,tasks,money,assistant,more}.tsx,
+                             more/{notes,health,habits,focus,learn,news,mail,settings}.tsx
+  src/lib/                   supabase.ts, secure-storage.ts, ai.ts, dates.ts, categories.ts, auth.tsx
+  src/features/<name>/       one folder per feature: hooks, validators, components
+  __tests__/                 Jest tests
+supabase/
+  config.toml, migrations/, tests/ (pgTAP)
+  functions/_shared/groq.ts, functions/ai/{handler,prompts,index}.ts, functions/news-digest/{handler,rss,index}.ts
+scripts/create-user.sh
+AGENTS.md, CLAUDE.md, app/eas.json
+docs/spikes/v1-google.md
+```
+
+Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in Asia/Kolkata), `istDayRange(day: string): { from: string; to: string }` (ISO UTC instants for that IST day), `formatINR(n: number): string`, `callAi<T>(task: AiTask, input: unknown, validate: (raw: unknown) => T): Promise<T>`, `type AiTask = 'parse_expenses' | 'estimate_meal' | 'assistant' | 'briefing' | 'learning_card' | 'saving_tips' | 'mail_digest'`, errors `AiQuotaError | AiUnavailableError | AiAuthError | AiOfflineError | AiBadResponseError`.
+
+---
+
+### Task 1: Repo and Expo scaffold
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/` (create-expo-app, default template with Expo Router), `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `app/__tests__/config.test.ts`; modify `app/app.json`, `app/package.json`.
+
+- [x] **Step 1: Write failing test** `config.test.ts`: `app.json` has `name 'Doraemon'`, `platforms ['android']`, `android.package 'app.doraemon.personal'`, `scheme 'doraemon'`; root `AGENTS.md` contains `docs/superpowers/plans/`; root `CLAUDE.md` contains `@AGENTS.md`.
+- [x] **Step 2: Implement.** `git init` (skip if already a repo), create the app, install `@tanstack/react-query nativewind tailwindcss @supabase/supabase-js expo-secure-store @react-native-async-storage/async-storage expo-notifications expo-keep-awake zod @react-native-google-signin/google-signin` and dev deps `jest-expo @testing-library/react-native`. Configure NativeWind and jest. Scripts `typecheck` and `test`. Write `AGENTS.md`: read the spec and the active plan first; one task at a time; a task is done when its tests pass, it is committed and its checkboxes are ticked; never touch another plan's files; Global Constraints are binding; no secrets in the repo. `CLAUDE.md` is one line: `@AGENTS.md`.
+- [x] **Step 3: Verify:** `cd app && npm test && npm run typecheck` → PASS.
+- [x] **Step 4: Commit** `chore: scaffold Doraemon app`
+
+---
+
+### Task 2: Schema, RLS, signup off, create-user script
+
+**Claude Code run: Model: Opus 5.5 · High**
+
+**Files:** Create `supabase/config.toml` (via `supabase init`), `supabase/migrations/20261212000001_v1_schema.sql`, `supabase/tests/00_rls_guard.test.sql`, `supabase/tests/01_v1_rls.test.sql`, `scripts/create-user.sh`.
+
+**Interfaces — tables** (all with `id uuid pk default gen_random_uuid()`, `created_at timestamptz default now()`, and `user_id uuid not null default auth.uid() references auth.users on delete cascade` unless noted; owner-only select/insert/update/delete policies):
+- `user_settings(user_id pk, timezone default 'Asia/Kolkata', currency default 'INR', water_goal_ml int default 3000, calorie_goal int default 2000, briefing_time text default '08:00', ai_daily_cap int default 100, interests text default 'technology, money, health, productivity')` + trigger creating the row on new auth user.
+- `tasks(title, notes, due_at timestamptz, priority smallint default 2 check (1..3), done_at, updated_at, deleted_at)`
+- `transactions(kind check in ('expense','income'), amount numeric(12,2) check (amount > 0), category, note, occurred_on date, source text default 'manual', deleted_at)`
+- `budgets(category, monthly_limit numeric(12,2) check (>0), unique(user_id, category))`
+- `savings_goals(name, target numeric(12,2) check (>0), saved numeric(12,2) default 0, deleted_at)`
+- `notes(title, body, folder default 'Inbox', updated_at, deleted_at)`
+- `water_logs(ml int check (>0), logged_at timestamptz default now())`
+- `meal_logs(description, calories int check (>=0), estimated bool default true, logged_at timestamptz default now())`
+- `habits(name, archived_at)`, `habit_logs(habit_id references habits, day date, unique(habit_id, day))`
+- `focus_sessions(task_id references tasks null, minutes int check (>0), started_at)`
+- `daily_cache(user_id, kind text, day date, payload jsonb, primary key (user_id, kind, day))`
+- `ai_usage_daily(user_id, day date, calls int default 0, primary key (user_id, day))` and functions `consume_ai_quota() returns boolean` (atomic increment in the user's time zone; false and no increment when `calls >= ai_daily_cap`) and `refund_ai_quota() returns void`, executable by `authenticated` only.
+- `news_digests(day date primary key, items jsonb, created_at)`: no `user_id`; RLS select for `authenticated` only; no client write policy (the function writes with the service role).
+
+- [ ] **Step 1: Write failing tests.** `00_rls_guard.test.sql`: count of public tables lacking RLS or lacking a policy is 0. `01_v1_rls.test.sql`: new user gets `user_settings` with `timezone 'Asia/Kolkata'`, `currency 'INR'`, `water_goal_ml 3000`, `calorie_goal 2000`; user A cannot see B's `tasks`/`transactions`; A inserting a `tasks` row with B's `user_id` fails; inserting a `transactions` row with `amount = -5` fails; `anon` sees 0 rows in `tasks`; `consume_ai_quota()` with cap 2 returns true, true, false and B's counter is independent; an `authenticated` user cannot insert into `news_digests`.
+- [ ] **Step 2: Implement** the migration; set `enable_signup = false` in `supabase/config.toml`; write `scripts/create-user.sh <email> <password>` (Auth admin API with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the environment, never committed).
+- [ ] **Step 3: Verify:** `supabase start && supabase db reset && supabase test db` → all PASS; anon `POST /auth/v1/signup` is rejected with `signup_disabled`.
+- [ ] **Step 4: Commit** `feat(db): v1 schema with RLS, guard test, invite-only auth`
+
+---
+
+### Task 3: Auth, shell, dates
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/lib/{secure-storage,supabase,auth,dates,categories,queryClient}.ts(x)`, `app/app/_layout.tsx`, `app/app/(auth)/sign-in.tsx`, `app/app/(tabs)/{_layout,index,tasks,money,assistant,more}.tsx`; tests `app/__tests__/{dates,auth,shell}.test.ts(x)`.
+
+**Interfaces:** `secureStorage` (get/set/remove over `expo-secure-store`, chunking values over 2000 bytes); `supabase` client (session in `secureStorage`, auto refresh); `AuthProvider` + `useAuth(): { status: 'loading'|'signedOut'|'signedIn'; session; signIn(email, password): Promise<{error: string|null}>; signOut(): Promise<void> }`; dates helpers from the shared names above; `CATEGORIES: { expense: readonly string[]; income: readonly string[] }` from Global Constraints.
+
+- [ ] **Step 1: Write failing tests.** `dates`: `todayIST(new Date('2026-12-11T19:00:00Z'))` is `'2026-12-12'`; `todayIST(new Date('2026-12-11T18:29:00Z'))` is `'2026-12-11'`; `istDayRange('2026-12-12')` equals `{ from: '2026-12-11T18:30:00.000Z', to: '2026-12-12T18:30:00.000Z' }`; `formatINR(1234.5)` is `'₹1,234.50'`. `auth`: no session → `'signedOut'`; on `SIGNED_OUT` event the query cache is cleared; bad password returns `{ error: 'Invalid email or password' }`. `shell`: tab labels are exactly `Home, Tasks, Money, Assistant, More`; the More screen lists `Notes, Health, Habits, Focus, Learn, News, Mail, Settings`; the shell renders with the network offline without throwing.
+- [ ] **Step 2: Implement.** Sign-in screen has email and password only, no signup link. Tabs are placeholders for now except sign-out in Settings stub.
+- [ ] **Step 3: Verify:** `cd app && npm test && npm run typecheck` → PASS.
+- [ ] **Step 4: Commit** `feat(app): auth, tab shell, IST date helpers`
+
+---
+
+### Task 4: AI Edge Function and client
+
+**Claude Code run: Model: Opus 5.5 · High**
+
+**Files:** Create `supabase/functions/_shared/groq.ts`, `supabase/functions/ai/{handler,prompts,index}.ts`, `supabase/functions/ai/handler_test.ts`, `app/src/lib/ai.ts`, `app/__tests__/ai.test.ts`.
+
+**Interfaces:**
+- `groqJson(messages: ChatMessage[], deps: { apiKey: string; fetch: typeof fetch }): Promise<unknown>`: POST `https://api.groq.com/openai/v1/chat/completions` with `response_format: {type:'json_object'}`, tries `GROQ_MODELS` in order, falls through on HTTP 429/5xx or network error, throws `AiUnavailable` when all fail, parses the message content as JSON (throws `BadJson`). Error messages never contain the key or the prompt.
+- `buildMessages(task: AiTask, input: unknown): ChatMessage[]` in `prompts.ts`: one system prompt per task, in Hinglish where user-facing, instructing JSON-only output in the shape the client validates: `parse_expenses → { entries: [{ kind, amount, category, note, date? }] }`; `estimate_meal → { items: [{ name, calories }], total }`; `assistant → { reply, actions: [...] }`; `briefing → { greeting, priorities: string[], summary }`; `learning_card → { title, body, tryIt }`; `saving_tips → { tips: string[] }`; `mail_digest → { items: [{ id, importance: 'high'|'normal'|'low', needsAction: boolean, summary }] }`. Prompts state: today's date is given in the input, amounts are INR, never invent data.
+- `handle(req: Request, deps: { getUserId(jwt): Promise<string|null>; consumeQuota(jwt): Promise<boolean>; refundQuota(jwt): Promise<void>; groq: (m: ChatMessage[]) => Promise<unknown> }): Promise<Response>`; body `{ task, input }`; responses 200 `{ data }`, 401 `unauthorized`, 400 `bad_request` (unknown task or input over 20 000 characters), 429 `quota_exceeded`, 503 `ai_unavailable` (quota refunded).
+- Client: `callAi` per the shared names, calling `supabase.functions.invoke('ai', …)`; maps 401 → `AiAuthError`, 429 → `AiQuotaError`, 503 → `AiUnavailableError`, network failure → `AiOfflineError`, a failing `validate` → `AiBadResponseError`.
+
+- [ ] **Step 1: Write failing tests.** `handler_test.ts` (Deno, stub deps): no auth header → 401; `task: 'nope'` → 400; input of 20 001 chars → 400; `consumeQuota` false → 429 and `groq` never called; success → 200 with `data`; Groq failing → 503 and `refundQuota` called once; bodies never contain the strings of the API key. Groq adapter test with stub fetch: first model returns 429 → second model used; both fail → throws; request has `response_format.type === 'json_object'` and header `Authorization: Bearer test-key`. `ai.test.ts`: status mapping above; `validate` that throws → `AiBadResponseError`; success returns the validated value.
+- [ ] **Step 2: Implement.** Manual: put the Groq key into Supabase secrets (`supabase secrets set GROQ_API_KEY=...`), turn on Zero Data Retention in the Groq console if available, deploy with `supabase functions deploy ai`, and note in `docs/spikes/v1-google.md` which models are on the free tier.
+- [ ] **Step 3: Verify:** `deno test supabase/functions` and `cd app && npx jest ai` → PASS; one real call against the deployed function with Prince's session returns 200.
+- [ ] **Step 4: Commit** `feat(ai): groq-only ai function with daily cap, typed client`
+
+---
+
+### Task 5: Tasks
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/tasks/{queries.ts,logic.ts,TaskList.tsx,TaskForm.tsx}`, wire `app/app/(tabs)/tasks.tsx`; test `app/__tests__/tasks.test.ts`.
+
+**Interfaces:** `type Task = { id: string; title: string; notes: string|null; due_at: string|null; priority: 1|2|3; done_at: string|null }`; `isDueToday(task: Task, today: string): boolean` (compares the IST date of `due_at`); `sortTasks(tasks: Task[]): Task[]` (not done first, then priority 1 before 3, then earlier `due_at`, no-due last); hooks `useTasks(filter: 'all'|'today'|'done')`, `useCreateTask()`, `useToggleTask()`, `useDeleteTask()` (soft delete sets `deleted_at`). Priority 1 is high.
+
+- [ ] **Step 1: Write failing tests:** `isDueToday` for `due_at '2026-12-11T19:00:00Z'` and today `'2026-12-12'` is true (00:30 IST); for `'2026-12-11T18:00:00Z'` is false; no `due_at` is false; `sortTasks` orders `[done p1, open p3 no-due, open p1 due tomorrow, open p1 due today]` into open p1 due today, open p1 due tomorrow, open p3 no-due, done p1.
+- [ ] **Step 2: Implement** screens: list with Today/All/Done filter, add form (title, due date and time picker, priority), tap to toggle, swipe or button to delete.
+- [ ] **Step 3: Verify:** `cd app && npm test` → PASS; on the dev build, a created task appears and survives app restart.
+- [ ] **Step 4: Commit** `feat(tasks): task list with today filter and priorities`
+
+---
+
+### Task 6: Money (type or speak → preview → save)
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/money/{validators.ts,logic.ts,queries.ts,AddByText.tsx,MoneyScreen.tsx}`; test `app/__tests__/money.test.ts`.
+
+**Interfaces:** `type ParsedEntry = { kind: 'expense'|'income'; amount: number; category: string; note: string; date: string }`; `validateParsedEntries(raw: unknown, today: string): ParsedEntry[]` (zod; drops invalid entries; amount must be finite, `> 0` and `<= 10_000_000`; unknown category becomes `Other`; missing `date` becomes `today`; a date after `today` becomes `today`; note truncated to 200 chars; at most 20 entries); `monthTotals(rows: {kind; amount; occurred_on}[], month: string /* 'YYYY-MM' */): { expense: number; income: number; net: number }`; `useAddTransactions()`; the add flow is `callAi('parse_expenses', { text, today }, v => validateParsedEntries(v.entries, today))` → preview list (editable, removable) → Confirm saves with `source: 'ai_text'`.
+
+- [ ] **Step 1: Write failing tests:** `validateParsedEntries` with `[{kind:'expense',amount:-5,category:'Food',note:'x'}]` returns `[]`; amount `'abc'` dropped; amount `1e12` dropped; category `'Chai'` becomes `'Other'`; no date becomes `today`; future date becomes `today`; 25 valid entries are cut to 20; `monthTotals` sums only rows in `'2026-12'` and `net = income - expense`.
+- [ ] **Step 2: Implement** Money tab: month totals, transaction list grouped by day, "Add" box (works with the keyboard mic), preview sheet with Confirm.
+- [ ] **Step 3: Verify:** `npm test` → PASS; typing "aaj 120 chai, 450 auto, 2000 Zomato" produces 3 previewed entries, Confirm saves 3 rows.
+- [ ] **Step 4: Commit** `feat(money): expenses and income with AI text entry and preview`
+
+---
+
+### Task 7: Notes and quick capture
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/notes/{queries.ts,logic.ts,NotesScreen.tsx,NoteEditor.tsx}`, `app/app/more/notes.tsx`; test `app/__tests__/notes.test.ts`.
+
+**Interfaces:** `matchesQuery(note: {title: string; body: string}, q: string): boolean` (case-insensitive, matches title or body, empty query matches all); hooks `useNotes(folder?: string, q?: string)`, `useSaveNote()`, `useDeleteNote()` (soft delete); `quickCapture(text: string)` saves into folder `Inbox` with the first line as title; a floating "+" quick-capture button available on Home and Notes.
+
+- [ ] **Step 1: Write failing tests:** `matchesQuery({title:'Gym plan', body:'legs'}, 'GYM')` true; `'LEGS'` true; `'yoga'` false; `''` true; `quickCapture('Idea: app\nmore text')` inserts `title 'Idea: app'`, `folder 'Inbox'`.
+- [ ] **Step 2: Implement** notes list with folders and search, editor, quick capture.
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(notes): notes with folders, search and quick capture`
+
+---
+
+### Task 8: Water and calories
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/health/{validators.ts,logic.ts,queries.ts,HealthScreen.tsx}`, `app/app/more/health.tsx`; test `app/__tests__/health.test.ts`.
+
+**Interfaces:** `validateMealEstimate(raw: unknown): { items: {name: string; calories: number}[]; total: number } | null` (each item calories integer 0-3000, total 1-5000, `total` recomputed as the sum of items and any mismatch with the model's total is ignored); `sumToday<T extends { logged_at: string }>(rows: T[], pick: (r: T) => number, today: string): number` (IST day); hooks `useAddWater(ml)` (quick buttons 250 and 500 ml), `useAddMeal()`; meal flow `callAi('estimate_meal', { text }, validateMealEstimate)` → preview showing "Estimate" → Confirm saves `estimated = true`.
+
+- [ ] **Step 1: Write failing tests:** `validateMealEstimate({items:[{name:'roti',calories:-1}],total:80})` is `null`; `{items:[{name:'dal',calories:150},{name:'roti',calories:100}],total:9999}` returns `total 250`; total over 5000 returns `null`; `sumToday` counts a row at `'2026-12-11T19:00:00Z'` for today `'2026-12-12'` and excludes `'2026-12-11T18:00:00Z'`.
+- [ ] **Step 2: Implement** Health screen: progress bars against `water_goal_ml` and `calorie_goal` from `user_settings`.
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(health): water and calorie logging with AI estimate`
+
+---
+
+### Task 9: Assistant chat with confirmed actions
+
+**Claude Code run: Model: Opus 5.5 · High**
+
+**Files:** Create `app/src/features/assistant/{actions.ts,context.ts,AssistantScreen.tsx,ActionPreview.tsx}`; test `app/__tests__/assistant.test.tsx`.
+
+**Interfaces:**
+```ts
+type ProposedAction =
+  | { type: 'create_task'; title: string; due_at?: string; priority?: 1|2|3 }
+  | { type: 'create_expense'; kind: 'expense'|'income'; amount: number; category: string; note: string; date?: string }
+  | { type: 'create_note'; title: string; body: string }
+  | { type: 'log_water'; ml: number }
+  | { type: 'log_meal'; description: string; calories: number };
+validateActions(raw: unknown, today: string): ProposedAction[]   // drops invalid; max 5; reuses Task 6/8 limits
+buildContext(data: { tasks: Task[]; transactions: ...; water: ...; meals: ...; today: string }): string  // <= 2000 chars, excludes soft-deleted rows
+applyAction(action: ProposedAction): Promise<void>               // only ever called from a Confirm press
+```
+Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw => ({ reply: string, actions: validateActions(raw.actions, today) }))`.
+
+- [ ] **Step 1: Write failing tests:** `validateActions` drops `{type:'delete_everything'}`, `{type:'log_water', ml:-1}`, `{type:'log_water', ml: 100000}` (limit 2000), `{type:'create_expense', amount: 0}`; keeps valid ones and caps at 5; `buildContext` output length ≤ 2000 and contains no soft-deleted task title; component test: when the assistant returns a `create_task` action, `applyAction` is **not** called on receipt, and is called exactly once after pressing Confirm; pressing Dismiss never calls it.
+- [ ] **Step 2: Implement** chat UI with history kept on device for the session, preview cards for actions with Confirm and Dismiss, error banners for each `Ai*Error`.
+- [ ] **Step 3: Verify:** `npm test` → PASS; saying "kal 5 baje dentist ka task daalo" gives a task preview and Confirm creates it.
+- [ ] **Step 4: Commit** `feat(assistant): chat that proposes validated actions`
+
+---
+
+### Task 10: Home screen (core)
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/home/{HomeScreen.tsx,cards.tsx}`; wire `app/app/(tabs)/index.tsx`; test `app/__tests__/home.test.tsx`.
+
+**Interfaces:** cards `TodayTasksCard`, `TodaySpendCard`, `WaterCaloriesCard`, each rendering from the hooks of Tasks 5, 6 and 8 (briefing, learning card, meetings and news cards are added in Tasks 15-17).
+
+- [ ] **Step 1: Write failing test:** with mocked hooks, Home shows the open tasks due today (not done ones), today's spend formatted with `formatINR`, and water/calories as `x / goal`; with zero data it shows empty states, not errors.
+- [ ] **Step 2: Implement** the screen and a quick-capture button (Task 7).
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(home): core home screen`
+
+---
+
+### Task 11: Notifications and reminders
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/notifications/{schedule.ts,permissions.ts,SettingsScreen.tsx}`, `app/app/more/settings.tsx`; modify task create/toggle/delete hooks to call the scheduler; test `app/__tests__/notifications.test.ts`.
+
+**Interfaces:** `ensureNotificationPermission(): Promise<boolean>`; `scheduleTaskReminder(task: Task): Promise<void>` (fires at `due_at`; if `due_at` is exactly 00:00 IST it fires at 09:00 IST that day; nothing is scheduled for past times or done tasks; id is the task id so rescheduling replaces); `cancelTaskReminder(taskId: string): Promise<void>`; `scheduleMorningBriefing(hhmm: string): Promise<void>` (daily, fixed text "Good morning — your briefing is ready"); `scheduleWaterReminders(startHour: number, endHour: number, everyHours: number): Promise<number>` (returns the count scheduled, replaces previous ones); `notifyBudget(category: string, status: 'warn'|'over'): Promise<void>` (immediate). Settings screen: toggles for each kind, briefing time, sign-out button.
+
+- [ ] **Step 1: Write failing tests** (mock `expo-notifications`): `scheduleWaterReminders(9, 21, 2)` schedules 7 notifications (09, 11, 13, 15, 17, 19, 21) and calling it twice leaves 7, not 14; `scheduleTaskReminder` for a task due in the past schedules nothing; a done task schedules nothing; a task due `2026-12-13T18:30:00Z` (00:00 IST) is scheduled for 09:00 IST, i.e. `2026-12-13T03:30:00Z`; `cancelTaskReminder` cancels by task id.
+- [ ] **Step 2: Implement** with `expo-notifications` local scheduling and an Android notification channel named `reminders`.
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(notifications): task, briefing and water reminders`
+
+---
+
+### Task 12: APK drop 1 (core)
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/eas.json`, `app/__tests__/eas-config.test.ts`; modify `app/app.json` (plugins `expo-router`, `expo-secure-store`, `expo-notifications`).
+
+**Interfaces:** EAS profiles `preview` (`distribution: 'internal'`, `android.buildType: 'apk'`) and `development` (`developmentClient: true`, same distribution and build type); `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` set per profile in `eas.json` (public values only).
+
+- [ ] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
+- [ ] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
+- [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
+- [ ] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
+
+**APK 1 is Prince's start-using milestone (features 1-6 and 15's task and water reminders).**
+
+---
+
+### Task 13: Budgets, savings goal, AI saving tips
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/budgets/{logic.ts,queries.ts,validators.ts,BudgetsScreen.tsx}`; modify Money add flow to call the budget check after saving; test `app/__tests__/budgets.test.ts`.
+
+**Interfaces:** `budgetStatus(spent: number, limit: number): 'ok'|'warn'|'over'` (`warn` when `spent >= 0.8 * limit`, `over` when `spent >= limit`; throws on `limit <= 0`); `goalProgress(saved: number, target: number): number` (0 to 1, clamped); `validateTips(raw: unknown): string[]` (strings only, each trimmed and cut to 200 chars, at most 5, empties dropped); `shouldNotify(key: string, status: 'warn'|'over'): Promise<boolean>` (once per category, status and month, remembered in AsyncStorage); tips flow `callAi('saving_tips', { last30Days: category totals, income, today }, validateTips-wrapper)`, shown under a heading "AI suggestions (not financial advice)".
+
+- [ ] **Step 1: Write failing tests:** `budgetStatus(79, 100)` is `'ok'`, `(80, 100)` `'warn'`, `(100, 100)` `'over'`, `(150, 100)` `'over'`, `(1, 0)` throws; `goalProgress(500, 1000)` is `0.5`, `(2000, 1000)` is `1`, `(-5, 1000)` is `0`; `validateTips` of 8 strings returns 5, drops `''` and numbers; `shouldNotify` returns true first time then false for the same key.
+- [ ] **Step 2: Implement** budgets per category with progress bars, a savings goal card, an "Get suggestions" button, and `notifyBudget` from Task 11 when crossing thresholds.
+- [ ] **Step 3: Verify:** `npm test` → PASS; a budget of 100 on Food crossed by a 90 expense shows one warning notification.
+- [ ] **Step 4: Commit** `feat(budgets): limits, savings goal and AI saving suggestions`
+
+---
+
+### Task 14: Habits and focus timer
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/habits/{logic.ts,queries.ts,HabitsScreen.tsx}`, `app/src/features/focus/{useFocusTimer.ts,FocusScreen.tsx}`, `app/app/more/{habits,focus}.tsx`; tests `app/__tests__/{habits,focus}.test.ts`.
+
+**Interfaces:** `computeStreak(days: string[], today: string): number` (counts consecutive days back from `today`; if `today` is not logged the count starts from yesterday; duplicates ignored; any gap ends it); `useFocusTimer(opts: { focusMin: 25; breakMin: 5; onComplete: (minutes: number) => void })` returning `{ phase: 'idle'|'focus'|'break'; secondsLeft: number; start(): void; stop(): void }`; keeps the screen awake via `expo-keep-awake`; saves a `focus_sessions` row on completion.
+
+- [ ] **Step 1: Write failing tests:** `computeStreak(['2026-12-12','2026-12-11','2026-12-10'], '2026-12-12')` is `3`; `(['2026-12-11','2026-12-10'], '2026-12-12')` is `2`; `(['2026-12-12','2026-12-10'], '2026-12-12')` is `1`; `([], …)` is `0`; duplicates of `'2026-12-12'` count once; focus (fake timers): after `start()` and 1500 seconds `phase` is `'break'` and `onComplete` was called once with `25`; `stop()` during focus does not call `onComplete`.
+- [ ] **Step 2: Implement** habit list with one-tap check for today and streak badges, focus screen with optional task link.
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(habits): habit streaks and focus timer`
+
+---
+
+### Task 15: Daily briefing and learning card
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/src/features/daily/{cache.ts,validators.ts,BriefingCard.tsx,LearnCard.tsx}`, `app/app/more/learn.tsx`; modify Home to show both cards; test `app/__tests__/daily.test.ts`.
+
+**Interfaces:** `getOrCreateDaily<T>(kind: 'briefing'|'learning_card', day: string, generate: () => Promise<T>, opts?: { force?: boolean }): Promise<T>` (reads `daily_cache`; on miss or `force` calls `generate` once and upserts); `validateBriefing(raw): { greeting: string; priorities: string[]; summary: string } | null` (at most 3 priorities, strings only); `validateLearningCard(raw): { title: string; body: string; tryIt: string } | null`. Briefing input: today's open tasks, yesterday's spend by category, water and calorie progress, today's meetings (empty until Task 17), `today`. Learning input: `user_settings.interests`, `today`, and the last 7 titles to avoid repeats.
+
+- [ ] **Step 1: Write failing tests:** a second `getOrCreateDaily` call for the same kind and day does not call `generate`; `force: true` does; `validateBriefing` with 5 priorities returns 3; with `priorities: 'x'` returns `null`; `validateLearningCard({title:'a'})` is `null`.
+- [ ] **Step 2: Implement** cards with a "Refresh" button; when AI fails, the card shows a quiet "Unavailable right now" and the rest of Home is unaffected.
+- [ ] **Step 3: Verify:** `npm test` → PASS.
+- [ ] **Step 4: Commit** `feat(daily): cached AI briefing and learning card`
+
+---
+
+### Task 16: Daily news digest
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `supabase/functions/news-digest/{handler,rss,index}.ts`, `supabase/functions/news-digest/handler_test.ts`, `app/src/features/news/{queries.ts,NewsScreen.tsx}`, `app/app/more/news.tsx`; test `app/__tests__/news.test.ts`.
+
+**Interfaces:** `parseRss(xml: string): { title: string; link: string; source: string; published: string }[]`; `NEWS_FEEDS: { region: 'India'|'World'; url: string }[]` (free RSS feeds, e.g. Google News India and World topic feeds; builder verifies each URL returns items and swaps any dead one); `handle(req, deps: { getUserId; fetchText(url): Promise<string>; groq(messages): Promise<unknown>; readDay(day): Promise<Digest|null>; writeDay(day, d): Promise<void>; now(): Date }): Promise<Response>` returning `{ day, items: { title, summary, url, source, region }[] }` with 5-6 items; the first request of an IST day builds and stores the digest, later requests return the stored one without fetching or calling Groq; only `http(s)` URLs are kept; the screen labels items "AI summary" with a link to the source.
+
+- [ ] **Step 1: Write failing tests (Deno):** `parseRss` on a fixture with 3 items returns 3 with titles and links; stored digest for the day → no `fetchText` or `groq` call; no stored digest → exactly one `groq` call and one `writeDay`; an item with URL `javascript:alert(1)` is dropped; unauthenticated → 401; all feeds failing → 503 `news_unavailable`. App test: News screen renders items and shows "AI summary".
+- [ ] **Step 2: Implement**; deploy with `supabase functions deploy news-digest`; writing uses the service role inside the function only.
+- [ ] **Step 3: Verify:** `deno test supabase/functions` and `npm test` → PASS; the deployed function returns 5-6 current items; a second call is instant.
+- [ ] **Step 4: Commit** `feat(news): daily cached news digest`
+
+---
+
+### Task 17: Google sign-in, Gmail and Calendar (read-only)
+
+**Claude Code run: Model: Opus 5.5 · High**
+
+**Files:** Create `app/src/features/google/{auth.ts,gmail.ts,calendar.ts,validators.ts,MailScreen.tsx,MeetingsCard.tsx}`, `app/app/more/mail.tsx`, `docs/spikes/v1-google.md` (append), test `app/__tests__/google.test.ts`.
+
+**Interfaces:** `type GoogleState = 'disconnected'|'connected'|'expired'`; `connectGoogle(): Promise<GoogleState>` (scopes `https://www.googleapis.com/auth/gmail.readonly` and `https://www.googleapis.com/auth/calendar.readonly`); `getAccessToken(): Promise<string|null>`; `listRecentMail(token: string, max = 20): Promise<{ id: string; from: string; subject: string; snippet: string; date: string }[]>`; `listTodayEvents(token: string, today: string): Promise<{ id: string; title: string; start: string; end: string; location?: string }[]>` (IST day range); `summarizeMail(items): Promise<{ id: string; importance: 'high'|'normal'|'low'; needsAction: boolean; summary: string }[]>` via `callAi('mail_digest', { mails: items.map(({ id, from, subject, snippet }) => ({ id, from, subject, snippet })) }, validateMailDigest)`; a mail's "Create task" button builds a `create_task` `ProposedAction` and goes through the same preview and Confirm as Task 9.
+
+- [ ] **Step 1: Write failing tests** (stub `fetch`): Gmail or Calendar returning 401 sets state `'expired'` and resolves without throwing; `listTodayEvents` calls the Calendar API with `timeMin` `2026-12-11T18:30:00.000Z` and `timeMax` `2026-12-12T18:30:00.000Z` for today `'2026-12-12'` and maps events; the `mail_digest` request body contains only `id`, `from`, `subject`, `snippet` per mail (assert no other keys); `validateMailDigest` drops items with unknown `importance`; with state `'expired'` the Mail screen shows "Reconnect Google" and Home still renders its other cards.
+- [ ] **Step 2: Implement** and do the manual Google setup with Prince: Google Cloud project; Gmail API and Calendar API on; OAuth consent screen (External) with Prince's Gmail as test user; an Android OAuth client using package `app.doraemon.personal` and the SHA-1 from `eas credentials`; a Web client ID (set as the sign-in library's `webClientId`). Rebuild the APK.
+- [ ] **Step 3: Verify:** `npm test` → PASS; on the phone: connect Google, see today's meetings on Home and recent mails with summaries, create a task from a mail via preview. Write in `docs/spikes/v1-google.md` the date and what happens after 8 days (still connected or "Reconnect Google"), and whether switching the consent screen to "In production (unverified)" changes that; Prince repeats the check on day 8.
+- [ ] **Step 4: Commit** `feat(google): read-only Gmail and Calendar with reconnect state`
+
+---
+
+### Task 18: APK drop 2 and hardening
+
+**Claude Code run: Model: Sonnet 5.5 · High**, then a short review pass with **Model: Opus 5.5 · High** limited to Tasks 2, 4, 9 and 17.
+
+**Files:** Modify as needed; update `docs/spikes/v1-google.md` ("Known issues").
+
+- [ ] **Step 1: Run everything:** `supabase test db`, `deno test supabase/functions`, `cd app && npm test && npm run typecheck`. All must pass.
+- [ ] **Step 2: Walk the 16-feature checklist** from the V1 design on a real build and fix what breaks; confirm each Review Focus item by hand once (kill the network; set `ai_daily_cap` to 1 and use it twice; try an invalid AI-style input; disconnect Google; add an expense at 00:30 IST).
+- [ ] **Step 3: Build** `eas build -p android --profile preview` and install.
+- [ ] **Step 4: Commit and tag** `git commit -am "chore: V1 hardening" && git tag v1.0`
+
+## V1 done when
+
+All tests pass; APK 2 runs on Prince's phone with all 16 features; the Opus review of Tasks 2, 4, 9 and 17 has no open security issue; Prince has used it for a day.
