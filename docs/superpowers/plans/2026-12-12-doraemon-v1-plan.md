@@ -281,6 +281,21 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 ---
 
+### Task 8e: Food table review
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Goal:** cooked and restaurant-style dishes take believable values. Cooked dishes and prepared Indian food use INDB (or IFCT where it has the dish); USDA is for raw ingredients, packaged food and what the Indian sources lack. The Task 8c order (IFCT, USDA, INDB) was wrong for cooked dishes. No value is typed from memory, every row names its source, and a value that cannot be believed is dropped so the AI's estimate is used.
+
+- [x] **Step 1: Tests first,** no network or Docker: `__tests__/food-table-review.test.ts` (the source of each changed row, the same calories for the same input, dropped foods go to the AI, plausible limits for every cooked dish).
+- [x] **Step 2: Build:** regenerate the table and list every change over 15% in `docs/design/food-table-sources.md`; `npm test`, `npm run typecheck` and an Android bundle pass.
+- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 4: Commit** `fix(health): take cooked-dish calories from Indian sources`
+
+- **Done as built:** `npm test` (829), typecheck and the Android bundle pass. No app code, database or Edge Function change, so nothing to deploy. The table has 246 foods: 12 values changed by more than 15% and 8 by less, chicken biryani was removed, dal makhani and pav bhaji were added. Gulab jamun, jalebi, pakora, vada pav and kadhi could not be verified. INDB is kept out where its method fails (it counts all frying oil, and water that boils off): roti, puri, samosa, dosa, chai and others stay on USDA. Low values that are still doubtful are listed in the sources file. The generator is now in `scripts/food-table/`. The screen tests time out at Jest's default 11 workers when the PC is low on memory; `npx jest --maxWorkers=4` passed.
+
+---
+
 ### Task 9: Assistant chat with confirmed actions
 
 **Claude Code run: Model: Opus 5.5 · High**
