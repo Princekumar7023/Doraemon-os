@@ -13,20 +13,27 @@ Constant: `GROQ_MODELS` in `supabase/functions/_shared/groq.ts` = `openai/gpt-os
   guarantees JSON syntax, not the schema, so the app validates every reply.
 - GPT-OSS models return reasoning separately; the function sends `reasoning_effort: 'low'` and
   `include_reasoning: false` to keep replies short and fast.
-- **Free tier: not confirmed from the docs.** The public rate-limit page shows a table with
-  30 RPM / 1K RPD / 8K TPM / 200K TPD for both models, but it does not say clearly which plan that
-  table is for. Prince to confirm on https://console.groq.com/settings/limits after creating the key
-  (both models should appear with non-zero limits on the Free plan). If one is missing, replace it
-  in `GROQ_MODELS` only.
-- The app's own cap (`ai_daily_cap`, default 100 calls/user/day) is far below 1K RPD.
-- Zero Data Retention: Groq says all customers may enable it; toggle under
-  https://console.groq.com/settings/data-controls. Turn it on.
+- **Free tier: confirmed by Prince in the Groq console (2026-12-12).** Free-plan limits, the same
+  for each model:
 
-## AI function: manual steps still to do (Prince)
+  | Model | Requests/min | Requests/day | Tokens/min | Tokens/day |
+  | --- | --- | --- | --- | --- |
+  | `openai/gpt-oss-120b` | 30 | 1,000 | 8K | 200K |
+  | `openai/gpt-oss-20b` | 30 | 1,000 | 8K | 200K |
+  | `qwen3.8-27b` | 30 | 1,000 | 8K | 200K |
 
-1. Confirm the Groq free-tier limits as above.
-2. Set the `GROQ_API_KEY` secret and deploy `ai` (commands in the Task 4 hand-off).
-3. One real call with Prince's session returns 200 (the last box of Task 4 Step 3).
+  `qwen3.8-27b` is not used; it is a possible replacement if one of the GPT-OSS models leaves the
+  free tier (change `GROQ_MODELS` only).
+- The app's own cap (`ai_daily_cap`, default 100 calls/user/day) is far below 1,000 requests/day.
+  The 8K tokens/min limit is the tighter one: a few large assistant calls in the same minute can hit
+  a 429, which falls through to the second model, then to a 503 with the quota refunded.
+- **Zero Data Retention: inference ZDR is enabled** (Prince, 2026-12-12), under
+  https://console.groq.com/settings/data-controls.
+
+## AI function: deployed (2026-12-12)
+
+Prince set the `GROQ_API_KEY` secret, deployed `ai`, and one real call with his session returned
+200 (Task 4 Step 3).
 
 ## Local Supabase stack (2026-12-12)
 
