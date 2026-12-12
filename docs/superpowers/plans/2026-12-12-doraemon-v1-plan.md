@@ -273,10 +273,10 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Tests first,** no network or Docker: the table, matching, portions and the AI's answer (`__tests__/meal.test.ts`), the screen with fake tables and a mocked `callAi` (`__tests__/meal-screen.test.tsx`), and Deno tests for the prompt and temperature.
 - [x] **Step 2: Build** it; `npm test`, `npm run typecheck` and an Android bundle pass.
-- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 3: Phone check** (Prince).
 - [x] **Step 4: Commit** `feat(health): calories from a food table`
 
-- **Done as built:** `npm test` (655), typecheck, `npx expo-doctor` (20/20), the Android bundle and `deno test supabase/functions` (35) pass. `supabase/tests/03_meal_items.test.sql` was **not run** (it needs Docker). The table has 245 foods; a fourth source, INDB, covers cooked Indian dishes the other three lack. **Deploy (not done):** `npx supabase db push` for `20261212000005_meal_items.sql` (`meal_logs.items`), and `npx supabase functions deploy ai` for the new `estimate_meal` prompt at temperature 0. Until the function is deployed, meals are still the AI's andaza, because the old one sends no quantities; until the migration is applied, meals save without their items. The AI still sends a guess for every item, since it cannot know the table; the app discards it for table foods. A saved meal whose calories are edited loses its item breakdown (a database trigger). The saved list and edit form do not show items.
+- **Done as built:** `npm test` (655), typecheck, `npx expo-doctor` (20/20), the Android bundle and `deno test supabase/functions` (35) pass. `supabase/tests/03_meal_items.test.sql` was **not run** (it needs Docker). The table has 245 foods; a fourth source, INDB, covers cooked Indian dishes the other three lack. **Deploy (done by Prince, 2026-12-12):** migration `20261212000005_meal_items.sql` (`meal_logs.items`) and the `ai` function with the new `estimate_meal` prompt at temperature 0. Prince's phone check passed: roti and chawal show "table se", unknown foods show "andaza (AI)", and portions and totals update. The AI still sends a guess for every item, since it cannot know the table; the app discards it for table foods. A saved meal whose calories are edited loses its item breakdown (a database trigger). The saved list and edit form do not show items.
 - **For later tasks:** Task 9's meal action must go through `parseMeal` and `toDraftItems` (`health/meal.ts`), not save the model's calories.
 
 ---
