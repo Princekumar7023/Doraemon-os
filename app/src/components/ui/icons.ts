@@ -17,6 +17,7 @@ export { NoteIcon } from 'phosphor-react-native/src/icons/Note';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 export { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
 export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
+export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 export { TimerIcon } from 'phosphor-react-native/src/icons/Timer';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';

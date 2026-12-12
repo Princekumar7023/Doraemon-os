@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
-import { CheckIcon, PlusIcon, TrashIcon } from '@/components/ui/icons';
+import { CheckIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@/components/ui/icons';
 import type { Mood } from '@/components/ui/Mascot';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
@@ -29,9 +29,10 @@ type Props = {
   filter: TaskFilter;
   onFilterChange: (filter: TaskFilter) => void;
   onAdd: () => void;
+  onEdit: (task: Task) => void;
 };
 
-export function TaskList({ filter, onFilterChange, onAdd }: Props) {
+export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
   const today = useToday();
   const tasks = useTasks(filter);
   const toggle = useToggleTask();
@@ -103,6 +104,7 @@ export function TaskList({ filter, onFilterChange, onAdd }: Props) {
                 task={item}
                 today={today}
                 onToggle={() => toggleTask(item)}
+                onEdit={() => onEdit(item)}
                 onDelete={() => confirmDelete(item)}
               />
             </Enter>
@@ -140,10 +142,11 @@ type RowProps = {
   task: Task;
   today: string;
   onToggle: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 };
 
-function TaskRow({ task, today, onToggle, onDelete }: RowProps) {
+function TaskRow({ task, today, onToggle, onEdit, onDelete }: RowProps) {
   const done = task.done_at !== null;
   const due = task.due_at ? ` · ${formatDue(task.due_at, today)}` : '';
 
@@ -155,12 +158,20 @@ function TaskRow({ task, today, onToggle, onDelete }: RowProps) {
       accessibilityLabel={task.title}
       onPress={onToggle}
       trailing={
-        <IconButton
-          testID={`delete-${task.id}`}
-          icon={TrashIcon}
-          label={`Delete ${task.title}`}
-          onPress={onDelete}
-        />
+        <View style={styles.actions}>
+          <IconButton
+            testID={`edit-${task.id}`}
+            icon={PencilSimpleIcon}
+            label={`Edit ${task.title}`}
+            onPress={onEdit}
+          />
+          <IconButton
+            testID={`delete-${task.id}`}
+            icon={TrashIcon}
+            label={`Delete ${task.title}`}
+            onPress={onDelete}
+          />
+        </View>
       }>
       <View style={[styles.check, done && styles.checked]}>
         {done && <CheckIcon size={size.iconSmall} color={color.base} weight="bold" />}
@@ -196,4 +207,5 @@ const styles = StyleSheet.create({
   },
   checked: { backgroundColor: color.blue },
   struck: { textDecorationLine: 'line-through' },
+  actions: { flexDirection: 'row' },
 });

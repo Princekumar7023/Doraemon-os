@@ -6,8 +6,8 @@ export type MealEstimate = { items: MealItem[]; total: number };
 export const MAX_ITEM_CALORIES = 3000;
 export const MAX_MEAL_CALORIES = 5000;
 export const DESCRIPTION_MAX = 1000;
-const MAX_ITEMS = 30;
-const NAME_MAX = 80;
+export const MAX_ITEMS = 30;
+export const NAME_MAX = 80;
 
 // Cut by characters, not UTF-16 units: half an emoji (or a NUL) is refused by the database.
 const clean = (text: string, max: number) =>

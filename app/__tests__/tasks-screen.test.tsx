@@ -297,3 +297,168 @@ it('offers a retry when the list cannot load', async () => {
 
   await waitFor(() => expect(screen.getByText('water plants')).toBeOnTheScreen());
 });
+
+describe('editing a saved task', () => {
+  // Tomorrow, 5:00:30 PM IST. The seconds show whether an untouched due date is rewritten.
+  const DUE = '2026-12-13T11:30:30.000Z';
+  const value = () => screen.getByTestId('task-title').props.value;
+  const saved = () => waitFor(() => expect(screen.queryByTestId('task-title')).toBeNull());
+  const open = async () => {
+    await press('edit-task-1');
+  };
+
+  it('opens with every field filled in, without ticking the task', async () => {
+    mockTable.add({ title: 'Dentist', due_at: DUE, priority: 1 });
+    await renderScreen();
+    await open();
+
+    expect(value()).toBe('Dentist');
+    expect(screen.getByText('13 Dec 2026')).toBeOnTheScreen();
+    expect(screen.getByText('5:00 PM')).toBeOnTheScreen();
+    expect(screen.getByTestId('priority-1')).toBeSelected();
+    expect(mockTable.writes()).toEqual([]);
+  });
+
+  it('updates the same row with the new title, date, time and priority', async () => {
+    mockTable.add({ title: 'Dentist', notes: 'keep me', due_at: DUE, priority: 1 });
+    await renderScreen();
+    await open();
+
+    await type('Doctor');
+    await press('due-date');
+    await pick(new Date(2026, 11, 14, 9, 0));
+    await press('due-time');
+    await pick(new Date(2026, 11, 14, 0, 30));
+    await press('priority-3');
+    await press('save-task');
+
+    await saved();
+    expect(screen.getByText('Low · 14 Dec, 12:30 AM')).toBeOnTheScreen();
+    expect(mockTable.rows).toEqual([
+      expect.objectContaining({
+        id: 'task-1',
+        title: 'Doctor',
+        notes: 'keep me',
+        due_at: '2026-12-13T19:00:00.000Z',
+        priority: 3,
+        done_at: null,
+        deleted_at: null,
+      }),
+    ]);
+    expect(mockTable.writes().map((call) => call.op)).toEqual(['update']);
+  });
+
+  it('keeps the exact due instant when only the title changes', async () => {
+    mockTable.add({ title: 'Dentist', due_at: DUE });
+    await renderScreen();
+    await open();
+    await type('Dentist at Sharma clinic');
+    await press('save-task');
+
+    await saved();
+    expect(mockTable.rows[0]).toMatchObject({ title: 'Dentist at Sharma clinic', due_at: DUE });
+  });
+
+  it('can remove the due date', async () => {
+    mockTable.add({ title: 'Dentist', due_at: DUE });
+    await renderScreen();
+    await open();
+    await press('due-clear');
+    await press('save-task');
+
+    await saved();
+    expect(mockTable.rows[0].due_at).toBeNull();
+  });
+
+  it('writes nothing when nothing changed, or on Cancel and back', async () => {
+    mockTable.add({ title: 'Dentist', due_at: DUE });
+    await renderScreen();
+
+    await open();
+    await press('save-task');
+    await saved();
+
+    await open();
+    await type('changed my mind');
+    await press('cancel-task');
+
+    await open();
+    await type('changed my mind');
+    await act(async () => void back.at(-1)!({} as never));
+
+    await saved();
+    expect(mockTable.writes()).toEqual([]);
+  });
+
+  it.each(['', '    '])('refuses the title "%s"', async (title) => {
+    mockTable.add({ title: 'Dentist' });
+    await renderScreen();
+    await open();
+    await type(title);
+
+    expect(screen.getByTestId('save-task')).toBeDisabled();
+    await press('save-task');
+    expect(mockTable.writes()).toEqual([]);
+  });
+
+  it('saves once on a double tap', async () => {
+    mockTable.add({ title: 'Dentist' });
+    await renderScreen();
+    await open();
+    await type('Doctor');
+
+    const button = screen.getByTestId('save-task');
+    await act(async () => {
+      void fireEvent.press(button);
+      void fireEvent.press(button);
+    });
+
+    await saved();
+    expect(mockTable.writes()).toHaveLength(1);
+  });
+
+  it('keeps what was typed and says why when saving fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockTable.add({ title: 'Dentist' });
+    await renderScreen();
+    await open();
+    await type('Doctor');
+    mockTable.error = DENIED_ERROR;
+    await press('save-task');
+
+    await waitFor(() => expect(screen.getByText(/code 42501/)).toBeOnTheScreen());
+    expect(value()).toBe('Doctor');
+    expect(mockTable.rows[0].title).toBe('Dentist');
+
+    mockTable.error = null;
+    await press('save-task');
+    await saved();
+    expect(mockTable.rows[0].title).toBe('Doctor');
+  });
+
+  it('switches to All when the edited task would leave Today', async () => {
+    mockTable.add({ title: 'due today', due_at: '2026-12-11T19:00:00Z' });
+    await renderScreen();
+    await press('filter-today');
+    await open();
+    await press('due-clear');
+    await press('save-task');
+
+    await saved();
+    expect(screen.getByTestId('filter-all')).toBeSelected();
+    expect(screen.getByText('due today')).toBeOnTheScreen();
+  });
+
+  it('stays on Done after editing a finished task', async () => {
+    mockTable.add({ title: 'finished', done_at: '2026-12-10T04:00:00Z' });
+    await renderScreen();
+    await press('filter-done');
+    await open();
+    await type('finished well');
+    await press('save-task');
+
+    await saved();
+    expect(screen.getByTestId('filter-done')).toBeSelected();
+    expect(screen.getByText('finished well')).toBeOnTheScreen();
+  });
+});

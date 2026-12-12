@@ -74,6 +74,28 @@ export function useAddTransactions() {
   });
 }
 
+/** Changes a saved entry in place. Where it first came from (`source`) does not change. */
+export function useUpdateTransaction() {
+  const client = useQueryClient();
+  return useMutation({
+    ...WRITE,
+    mutationFn: async ({ id, kind, amount, category, note, date }: NewEntry) => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .update({ kind, amount, category, note, occurred_on: date })
+        .eq('id', id)
+        .is('deleted_at', null)
+        .select(COLUMNS)
+        .single();
+      if (error) throw error;
+      return data as Transaction;
+    },
+    onMutate: () => client.cancelQueries({ queryKey: KEY }),
+    onSuccess: (saved) => edit(client, (rows) => rows.map((r) => (r.id === saved.id ? saved : r))),
+    onSettled: () => reloadWhenIdle(client),
+  });
+}
+
 /** Soft delete: the row stays in the database with `deleted_at` set. */
 export function useDeleteTransaction() {
   const client = useQueryClient();

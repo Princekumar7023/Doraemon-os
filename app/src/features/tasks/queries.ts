@@ -6,6 +6,7 @@ import { useToday } from '@/lib/useToday';
 import { filterTasks, type Task, type TaskFilter } from './logic';
 
 export type NewTask = { title: string; due_at: string | null; priority: Task['priority'] };
+export type TaskEdit = NewTask & { id: string };
 
 const KEY = ['tasks'] as const;
 const COLUMNS = 'id, title, notes, due_at, priority, done_at';
@@ -61,6 +62,29 @@ export function useCreateTask() {
     },
     onMutate: () => client.cancelQueries({ queryKey: KEY }),
     onSuccess: (task) => edit(client, (tasks) => [task, ...tasks]),
+    onSettled: () => reloadWhenIdle(client),
+  });
+}
+
+/** Changes a saved task in place. */
+export function useUpdateTask() {
+  const client = useQueryClient();
+  return useMutation({
+    ...WRITE,
+    mutationFn: async ({ id, title, due_at, priority }: TaskEdit) => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .update({ title: title.trim(), due_at, priority })
+        .eq('id', id)
+        .is('deleted_at', null)
+        .select(COLUMNS)
+        .single();
+      if (error) throw error;
+      return data as Task;
+    },
+    onMutate: () => client.cancelQueries({ queryKey: KEY }),
+    onSuccess: (saved) =>
+      edit(client, (tasks) => tasks.map((t) => (t.id === saved.id ? saved : t))),
     onSettled: () => reloadWhenIdle(client),
   });
 }

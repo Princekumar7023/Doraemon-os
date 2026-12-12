@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, BackHandler, type AlertButton } from 'react-native';
 
 import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } from '@/lib/ai';
 
@@ -19,6 +19,27 @@ const mockCallAi = jest.fn();
 jest.mock('@/lib/ai', () => ({
   ...jest.requireActual('@/lib/ai'),
   callAi: (...args: unknown[]) => mockCallAi(...args),
+}));
+
+type PickerProps = {
+  mode: 'date' | 'time';
+  value: Date;
+  onValueChange: (event: unknown, date: Date) => void;
+};
+let mockPicker: PickerProps | null = null;
+jest.mock('@expo/ui/community/datetime-picker', () => ({
+  __esModule: true,
+  default: (props: PickerProps) => {
+    const { useEffect } = require('react');
+    mockPicker = props;
+    useEffect(
+      () => () => {
+        mockPicker = null;
+      },
+      [],
+    );
+    return null;
+  },
 }));
 
 // 00:30 IST on 1 December: still 30 November in UTC.
@@ -45,6 +66,7 @@ const THALI = {
 };
 
 let client: QueryClient;
+let back: Parameters<typeof BackHandler.addEventListener>[1][];
 
 const press = async (testID: string) => {
   await fireEvent.press(screen.getByTestId(testID));
@@ -81,6 +103,12 @@ async function estimate(text: string) {
 beforeEach(() => {
   mockDb.reset();
   mockCallAi.mockReset();
+  mockPicker = null;
+  back = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    back.push(handler);
+    return { remove: () => void back.splice(back.indexOf(handler), 1) };
+  });
   jest.useFakeTimers({ now: NOW });
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -537,5 +565,335 @@ describe('deleting from the list', () => {
       expect(screen.getByText('Delete nahi hua. Internet check karo.')).toBeOnTheScreen(),
     );
     shows('water-summary', '500 ml');
+  });
+});
+
+const doubleTap = async (testID: string) => {
+  const button = screen.getByTestId(testID);
+  await act(async () => {
+    void fireEvent.press(button);
+    void fireEvent.press(button);
+  });
+};
+/** Acts as the user choosing a time in the native dialog. */
+const pickTime = async (hours: number, minutes: number) => {
+  await press('log-time');
+  expect(mockPicker?.mode).toBe('time');
+  await act(async () => mockPicker!.onValueChange({}, new Date(2026, 11, 1, hours, minutes)));
+};
+const saved = () => waitFor(() => expect(screen.queryByTestId('log-editor')).toBeNull());
+
+describe('a custom amount of water', () => {
+  const box = () => screen.queryByTestId('water-custom-ml');
+
+  it('adds any amount and closes', async () => {
+    await renderScreen();
+    expect(box()).toBeNull();
+    await press('water-custom');
+    await type('water-custom-ml', '330');
+    await press('water-custom-add');
+
+    await waitFor(() => shows('water-summary', '330 ml'));
+    expect(mockDb.water).toMatchObject([{ ml: 330, deleted_at: null }]);
+    expect(box()).toBeNull();
+  });
+
+  it.each(['', '   ', '0', '-5', '12.5', 'abc', '5001'])('refuses "%s"', async (ml) => {
+    await renderScreen();
+    await press('water-custom');
+    await type('water-custom-ml', ml);
+
+    expect(screen.getByTestId('water-custom-add')).toBeDisabled();
+    await press('water-custom-add');
+    expect(mockDb.writes()).toEqual([]);
+  });
+
+  it('saves once on a double tap', async () => {
+    await renderScreen();
+    await press('water-custom');
+    await type('water-custom-ml', '330');
+    await doubleTap('water-custom-add');
+
+    await waitFor(() => shows('water-summary', '330 ml'));
+    expect(mockDb.writes()).toHaveLength(1);
+  });
+
+  it('keeps the amount when saving fails, and a retry does not add twice', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderScreen();
+    await press('water-custom');
+    await type('water-custom-ml', '330');
+    mockDb.loseNextReply = true;
+    await press('water-custom-add');
+
+    await waitFor(() => expect(screen.getByTestId('water-custom-error')).toBeOnTheScreen());
+    expect(value('water-custom-ml')).toBe('330');
+
+    await press('water-custom-add');
+    await waitFor(() => expect(box()).toBeNull());
+    expect(mockDb.water).toHaveLength(1);
+    shows('water-summary', '330 ml');
+  });
+
+  it('adds nothing on Cancel', async () => {
+    await renderScreen();
+    await press('water-custom');
+    await type('water-custom-ml', '330');
+    await press('water-custom-cancel');
+
+    expect(box()).toBeNull();
+    expect(mockDb.writes()).toEqual([]);
+  });
+});
+
+describe('editing a water entry', () => {
+  const glass = () => mockDb.addWater({ ml: 250, logged_at: '2026-11-30T18:35:12.345Z' });
+
+  it('opens filled in with the amount and the India time', async () => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+
+    expect(value('log-ml')).toBe('250');
+    expect(screen.getByTestId('log-time')).toHaveTextContent('12:05 AM');
+  });
+
+  it('changes the amount and keeps the exact time', async () => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    await type('log-ml', '400');
+    await press('log-save');
+
+    await saved();
+    shows('water-summary', '400 ml');
+    expect(mockDb.water).toEqual([
+      expect.objectContaining({ id: 'water-1', ml: 400, logged_at: '2026-11-30T18:35:12.345Z' }),
+    ]);
+    expect(mockDb.writes().map((call) => call.op)).toEqual(['update']);
+  });
+
+  it('changes the time, read as IST on the same day', async () => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    await pickTime(0, 20);
+    await press('log-save');
+
+    await saved();
+    expect(mockDb.water[0]).toMatchObject({ ml: 250, logged_at: '2026-11-30T18:50:00.000Z' });
+    expect(screen.getByText('12:20 AM')).toBeOnTheScreen();
+  });
+
+  it('refuses a time that has not come yet', async () => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    // It is 00:30 in India.
+    await pickTime(9, 0);
+
+    expect(screen.getByText('Aage ka time nahi ho sakta.')).toBeOnTheScreen();
+    expect(screen.getByTestId('log-save')).toBeDisabled();
+  });
+
+  it.each(['', '0', '-5', '12.5', '5001'])('refuses the amount "%s"', async (ml) => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    await type('log-ml', ml);
+
+    expect(screen.getByTestId('log-save')).toBeDisabled();
+    await press('log-save');
+    expect(mockDb.writes()).toEqual([]);
+  });
+
+  it('writes nothing when nothing changed, or on Cancel and back', async () => {
+    glass();
+    await renderScreen();
+    await type('meal-text', 'half typed');
+
+    await press('edit-water-1');
+    await press('log-save');
+    await saved();
+
+    await press('edit-water-1');
+    await type('log-ml', '900');
+    await press('log-cancel');
+
+    await press('edit-water-1');
+    await type('log-ml', '900');
+    await act(async () => void back.at(-1)!({} as never));
+
+    await saved();
+    expect(mockDb.writes()).toEqual([]);
+    // The screen underneath was not thrown away.
+    expect(value('meal-text')).toBe('half typed');
+  });
+
+  it('saves once on a double tap', async () => {
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    await type('log-ml', '400');
+    await doubleTap('log-save');
+
+    await saved();
+    expect(mockDb.writes()).toHaveLength(1);
+  });
+
+  it('keeps what was typed and says why when saving fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    glass();
+    await renderScreen();
+    await press('edit-water-1');
+    await type('log-ml', '400');
+    mockDb.error = DENIED_ERROR;
+    await press('log-save');
+
+    await waitFor(() => expect(screen.getByTestId('log-error')).toHaveTextContent(/code 42501/));
+    expect(value('log-ml')).toBe('400');
+    expect(mockDb.water[0].ml).toBe(250);
+  });
+});
+
+describe('editing a saved meal', () => {
+  const poha = () =>
+    mockDb.addMeal({ description: 'poha', calories: 300, logged_at: '2026-11-30T18:35:00.000Z' });
+
+  it('changes the description and keeps it an estimate', async () => {
+    poha();
+    await renderScreen();
+    await press('edit-meal-1');
+    expect(value('log-description')).toBe('poha');
+    expect(value('log-calories')).toBe('300');
+
+    await type('log-description', '  poha aur chai ');
+    await press('log-save');
+
+    await saved();
+    expect(mockDb.meals).toEqual([
+      expect.objectContaining({
+        id: 'meal-1',
+        description: 'poha aur chai',
+        calories: 300,
+        estimated: true,
+        logged_at: '2026-11-30T18:35:00.000Z',
+      }),
+    ]);
+  });
+
+  it('counts calories typed by hand as no longer an estimate', async () => {
+    poha();
+    await renderScreen();
+    await press('edit-meal-1');
+    await type('log-calories', '420');
+    await pickTime(0, 10);
+    await press('log-save');
+
+    await saved();
+    shows('meal-summary', '420 kcal');
+    expect(mockDb.meals[0]).toMatchObject({
+      calories: 420,
+      estimated: false,
+      logged_at: '2026-11-30T18:40:00.000Z',
+    });
+    expect(screen.queryByText(/^Estimate ·/)).toBeNull();
+  });
+
+  it.each([
+    ['   ', '300'],
+    ['poha', ''],
+    ['poha', '0'],
+    ['poha', '-5'],
+    ['poha', '5001'],
+  ])('refuses description "%s" with calories "%s"', async (description, calories) => {
+    poha();
+    await renderScreen();
+    await press('edit-meal-1');
+    await type('log-description', description);
+    await type('log-calories', calories);
+
+    expect(screen.getByTestId('log-save')).toBeDisabled();
+    await press('log-save');
+    expect(mockDb.writes()).toEqual([]);
+  });
+});
+
+describe('editing the AI estimate before Confirm', () => {
+  async function open() {
+    aiReturns(THALI);
+    await renderScreen();
+    await estimate('thali');
+    await waitFor(() => expect(preview()).toBeOnTheScreen());
+    await press('meal-edit-items');
+  }
+
+  it('recalculates the total as items are edited, and saves nothing yet', async () => {
+    await open();
+    expect([value('item-name-0'), value('item-calories-0')]).toEqual(['dal', '150']);
+
+    await type('item-calories-0', '220');
+    shows('meal-preview', '~420 kcal');
+    await type('item-name-1', 'paratha');
+    expect(mockDb.writes()).toEqual([]);
+  });
+
+  it('adds and removes items, and saves the new total', async () => {
+    await open();
+    await press('item-remove-0');
+    shows('meal-preview', '~200 kcal');
+
+    await press('item-add');
+    expect(screen.getByTestId('meal-confirm')).toBeDisabled();
+    await type('item-name-1', 'lassi');
+    await type('item-calories-1', '180');
+    shows('meal-preview', '~380 kcal');
+    await type('meal-description', '  roti aur lassi ');
+    await press('meal-confirm');
+
+    await waitFor(() => expect(preview()).toBeNull());
+    expect(mockDb.meals).toMatchObject([
+      { description: 'roti aur lassi', calories: 380, estimated: true },
+    ]);
+    expect(value('meal-text')).toBe('');
+  });
+
+  it.each([
+    ['item-name-0', '   '],
+    ['item-calories-0', ''],
+    ['item-calories-0', '-5'],
+    ['item-calories-0', '1.5'],
+    ['item-calories-0', '3001'],
+    ['meal-description', '  '],
+  ])('cannot confirm with %s set to "%s"', async (field, text) => {
+    await open();
+    await type(field, text);
+
+    expect(screen.getByTestId('meal-confirm')).toBeDisabled();
+    await press('meal-confirm');
+    expect(mockDb.writes()).toEqual([]);
+  });
+
+  it('cannot confirm with no items, or a total over the limit', async () => {
+    await open();
+    await type('item-calories-0', '3000');
+    await type('item-calories-1', '2001');
+    expect(screen.getByTestId('meal-confirm')).toBeDisabled();
+
+    await press('item-remove-1');
+    await press('item-remove-0');
+    expect(screen.getByTestId('meal-confirm')).toBeDisabled();
+  });
+
+  it('keeps the edits when saving fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await open();
+    await type('item-calories-0', '220');
+    mockDb.error = DENIED_ERROR;
+    await press('meal-confirm');
+
+    await waitFor(() => expect(screen.getByTestId('meal-save-error')).toBeOnTheScreen());
+    expect(value('item-calories-0')).toBe('220');
+    shows('meal-preview', '~420 kcal');
   });
 });

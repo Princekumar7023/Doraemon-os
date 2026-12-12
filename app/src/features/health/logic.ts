@@ -1,5 +1,5 @@
 import { formatTime } from '@/features/tasks/logic';
-import { istDayRange, todayIST } from '@/lib/dates';
+import { istClock, istDayRange } from '@/lib/dates';
 
 import { MAX_MEAL_CALORIES } from './validators';
 
@@ -17,6 +17,9 @@ export type Goals = { water_goal_ml: number; calorie_goal: number };
 export const DEFAULT_GOALS: Goals = { water_goal_ml: 3000, calorie_goal: 2000 };
 
 export const WATER_SIZES = [250, 500] as const;
+/** The database's limits for one glass and for a goal. */
+export const MAX_WATER_ML = 5000;
+export const MAX_GOAL = 20_000;
 
 /** A second tap on the same button within this long is the same tap. */
 export const DOUBLE_TAP_MS = 600;
@@ -45,17 +48,20 @@ export function percent(total: number, goal: number): number {
   return goal > 0 ? Math.round((total / goal) * 100) : 0;
 }
 
-/** Calories typed by hand: a whole number the app can save, or null. */
-export function parseCalories(text: string): number | null {
+/** A typed whole number from 1 to `max`, such as "1,500"; null for anything else. */
+function parseWhole(text: string, max: number): number | null {
   const plain = text.replace(/[,\s]/g, '');
   if (!/^\d+$/.test(plain)) return null;
-  const calories = Number(plain);
-  return calories >= 1 && calories <= MAX_MEAL_CALORIES ? calories : null;
+  const value = Number(plain);
+  return value >= 1 && value <= max ? value : null;
 }
+
+/** Calories typed by hand: a whole number the app can save, or null. */
+export const parseCalories = (text: string) => parseWhole(text, MAX_MEAL_CALORIES);
+export const parseWaterMl = (text: string) => parseWhole(text, MAX_WATER_ML);
+export const parseGoal = (text: string) => parseWhole(text, MAX_GOAL);
 
 /** "5:05 PM", in India. */
 export function istTime(instant: string): string {
-  const day = todayIST(new Date(instant));
-  const minutes = Math.floor((Date.parse(instant) - Date.parse(istDayRange(day).from)) / 60_000);
-  return formatTime(`${Math.floor(minutes / 60)}:${minutes % 60}`);
+  return formatTime(istClock(instant));
 }

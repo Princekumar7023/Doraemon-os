@@ -1,8 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { istTime, newestFirst, parseCalories, percent, sumToday } from '@/features/health/logic';
+import {
+  istTime,
+  newestFirst,
+  parseCalories,
+  parseGoal,
+  parseWaterMl,
+  percent,
+  sumToday,
+} from '@/features/health/logic';
 import { cleanDescription, validateMealEstimate } from '@/features/health/validators';
+import { istClock } from '@/lib/dates';
 
 const estimate = (...calories: unknown[]) => ({
   items: calories.map((value, i) => ({ name: `item ${i + 1}`, calories: value })),
@@ -152,4 +161,32 @@ describe('database', () => {
       new RegExp(`alter table public\\.${table}\\s+add column deleted_at timestamptz;`),
     );
   });
+});
+
+describe('typed amounts', () => {
+  it.each([
+    ['330', 330],
+    [' 1,500 ', 1500],
+    ['5000', 5000],
+  ])('takes %s ml of water', (text, ml) => {
+    expect(parseWaterMl(text)).toBe(ml);
+  });
+
+  it.each(['', '  ', '0', '-1', '2.5', 'abc', '5001'])('refuses "%s" ml', (text) => {
+    expect(parseWaterMl(text)).toBeNull();
+  });
+
+  it('takes a goal from 1 to 20000', () => {
+    expect([parseGoal('1'), parseGoal('20,000')]).toEqual([1, 20000]);
+    expect([parseGoal(''), parseGoal('0'), parseGoal('20001'), parseGoal('2e3')]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
+it('reads the India clock time of an instant', () => {
+  expect(istClock('2026-11-30T18:35:00.000Z')).toBe('00:05');
 });

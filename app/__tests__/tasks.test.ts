@@ -5,6 +5,7 @@ import { createElement, type PropsWithChildren } from 'react';
 
 import {
   dueAtIST,
+  dueParts,
   filterTasks,
   formatDue,
   isDueToday,
@@ -258,5 +259,16 @@ describe('task hooks', () => {
 
     await waitFor(() => expect(result.current.remove.isError).toBe(true));
     expect(titles(result.current.tasks.data)).toEqual(['old task']);
+  });
+});
+
+describe('dueParts', () => {
+  it('splits a due instant into the India date and time', () => {
+    expect(dueParts('2026-12-12T19:00:00.000Z')).toEqual({ day: '2026-12-13', time: '00:30' });
+  });
+
+  it('has no time for a date stored as India midnight, and nothing without a date', () => {
+    expect(dueParts('2026-12-12T18:30:00.000Z')).toEqual({ day: '2026-12-13', time: null });
+    expect(dueParts(null)).toEqual({ day: null, time: null });
   });
 });

@@ -222,6 +222,43 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 ---
 
+### Task 8b: Edit everywhere
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Goal:** nothing is locked to preset values or impossible to correct. Editing and custom input only, no new features. An edit uses the same limits as creating, updates the same row (the database sets `updated_at`), dates and times are IST, a double tap saves once, a failed save keeps what was typed, and the AI still saves nothing before Confirm.
+
+**Audit** (a = type my own value, b = edit a saved entry, c = edit the AI's suggestion before Confirm). **GAP** = missing before this task, filled by it.
+
+| Place | a | b | c |
+| --- | --- | --- | --- |
+| Tasks: form and list | yes (title, date, time; priority is 3 levels in the database) | **GAP**: title, date, time, priority | no AI |
+| Money: text entry and preview | yes | n/a | yes already (kind, amount, category, note, date, remove) |
+| Money: saved list | category is a fixed list (database and Global Constraints) | **GAP**: kind, amount, category, note, date | n/a |
+| Notes: editor and quick capture | yes (folder is free text) | yes already | no AI |
+| Health: water | **GAP**: only +250 / +500 | **GAP**: ml, time | no AI |
+| Health: meals | yes (khud likho) | **GAP**: description, calories, time | **GAP**: description; item names and calories; add, remove |
+| Settings: goals | **GAP**: not editable | **GAP** | no AI |
+| More, sign-in | nothing saved | n/a | n/a |
+| Home, Assistant, Habits, Focus, Learn, News, Mail | placeholders | n/a | Task 9 preview must be editable |
+
+**Left as it is:**
+- Money categories and kinds, and task priority, are fixed by the database.
+- `tasks.notes` exists in the database but no screen sets or shows it, so there is nothing to correct.
+- Health lists today only, so older water and meals cannot be opened (a history view would be new). A time edit changes the time, not the date.
+- `meal_logs` stores a description and a total, not items: item edits change the total, item names are not kept.
+- Time zone and currency stay IST and INR. `briefing_time` and `interests` have no screen until something reads them (Tasks 11 and 15). `ai_daily_cap` is admin only.
+
+- [x] **Step 1: Tests first,** no network or Docker: screen tests for every gap (fake tables now check constraints on `update` too), unit tests for the new parsing, and `supabase/tests/02_updated_at.test.sql` for the migration.
+- [x] **Step 2: Build** the gaps; `npm test`, `npm run typecheck` and an Android bundle pass.
+- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 4: Commit** `feat: edit everywhere`
+
+- **Done as built:** `npm test` (556), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass; `npx supabase test db` (53) passes on a local database. **Deploy:** migration `20261212000004_updated_at_on_edits.sql` adds `updated_at` and its trigger to `transactions`, `water_logs`, `meal_logs` and `user_settings` (`npx supabase db push`). The app never sends the column, so editing also works before it is applied. Tasks have a pencil button (a tap still ticks them); Money and Health rows open on tap. The time picker is never put in a modal: each edit form takes over the screen, and Health keeps the list mounted underneath so half-typed text survives. A meal whose calories are changed after saving is no longer marked as an estimate. Extra files: `lib/picker.ts`, `health/{CustomWater,EditEntry,MealPreview}.tsx`, `settings/GoalsForm.tsx`, `__tests__/settings-screen.test.tsx`.
+- **For later tasks:** Task 11 must also reschedule the reminder from `useUpdateTask`; Task 13 must also run the budget check after `useUpdateTransaction`.
+
+---
+
 ### Task 9: Assistant chat with confirmed actions
 
 **Claude Code run: Model: Opus 5.5 · High**

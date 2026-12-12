@@ -450,3 +450,144 @@ describe('adding by hand', () => {
     shows('total-income', '₹0.00');
   });
 });
+
+describe('editing a saved entry', () => {
+  const saved = () => waitFor(() => expect(preview()).toBeNull());
+  const chai = () =>
+    mockTable.add({
+      occurred_on: '2026-11-28',
+      amount: 120,
+      category: 'Food',
+      note: 'chai',
+      source: 'ai',
+    });
+
+  it('opens the entry filled in, as a saved entry and not a suggestion', async () => {
+    chai();
+    await renderScreen();
+    await press('edit-tx-1');
+
+    expect(value('entry-amount-0')).toBe('120');
+    expect(value('entry-note-0')).toBe('chai');
+    expect(screen.getByTestId('entry-category-Food-0')).toBeSelected();
+    expect(screen.getByTestId('entry-kind-expense-0')).toBeSelected();
+    expect(screen.getByText('28 Nov 2026')).toBeOnTheScreen();
+    expect(screen.getByTestId('confirm-entries')).toHaveTextContent('Save');
+    expect(screen.queryByText('AI suggestion. Check before saving.')).toBeNull();
+    expect(screen.queryByTestId('entry-remove-0')).toBeNull();
+  });
+
+  it('updates the same row: kind, amount, category, note and date', async () => {
+    chai();
+    await renderScreen();
+    await press('edit-tx-1');
+
+    await press('entry-kind-income-0');
+    await press('entry-category-Gift-0');
+    await type('entry-amount-0', '1,250.50');
+    await type('entry-note-0', '  shagun ');
+    await press('entry-date-0');
+    await act(async () => mockPicker!.onValueChange({}, new Date(2026, 11, 1)));
+    await press('confirm-entries');
+
+    await saved();
+    expect(mockTable.rows).toEqual([
+      expect.objectContaining({
+        id: 'tx-1',
+        kind: 'income',
+        amount: 1250.5,
+        category: 'Gift',
+        note: 'shagun',
+        occurred_on: TODAY,
+        // Where it first came from does not change.
+        source: 'ai',
+        deleted_at: null,
+      }),
+    ]);
+    expect(mockTable.writes().map((call) => call.op)).toEqual(['update']);
+    expect(screen.getByText('+₹1,250.50')).toBeOnTheScreen();
+    shows('total-income', '₹1,250.50');
+  });
+
+  it.each(['', '0', '-5', 'abc', '99999999999'])('refuses the amount "%s"', async (amount) => {
+    chai();
+    await renderScreen();
+    await press('edit-tx-1');
+    await type('entry-amount-0', amount);
+
+    expect(screen.getByTestId('confirm-entries')).toBeDisabled();
+    await press('confirm-entries');
+    expect(mockTable.writes()).toEqual([]);
+  });
+
+  it('writes nothing when nothing changed, or on Cancel and back', async () => {
+    chai();
+    await renderScreen();
+    await type('money-text', 'half typed');
+
+    await press('edit-tx-1');
+    await press('confirm-entries');
+    await saved();
+
+    await press('edit-tx-1');
+    await type('entry-amount-0', '5');
+    await press('cancel-entries');
+
+    await press('edit-tx-1');
+    await type('entry-amount-0', '5');
+    await act(async () => void back.at(-1)!({} as never));
+
+    await saved();
+    expect(mockTable.writes()).toEqual([]);
+    expect(value('money-text')).toBe('half typed');
+  });
+
+  it('saves once on a double tap', async () => {
+    chai();
+    await renderScreen();
+    await press('edit-tx-1');
+    await type('entry-amount-0', '130');
+
+    const button = screen.getByTestId('confirm-entries');
+    await act(async () => {
+      void fireEvent.press(button);
+      void fireEvent.press(button);
+    });
+
+    await saved();
+    expect(mockTable.writes()).toHaveLength(1);
+  });
+
+  it('keeps what was typed and says why when saving fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    chai();
+    await renderScreen();
+    await press('edit-tx-1');
+    await type('entry-amount-0', '130');
+    mockTable.error = DENIED_ERROR;
+    await press('confirm-entries');
+
+    await waitFor(() => expect(screen.getByTestId('save-error')).toHaveTextContent(/code 42501/));
+    expect(value('entry-amount-0')).toBe('130');
+    expect(mockTable.rows[0].amount).toBe(120);
+
+    mockTable.error = null;
+    await press('confirm-entries');
+    await saved();
+    expect(mockTable.rows[0].amount).toBe(130);
+  });
+
+  it('does not bring back an entry that was deleted meanwhile', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const row = chai();
+    await renderScreen();
+    await press('edit-tx-1');
+    await type('entry-amount-0', '130');
+    row.deleted_at = NOW.toISOString();
+    await press('confirm-entries');
+
+    await waitFor(() => expect(screen.getByTestId('save-error')).toBeOnTheScreen());
+    expect(mockTable.rows).toHaveLength(1);
+    expect(row).toMatchObject({ amount: 120, deleted_at: NOW.toISOString() });
+  });
+});

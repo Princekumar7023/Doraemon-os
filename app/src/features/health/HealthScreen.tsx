@@ -1,5 +1,5 @@
 import { uuid } from 'expo';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,8 @@ import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { color, motion, space } from '@/theme/theme';
 
+import { CustomWater } from './CustomWater';
+import { EditEntry, type Entry } from './EditEntry';
 import {
   DEFAULT_GOALS,
   DOUBLE_TAP_MS,
@@ -27,8 +29,6 @@ import {
   percent,
   sumToday,
   WATER_SIZES,
-  type MealLog,
-  type WaterLog,
 } from './logic';
 import { MealEntry } from './MealEntry';
 import {
@@ -39,8 +39,6 @@ import {
   useMealLogs,
   useWaterLogs,
 } from './queries';
-
-type Entry = ({ type: 'water' } & WaterLog) | ({ type: 'meal' } & MealLog);
 
 export function HealthScreen() {
   const today = useToday();
@@ -53,6 +51,9 @@ export function HealthScreen() {
   const removeMeal = useDeleteMeal();
   // Shown only when the total cannot show that a glass was saved.
   const [savedMl, setSavedMl] = useState<number | null>(null);
+  const [custom, setCustom] = useState(false);
+  const [editing, setEditing] = useState<Entry | null>(null);
+  const closeEdit = useCallback(() => setEditing(null), []);
   // Refs are set before React re-renders, so a second tap is ignored.
   const lastTap = useRef({ button: '', at: 0 });
   const adding = useRef(false);
@@ -166,10 +167,20 @@ export function HealthScreen() {
             accessibilityLabel={`Add ${ml} ml water`}
             disabled={addWater.isPending}
             onPress={() => drink(ml)}
-            style={styles.fill}
+            style={styles.quick}
           />
         ))}
+        <Button
+          testID="water-custom"
+          variant="ghost"
+          label="Custom"
+          accessibilityLabel="Add a custom amount of water"
+          disabled={custom}
+          onPress={() => setCustom(true)}
+          style={styles.quick}
+        />
       </View>
+      {custom && <CustomWater onClose={() => setCustom(false)} />}
       {last && (
         <View style={styles.undo}>
           <Button
@@ -236,7 +247,8 @@ export function HealthScreen() {
 
   return (
     <Screen topInset={false}>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      {/* Hidden while an entry is edited, not removed: what was typed here stays. */}
+      <KeyboardAvoidingView behavior="padding" style={[styles.fill, editing && styles.hidden]}>
         <FlatList
           data={entries}
           keyExtractor={(entry) => entry.id}
@@ -268,11 +280,16 @@ export function HealthScreen() {
           }
           renderItem={({ item, index }) => (
             <Enter index={index} entering={entering}>
-              <EntryRow entry={item} onDelete={() => confirmDelete(item)} />
+              <EntryRow
+                entry={item}
+                onEdit={() => setEditing(item)}
+                onDelete={() => confirmDelete(item)}
+              />
             </Enter>
           )}
         />
       </KeyboardAvoidingView>
+      {editing && <EditEntry key={editing.id} entry={editing} onClose={closeEdit} />}
     </Screen>
   );
 }
@@ -322,13 +339,17 @@ function Summary({ testID, label, unit, total, goal, reached, note }: SummaryPro
   );
 }
 
-function EntryRow({ entry, onDelete }: { entry: Entry; onDelete: () => void }) {
+type EntryRowProps = { entry: Entry; onEdit: () => void; onDelete: () => void };
+
+function EntryRow({ entry, onEdit, onDelete }: EntryRowProps) {
   const water = entry.type === 'water';
   const name = water ? `${entry.ml} ml paani` : entry.description;
   const time = istTime(entry.logged_at);
 
   return (
     <Row
+      testID={`edit-${entry.id}`}
+      onPress={onEdit}
       trailing={
         <IconButton
           testID={`delete-${entry.id}`}
@@ -356,6 +377,9 @@ function EntryRow({ entry, onDelete }: { entry: Entry; onDelete: () => void }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  hidden: { display: 'none' },
+  // Keeps its own width, so on a narrow phone a whole button moves down instead of its label breaking.
+  quick: { flexGrow: 1 },
   summary: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.xl },
   undo: { alignItems: 'flex-start', paddingHorizontal: space.xl, paddingTop: space.sm },

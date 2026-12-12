@@ -2,30 +2,26 @@ import { uuid } from 'expo';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
 import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AiError, AiOfflineError, callAi } from '@/lib/ai';
 import { failureText } from '@/lib/errors';
-import { color, size, space, stroke } from '@/theme/theme';
+import { size, space } from '@/theme/theme';
 
 import { parseCalories } from './logic';
+import { checkItems, MealPreview, toMealDraft, type Draft } from './MealPreview';
 import { useAddMeal, type NewMeal } from './queries';
 import {
   cleanDescription,
   DESCRIPTION_MAX,
   MAX_MEAL_CALORIES,
   validateMealEstimate,
-  type MealEstimate,
 } from './validators';
 
 const NO_FOOD = 'Khana samajh nahi aaya. Thoda detail likho, ya calories khud likho.';
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
 const MANUAL_HINT = 'Calories khud bhi likh sakte ho.';
-
-/** What the AI proposes; the id is fixed here so that a retried Confirm cannot save twice. */
-type Preview = MealEstimate & { id: string; description: string };
 
 /**
  * Logging a meal: describe it and confirm the AI's estimate, or type the calories yourself.
@@ -36,7 +32,7 @@ export function MealEntry() {
   const [text, setText] = useState('');
   // null unless the calories are being typed by hand.
   const [manual, setManual] = useState<{ id: string; calories: string } | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: BannerTone } | null>(null);
   // Refs are set before React re-renders, so a second tap is ignored.
@@ -63,7 +59,7 @@ export function MealEntry() {
       });
       // A late answer must not replace what Prince is doing by then.
       if (mine !== request.current) return;
-      if (result) setPreview({ ...result, id: uuid.v4(), description });
+      if (result) setPreview(toMealDraft(description, result));
       else setMessage({ text: NO_FOOD, tone: 'warning' });
     } catch (error) {
       if (mine !== request.current) return;
@@ -121,37 +117,22 @@ export function MealEntry() {
   );
 
   if (preview) {
+    const checked = checkItems(preview.items);
+    const eaten = cleanDescription(preview.description);
     return (
       <View style={styles.box}>
-        <View testID="meal-preview" style={styles.preview}>
-          <AppText variant="label" tone="text2">
-            Estimate (AI ka andaaza). Abhi saved nahi hai.
-          </AppText>
-          <AppText variant="strong">{preview.description}</AppText>
-          {preview.items.map((item, index) => (
-            <AppText key={index} tone="text2">
-              {`${item.name} · ${item.calories} kcal`}
-            </AppText>
-          ))}
-          <AppText variant="amount" tone="green">
-            {`~${preview.total} kcal`}
-          </AppText>
-        </View>
+        <MealPreview draft={preview} onChange={setPreview} disabled={add.isPending} />
         {saveError}
         <View style={styles.buttons}>
           <Button
             testID="meal-confirm"
             label={add.isPending ? 'Saving…' : 'Confirm'}
-            disabled={add.isPending}
+            disabled={!checked || !eaten || add.isPending}
             busy={add.isPending}
-            onPress={() =>
-              save({
-                id: preview.id,
-                description: preview.description,
-                calories: preview.total,
-                estimated: true,
-              })
-            }
+            onPress={() => {
+              if (!checked || !eaten) return;
+              save({ id: preview.id, description: eaten, calories: checked.total, estimated: true });
+            }}
             style={styles.fill}
           />
           <Button
@@ -254,11 +235,4 @@ const styles = StyleSheet.create({
   field: { paddingHorizontal: space.xl },
   text: { maxHeight: size.multilineMax },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl },
-  preview: {
-    gap: space.xs,
-    marginHorizontal: space.xl,
-    paddingBottom: space.md,
-    borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
-  },
 });

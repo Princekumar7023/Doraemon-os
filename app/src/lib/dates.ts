@@ -7,6 +7,11 @@ export function todayIST(now: Date = new Date()): string {
   return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The clock time in Asia/Kolkata as HH:mm. */
+export function istClock(instant: string): string {
+  return new Date(Date.parse(instant) + IST_OFFSET_MS).toISOString().slice(11, 16);
+}
+
 /** The UTC instants that bound an IST day: `from` is included, `to` is not. */
 export function istDayRange(day: string): { from: string; to: string } {
   const start = Date.parse(`${day}T00:00:00.000Z`) - IST_OFFSET_MS;

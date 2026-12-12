@@ -94,7 +94,12 @@ export function createFakeTransactionsTable() {
           });
         } else {
           found = table.rows.filter(matches);
-          if (call.op === 'update') found.forEach((row) => Object.assign(row, call.payload));
+          if (call.op === 'update') {
+            const patch = call.payload as Partial<FakeTransaction>;
+            const bad = found.map((row) => violation({ ...row, ...patch })).find(Boolean);
+            if (bad) return { data: null, error: { message: bad } };
+            found.forEach((row) => Object.assign(row, patch));
+          }
           if (call.op === 'select') {
             found = [...found].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
           }

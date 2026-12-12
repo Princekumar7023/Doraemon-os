@@ -26,6 +26,11 @@ type Op = 'select' | 'upsert' | 'update';
 type Call = { table: Name; op: Op; payload?: unknown };
 type Failure = { message: string; code?: string };
 
+/** The signed-in user of the settings row. */
+export const FAKE_USER_ID = 'user-1';
+/** The only settings columns this role may update (the v1 schema's column grant). */
+const SETTINGS_WRITABLE = ['water_goal_ml', 'calorie_goal'];
+
 const COLUMNS: Record<Name, string[]> = {
   water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],
   meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at'],
@@ -55,6 +60,8 @@ export function createFakeHealthTables() {
     meals: [] as FakeMeal[],
     settings: null as FakeSettings | null,
     calls: [] as Call[],
+    /** Every `eq` filter asked for, as [column, value]. */
+    filtered: [] as [string, unknown][],
     /** Set to make every request fail, as it does when the phone is offline. */
     error: null as Failure | null,
     /** Tables whose requests fail. */
@@ -93,6 +100,7 @@ export function createFakeHealthTables() {
       db.meals = [];
       db.settings = { water_goal_ml: 3000, calorie_goal: 2000 };
       db.calls = [];
+      db.filtered = [];
       db.error = null;
       db.failing = new Set();
       db.loseNextReply = false;
@@ -113,7 +121,7 @@ export function createFakeHealthTables() {
       const rows = (): Row[] => {
         if (table === 'water_logs') return db.water;
         if (table === 'meal_logs') return db.meals;
-        return db.settings ? [db.settings] : [];
+        return db.settings ? [{ ...db.settings, user_id: FAKE_USER_ID }] : [];
       };
 
       const run = (): { data: unknown; error: Failure | null } => {
@@ -136,7 +144,22 @@ export function createFakeHealthTables() {
           found = [merged];
         } else {
           found = rows().filter((row) => filters.every((matches) => matches(row)));
-          if (call.op === 'update') found.forEach((row) => Object.assign(row, call.payload));
+          if (call.op === 'update' && table === 'user_settings') {
+            const patch = call.payload as Row;
+            if (Object.keys(patch).some((column) => !SETTINGS_WRITABLE.includes(column))) {
+              return { data: null, error: { message: 'permission denied', code: '42501' } };
+            }
+            if (Object.values(patch).some((value) => !wholeIn(value, 1, 20000))) {
+              return { data: null, error: { message: 'user_settings_goal_check', code: '23514' } };
+            }
+            if (found.length) Object.assign(db.settings!, patch);
+            found = found.map((row) => ({ ...row, ...patch }));
+          } else if (call.op === 'update') {
+            const patch = call.payload as Row;
+            const bad = found.map((row) => violation(table, { ...row, ...patch })).find(Boolean);
+            if (bad) return { data: null, error: { message: bad } };
+            found.forEach((row) => Object.assign(row, patch));
+          }
           if (call.op === 'select' && order) {
             const { column, ascending } = order;
             found = [...found].sort(
@@ -150,7 +173,12 @@ export function createFakeHealthTables() {
           return { data: null, error: { message: 'connection lost' } };
         }
 
-        const data = found.slice(0, limit).map((row) => ({ ...row }));
+        const data = found.slice(0, limit).map((row) => {
+          const answer = { ...row };
+          // Only there to filter on: the app never selects it.
+          if (table === 'user_settings') delete answer.user_id;
+          return answer;
+        });
         if (!single) return { data, error: null };
         if (data.length === 0 && single === 'maybe') return { data: null, error: null };
         return data.length === 1
@@ -189,7 +217,10 @@ export function createFakeHealthTables() {
         delete(): never {
           throw new Error('Hard delete is not allowed: set deleted_at instead');
         },
-        eq: (column: string, value: unknown) => where(column, (v) => v === value),
+        eq: (column: string, value: unknown) => {
+          db.filtered.push([column, value]);
+          return where(column, (v) => v === value);
+        },
         is: (column: string, value: unknown) => where(column, (v) => v === value),
         gte: (column: string, value: string) =>
           where(column, (v) => Date.parse(v as string) >= Date.parse(value)),

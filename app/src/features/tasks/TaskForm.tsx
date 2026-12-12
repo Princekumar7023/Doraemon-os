@@ -1,6 +1,6 @@
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
@@ -10,37 +10,37 @@ import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
 import { failureText } from '@/lib/errors';
+import { pickedDay, pickedTime, pickerValue } from '@/lib/picker';
 import { useToday } from '@/lib/useToday';
 import { space } from '@/theme/theme';
 
-import { dueAtIST, formatDay, formatTime, PRIORITY_LABELS, type Task } from './logic';
-import { useCreateTask, type NewTask } from './queries';
+import { dueAtIST, dueParts, formatDay, formatTime, PRIORITY_LABELS, type Task } from './logic';
+import { useCreateTask, useUpdateTask, type NewTask } from './queries';
 
 const DEFAULT_TIME = '09:00';
-const two = (n: number) => String(n).padStart(2, '0');
-
-// The native picker speaks the phone's local time. Only the digits are passed to it and read
-// back, and they are always meant as IST, so the phone's time zone never shifts a due date.
-function pickerValue(day: string, time: string): Date {
-  const [year, month, date] = day.split('-').map(Number);
-  const [hours, minutes] = time.split(':').map(Number);
-  return new Date(year, month - 1, date, hours, minutes);
-}
 
 type Props = {
-  initialDay: string | null;
+  /** The saved task being changed; leave out for a new one. */
+  task?: Task;
+  /** The date a new task starts with. */
+  initialDay?: string | null;
   onSaved: (task: NewTask) => void;
   onClose: () => void;
 };
 
-export function TaskForm({ initialDay, onSaved, onClose }: Props) {
+export function TaskForm({ task, initialDay = null, onSaved, onClose }: Props) {
   const today = useToday();
   const create = useCreateTask();
-  const [title, setTitle] = useState('');
-  const [day, setDay] = useState(initialDay);
-  const [time, setTime] = useState<string | null>(null);
-  const [priority, setPriority] = useState<Task['priority']>(2);
+  const update = useUpdateTask();
+  const write = task ? update : create;
+  const [saved] = useState(() => dueParts(task?.due_at ?? null));
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [day, setDay] = useState(task ? saved.day : initialDay);
+  const [time, setTime] = useState(saved.time);
+  const [priority, setPriority] = useState<Task['priority']>(task?.priority ?? 2);
   const [picking, setPicking] = useState<'date' | 'time' | null>(null);
+  // Set before React re-renders, so a second tap on Save is ignored.
+  const saving = useRef(false);
 
   // The Android back button closes the form instead of leaving the tab.
   useFocusEffect(
@@ -53,26 +53,40 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
     }, [onClose]),
   );
 
-  const canSave = title.trim() !== '' && !create.isPending;
+  const canSave = title.trim() !== '' && !write.isPending;
 
   const save = () => {
-    if (!canSave) return;
-    const task = { title, priority, due_at: day ? dueAtIST(day, time) : null };
-    create.mutate(task, { onSuccess: () => onSaved(task) });
+    if (!canSave || saving.current) return;
+    // An untouched due date is kept to the second, not rebuilt from what is on screen.
+    const sameDue = task !== undefined && day === saved.day && time === saved.time;
+    const due_at = sameDue ? task.due_at : day ? dueAtIST(day, time) : null;
+    const values = { title: title.trim(), priority, due_at };
+    if (task && sameDue && values.title === task.title && priority === task.priority) {
+      return onClose();
+    }
+    saving.current = true;
+    const options = {
+      onSuccess: () => onSaved(values),
+      onError: () => {
+        saving.current = false;
+      },
+    };
+    if (task) update.mutate({ id: task.id, ...values }, options);
+    else create.mutate(values, options);
   };
 
   const onPicked = (_event: unknown, date: Date) => {
     if (picking === 'date') {
-      setDay(`${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`);
+      setDay(pickedDay(date));
     } else {
       setDay((current) => current ?? today);
-      setTime(`${two(date.getHours())}:${two(date.getMinutes())}`);
+      setTime(pickedTime(date));
     }
     setPicking(null);
   };
 
   return (
-    <Screen title="Naya kaam">
+    <Screen title={task ? 'Kaam badlo' : 'Naya kaam'}>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         <AppText variant="label" tone="text2">
           Title
@@ -80,7 +94,7 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
         <Input
           testID="task-title"
           accessibilityLabel="Title"
-          autoFocus
+          autoFocus={!task}
           value={title}
           onChangeText={setTitle}
           maxLength={500}
@@ -143,11 +157,11 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
           ))}
         </View>
 
-        {create.isError && (
+        {write.isError && (
           <View style={styles.banner}>
             <Banner>
               {failureText(
-                create.error,
+                write.error,
                 'Save nahi hua.',
                 'Save nahi hua. Internet check karke phir try karo.',
               )}
@@ -157,9 +171,9 @@ export function TaskForm({ initialDay, onSaved, onClose }: Props) {
 
         <Button
           testID="save-task"
-          label={create.isPending ? 'Saving…' : 'Save'}
+          label={write.isPending ? 'Saving…' : 'Save'}
           disabled={!canSave}
-          busy={create.isPending}
+          busy={write.isPending}
           onPress={save}
         />
         <Button testID="cancel-task" variant="ghost" label="Cancel" onPress={onClose} />

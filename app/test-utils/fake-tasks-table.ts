@@ -15,6 +15,12 @@ export type FakeRow = {
 type Op = 'select' | 'insert' | 'update';
 type Call = { op: Op; payload?: Record<string, unknown>; filters: [string, unknown][] };
 
+const violation = (row: FakeRow): string | null => {
+  const title = [...row.title.replace(/^ +| +$/g, '')].length;
+  if (title < 1 || title > 500) return 'tasks_title_check';
+  return [1, 2, 3].includes(row.priority) ? null : 'tasks_priority_check';
+};
+
 export function createFakeTasksTable() {
   let nextId = 0;
   const table = {
@@ -62,7 +68,11 @@ export function createFakeTasksTable() {
           found = [table.add(call.payload as { title: string })];
         } else {
           found = table.rows.filter(matches);
-          if (call.op === 'update') found.forEach((row) => Object.assign(row, call.payload));
+          if (call.op === 'update') {
+            const bad = found.map((row) => violation({ ...row, ...call.payload })).find(Boolean);
+            if (bad) return { data: null, error: { message: bad } };
+            found.forEach((row) => Object.assign(row, call.payload));
+          }
         }
 
         const data = found.map((row) => ({ ...row }));

@@ -14,11 +14,17 @@ import { formatDay } from '@/features/tasks/logic';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
 import { failureText } from '@/lib/errors';
+import { pickedDay, pickerValue } from '@/lib/picker';
 import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
 
-import { totals } from './logic';
-import { useAddTransactions, type NewEntry, type NewTransactions } from './queries';
+import { totals, type Transaction } from './logic';
+import {
+  useAddTransactions,
+  useUpdateTransaction,
+  type NewEntry,
+  type NewTransactions,
+} from './queries';
 import {
   MAX_AMOUNT,
   NOTE_MAX,
@@ -39,6 +45,14 @@ export function blankDraft(today: string): Draft {
   return { id: uuid.v4(), kind: 'expense', amount: '', category: 'Other', note: '', date: today };
 }
 
+export function savedDraft(row: Transaction): Draft {
+  const { id, kind, amount, category, note, occurred_on } = row;
+  return { id, kind, amount: String(amount), category, note: note ?? '', date: occurred_on };
+}
+
+/** `saved` is an entry that is already in the database and is being changed. */
+export type EntrySource = NewTransactions['source'] | 'saved';
+
 /** The entry as it would be saved, or null if the amount is not usable. */
 function toEntry(draft: Draft, today: string): NewEntry | null {
   const amount = parseAmount(draft.amount);
@@ -48,16 +62,22 @@ function toEntry(draft: Draft, today: string): NewEntry | null {
 
 type Props = {
   initial: Draft[];
-  source: NewTransactions['source'];
+  source: EntrySource;
   skipped: number;
   onSaved: () => void;
   onClose: () => void;
 };
 
-/** The preview of proposed entries, and the form for adding one by hand. Saves only on Confirm. */
+/**
+ * The preview of proposed entries, and the form for adding one by hand or changing a saved one.
+ * Saves only on Confirm or Save.
+ */
 export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Props) {
   const today = useToday();
   const add = useAddTransactions();
+  const update = useUpdateTransaction();
+  const isSaved = source === 'saved';
+  const write = isSaved ? update : add;
   const [drafts, setDrafts] = useState(initial);
   const [picking, setPicking] = useState<string | null>(null);
   // Set before React re-renders, so a second tap on Confirm is ignored.
@@ -75,7 +95,7 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
 
   const entries = drafts.map((draft) => toEntry(draft, today));
   const valid = entries.filter((entry) => entry !== null);
-  const canSave = drafts.length > 0 && valid.length === drafts.length && !add.isPending;
+  const canSave = drafts.length > 0 && valid.length === drafts.length && !write.isPending;
   const sum = totals(valid);
 
   const change = (id: string, patch: Partial<Draft>) =>
@@ -88,21 +108,20 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
 
   const save = () => {
     if (!canSave || saving.current) return;
+    if (isSaved && JSON.stringify(drafts) === JSON.stringify(initial)) return onClose();
     saving.current = true;
-    add.mutate(
-      { entries: valid, source },
-      {
-        onSuccess: onSaved,
-        onError: () => {
-          saving.current = false;
-        },
+    const options = {
+      onSuccess: onSaved,
+      onError: () => {
+        saving.current = false;
       },
-    );
+    };
+    if (source === 'saved') update.mutate(valid[0], options);
+    else add.mutate({ entries: valid, source }, options);
   };
 
   const onPicked = (_event: unknown, date: Date) => {
-    const two = (n: number) => String(n).padStart(2, '0');
-    const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+    const day = pickedDay(date);
     if (picking) change(picking, { date: day > today ? today : day });
     setPicking(null);
   };
@@ -110,7 +129,7 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
   const picked = drafts.find((draft) => draft.id === picking);
 
   return (
-    <Screen title="Kharcha">
+    <Screen title={isSaved ? 'Entry badlo' : 'Kharcha'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {source === 'ai' && (
           <View>
@@ -205,32 +224,34 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
             mode="date"
             presentation="dialog"
             // Only the digits matter: they are read back as an India date.
-            value={localDate(picked.date)}
-            maximumDate={localDate(today)}
+            value={pickerValue(picked.date)}
+            maximumDate={pickerValue(today)}
             onValueChange={onPicked}
             onDismiss={() => setPicking(null)}
           />
         )}
 
-        <View style={styles.total}>
-          <AppText tone="text2">Total</AppText>
-          <AppText testID="preview-total" variant="amount" style={styles.sum}>
-            {[
-              sum.expense > 0 || sum.income === 0 ? `Spend ${formatINR(sum.expense)}` : null,
-              sum.income > 0 ? `Income ${formatINR(sum.income)}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </AppText>
-        </View>
+        {!isSaved && (
+          <View style={styles.total}>
+            <AppText tone="text2">Total</AppText>
+            <AppText testID="preview-total" variant="amount" style={styles.sum}>
+              {[
+                sum.expense > 0 || sum.income === 0 ? `Spend ${formatINR(sum.expense)}` : null,
+                sum.income > 0 ? `Income ${formatINR(sum.income)}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </AppText>
+          </View>
+        )}
 
-        {add.isError && (
+        {write.isError && (
           <View style={styles.banner}>
             <Banner testID="save-error">
               {failureText(
-                add.error,
+                write.error,
                 'Save nahi hua.',
-                'Save nahi hua. Internet check karke Confirm dobara dabao.',
+                `Save nahi hua. Internet check karke ${isSaved ? 'Save' : 'Confirm'} dobara dabao.`,
               )}
             </Banner>
           </View>
@@ -238,20 +259,21 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
 
         <Button
           testID="confirm-entries"
-          label={add.isPending ? 'Saving…' : `Confirm ${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'}`}
+          label={
+            write.isPending
+              ? 'Saving…'
+              : isSaved
+                ? 'Save'
+                : `Confirm ${drafts.length} ${drafts.length === 1 ? 'entry' : 'entries'}`
+          }
           disabled={!canSave}
-          busy={add.isPending}
+          busy={write.isPending}
           onPress={save}
         />
         <Button testID="cancel-entries" variant="ghost" label="Cancel" onPress={onClose} />
       </ScrollView>
     </Screen>
   );
-}
-
-function localDate(day: string): Date {
-  const [year, month, date] = day.split('-').map(Number);
-  return new Date(year, month - 1, date);
 }
 
 const styles = StyleSheet.create({

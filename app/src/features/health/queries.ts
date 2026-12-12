@@ -45,9 +45,11 @@ export function useMealLogs(day: string) {
   });
 }
 
+const GOALS_KEY = ['user_settings', 'goals'] as const;
+
 export function useGoals() {
   return useQuery({
-    queryKey: ['user_settings', 'goals'],
+    queryKey: GOALS_KEY,
     queryFn: async (): Promise<Goals> => {
       // RLS limits this to the signed-in user's own row.
       const { data, error } = await supabase
@@ -57,6 +59,27 @@ export function useGoals() {
       if (error || !data) throw error ?? new Error('no settings row');
       return data as Goals;
     },
+  });
+}
+
+/** Changes the signed-in user's daily goals. */
+export function useSaveGoals() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ['user_settings'],
+    scope: { id: 'user_settings' },
+    mutationFn: async ({ userId, goals }: { userId: string; goals: Goals }) => {
+      const { data, error } = await supabase
+        .from('user_settings')
+        .update(goals)
+        .eq('user_id', userId)
+        .select('water_goal_ml, calorie_goal')
+        .single();
+      if (error) throw error;
+      return data as Goals;
+    },
+    onMutate: () => client.cancelQueries({ queryKey: GOALS_KEY }),
+    onSuccess: (saved) => client.setQueryData(GOALS_KEY, saved),
   });
 }
 
@@ -101,6 +124,38 @@ export function useAddWater() {
 
 export function useAddMeal() {
   return useAdd<NewMeal, MealLog>('meal_logs');
+}
+
+type Patch<T> = { id: string; patch: Partial<Omit<T, 'id'>> };
+
+/** Changes a saved entry in place. */
+function useUpdate<T extends { id: string; logged_at: string }>(table: Table) {
+  const client = useQueryClient();
+  return useMutation({
+    ...write(table),
+    mutationFn: async ({ id, patch }: Patch<T>): Promise<T> => {
+      const { data, error } = await supabase
+        .from(table)
+        .update(patch as Record<string, unknown>)
+        .eq('id', id)
+        .is('deleted_at', null)
+        .select(COLUMNS[table])
+        .single();
+      if (error) throw error;
+      return data as unknown as T;
+    },
+    onMutate: () => client.cancelQueries({ queryKey: [table] }),
+    onSuccess: (saved) => put(client, table, saved),
+    onSettled: () => reloadWhenIdle(client, table),
+  });
+}
+
+export function useUpdateWater() {
+  return useUpdate<WaterLog>('water_logs');
+}
+
+export function useUpdateMeal() {
+  return useUpdate<MealLog>('meal_logs');
 }
 
 /** Soft delete: the row stays in the database with `deleted_at` set. */

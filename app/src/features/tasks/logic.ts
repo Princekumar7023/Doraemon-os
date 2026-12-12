@@ -1,4 +1,4 @@
-import { istDayRange, todayIST } from '@/lib/dates';
+import { istClock, istDayRange, todayIST } from '@/lib/dates';
 
 export type Task = {
   id: string;
@@ -48,6 +48,13 @@ export function dueAtIST(day: string, time: string | null): string {
   const [hours, minutes] = (time ?? '00:00').split(':').map(Number);
   const midnight = Date.parse(istDayRange(day).from);
   return new Date(midnight + (hours * 60 + minutes) * 60_000).toISOString();
+}
+
+/** The reverse of `dueAtIST`: the date and time a saved due instant stands for. */
+export function dueParts(dueAt: string | null): { day: string | null; time: string | null } {
+  if (!dueAt) return { day: null, time: null };
+  const time = istClock(dueAt);
+  return { day: todayIST(new Date(dueAt)), time: time === '00:00' ? null : time };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

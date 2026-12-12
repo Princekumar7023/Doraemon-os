@@ -19,11 +19,18 @@ import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
 
 import { AddByText } from './AddByText';
-import { blankDraft, EntryEditor, toDraft, type Draft } from './EntryEditor';
+import {
+  blankDraft,
+  EntryEditor,
+  savedDraft,
+  toDraft,
+  type Draft,
+  type EntrySource,
+} from './EntryEditor';
 import { groupByDay, monthTotals, totals, type Transaction } from './logic';
-import { useDeleteTransaction, useTransactions, type NewTransactions } from './queries';
+import { useDeleteTransaction, useTransactions } from './queries';
 
-type Editing = { drafts: Draft[]; source: NewTransactions['source']; skipped: number };
+type Editing = { drafts: Draft[]; source: EntrySource; skipped: number };
 
 export function MoneyScreen() {
   const today = useToday();
@@ -153,7 +160,11 @@ export function MoneyScreen() {
         )}
         renderItem={({ item, index }) => (
           <Enter index={index} entering={entering}>
-            <EntryRow row={item} onDelete={() => confirmDelete(item)} />
+            <EntryRow
+              row={item}
+              onEdit={() => setEditing({ drafts: [savedDraft(item)], source: 'saved', skipped: 0 })}
+              onDelete={() => confirmDelete(item)}
+            />
           </Enter>
         )}
       />
@@ -180,10 +191,14 @@ function Total({ testID, label, value, tone }: TotalProps) {
   );
 }
 
-function EntryRow({ row, onDelete }: { row: Transaction; onDelete: () => void }) {
+type EntryRowProps = { row: Transaction; onEdit: () => void; onDelete: () => void };
+
+function EntryRow({ row, onEdit, onDelete }: EntryRowProps) {
   const income = row.kind === 'income';
   return (
     <Row
+      testID={`edit-${row.id}`}
+      onPress={onEdit}
       trailing={
         <IconButton
           testID={`delete-${row.id}`}
