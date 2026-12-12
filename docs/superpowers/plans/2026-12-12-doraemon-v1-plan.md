@@ -145,10 +145,10 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Write failing tests:** `isDueToday` for `due_at '2026-12-11T19:00:00Z'` and today `'2026-12-12'` is true (00:30 IST); for `'2026-12-11T18:00:00Z'` is false; no `due_at` is false; `sortTasks` orders `[done p1, open p3 no-due, open p1 due tomorrow, open p1 due today]` into open p1 due today, open p1 due tomorrow, open p3 no-due, done p1.
 - [x] **Step 2: Implement** screens: list with Today/All/Done filter, add form (title, due date and time picker, priority), tap to toggle, swipe or button to delete.
-- [ ] **Step 3: Verify:** `cd app && npm test` → PASS; on the dev build, a created task appears and survives app restart.
+- [x] **Step 3: Verify:** `cd app && npm test` → PASS; on the dev build, a created task appears and survives app restart.
 - [x] **Step 4: Commit** `feat(tasks): task list with today filter and priorities`
 
-- **Done as built:** Step 3 stays unticked until Prince does the on-phone check (`npm test` passes). Date and time use `@expo/ui/community/datetime-picker` (no new dependency); the digits picked are always read as IST. Delete is a button with a confirm dialog. The screen opens on All; a task added from Today gets today's date. A date without a time is stored as 00:00 IST and shown as a date only. New shared hook `app/src/lib/useToday.ts` (IST today that rolls over while the app is open). Screen tests are in `app/__tests__/tasks-screen.test.tsx`, with a fake table in `app/test-utils/`.
+- **Done as built:** Prince's on-phone check passed on 2026-12-12, so Step 3 is ticked. Date and time use `@expo/ui/community/datetime-picker` (no new dependency); the digits picked are always read as IST. Delete is a button with a confirm dialog. The screen opens on All; a task added from Today gets today's date. A date without a time is stored as 00:00 IST and shown as a date only. New shared hook `app/src/lib/useToday.ts` (IST today that rolls over while the app is open). Screen tests are in `app/__tests__/tasks-screen.test.tsx`, with a fake table in `app/test-utils/`.
 
 ---
 
