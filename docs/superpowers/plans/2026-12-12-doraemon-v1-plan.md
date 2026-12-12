@@ -182,7 +182,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 - [x] **Step 3: Verify:** `npm test` → PASS.
 - [x] **Step 4: Commit** `feat(notes): notes with folders, search and quick capture`
 
-- **Done as built:** `npm test` passes; the on-phone check is Prince's and is still open. Notes are ordered by last save (`updated_at`), newest first, with IST dates. The app refuses an empty or whitespace-only note (the database would accept one) and text over the 100,000-character body limit, keeping it on screen. Each new note gets its id on the phone and is saved with an upsert, so a double tap or a retry cannot duplicate. Delete is soft, behind a confirm dialog; closing with unsaved text asks first. The editor and quick capture are full-screen modals. The list shows the newest 1000 notes, and search and folder filters run on the phone. A quick capture whose first line is over 500 characters keeps the whole text in the body. Home now has the "+" button over its placeholder (Task 10 keeps it). Extra files: `NoteSheet.tsx`, `QuickCapture.tsx`, `app/__tests__/notes-screen.test.tsx`, `app/test-utils/fake-notes-table.ts`.
+- **Done as built:** `npm test` passes; Prince's on-phone check passed on 2026-12-12. Notes are ordered by last save (`updated_at`), newest first, with IST dates. The app refuses an empty or whitespace-only note (the database would accept one) and text over the 100,000-character body limit, keeping it on screen. Each new note gets its id on the phone and is saved with an upsert, so a double tap or a retry cannot duplicate. Delete is soft, behind a confirm dialog; closing with unsaved text asks first. The editor and quick capture are full-screen modals. The list shows the newest 1000 notes, and search and folder filters run on the phone. A quick capture whose first line is over 500 characters keeps the whole text in the body. Home now has the "+" button over its placeholder (Task 10 keeps it). Extra files: `NoteSheet.tsx`, `QuickCapture.tsx`, `app/__tests__/notes-screen.test.tsx`, `app/test-utils/fake-notes-table.ts`.
 
 ---
 
@@ -196,7 +196,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Tests.** `theme.test.ts` measures contrast for every text/background pair (body ≥ 4.5:1, large text ≥ 3:1, control edges ≥ 3:1) and fails below; no hex colour outside the theme; a missing mascot file renders nothing. All earlier tests still pass.
 - [x] **Step 2: Build** the theme, components and restyled screens; write the style guide. **Verify:** `npm test`, `npm run typecheck`, `npx expo-doctor` and an Android bundle all pass.
-- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 3: Phone check** (Prince). Passed on 2026-12-12.
 - [x] **Step 4: Commit** `feat(ui): design system and dark restyle`
 
 **Done as built:** 370 tests, typecheck, expo-doctor (20/20) and the Android bundle pass, also with a mascot picture removed. Screens were also checked in Expo Go on an emulator against in-memory sample data (no Supabase project involved), which found and led to fixes for: a blank first screen after launch, money totals stuck at ₹0.00, and square corners on the main button's edge. `motion.test.tsx` covers the first two. `Tile` and `dayPartIST` are ready for Home (Task 10) and unused until then. A few tests changed only the on-screen copy they look for. Not checked on a real phone: frame rate and haptics. The app icon and splash show only in a built APK.
