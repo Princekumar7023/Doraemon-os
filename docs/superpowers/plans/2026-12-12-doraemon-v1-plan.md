@@ -251,7 +251,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Tests first,** no network or Docker: screen tests for every gap (fake tables now check constraints on `update` too), unit tests for the new parsing, and `supabase/tests/02_updated_at.test.sql` for the migration.
 - [x] **Step 2: Build** the gaps; `npm test`, `npm run typecheck` and an Android bundle pass.
-- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 3: Phone check** (Prince).
 - [x] **Step 4: Commit** `feat: edit everywhere`
 
 - **Done as built:** `npm test` (556), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass; `npx supabase test db` (53) passes on a local database. **Deploy:** migration `20261212000004_updated_at_on_edits.sql` adds `updated_at` and its trigger to `transactions`, `water_logs`, `meal_logs` and `user_settings` (`npx supabase db push`). The app never sends the column, so editing also works before it is applied. Tasks have a pencil button (a tap still ticks them); Money and Health rows open on tap. The time picker is never put in a modal: each edit form takes over the screen, and Health keeps the list mounted underneath so half-typed text survives. A meal whose calories are changed after saving is no longer marked as an estimate. Extra files: `lib/picker.ts`, `health/{CustomWater,EditEntry,MealPreview}.tsx`, `settings/GoalsForm.tsx`, `__tests__/settings-screen.test.tsx`.
