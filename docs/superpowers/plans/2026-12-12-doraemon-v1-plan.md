@@ -289,7 +289,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Tests first,** no network or Docker: `__tests__/food-table-review.test.ts` (the source of each changed row, the same calories for the same input, dropped foods go to the AI, plausible limits for every cooked dish).
 - [x] **Step 2: Build:** regenerate the table and list every change over 15% in `docs/design/food-table-sources.md`; `npm test`, `npm run typecheck` and an Android bundle pass.
-- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 3: Phone check** (Prince).
 - [x] **Step 4: Commit** `fix(health): take cooked-dish calories from Indian sources`
 
 - **Done as built:** `npm test` (829), typecheck and the Android bundle pass. No app code, database or Edge Function change, so nothing to deploy. The table has 246 foods: 12 values changed by more than 15% and 8 by less, chicken biryani was removed, dal makhani and pav bhaji were added. Gulab jamun, jalebi, pakora, vada pav and kadhi could not be verified. INDB is kept out where its method fails (it counts all frying oil, and water that boils off): roti, puri, samosa, dosa, chai and others stay on USDA. Low values that are still doubtful are listed in the sources file. The generator is now in `scripts/food-table/`. The screen tests time out at Jest's default 11 workers when the PC is low on memory; `npx jest --maxWorkers=4` passed.
