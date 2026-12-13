@@ -38,6 +38,11 @@ Categories keep their colours, each with a dark tile:
 | `pink`   | pink   | money spent    | `#33172A` |
 | `green`  | green  | health, income | `#0F291F` |
 | `yellow` | yellow | notes          | `#2E2610` |
+| `purple` | purple | habits         | `#221A3A` |
+| `indigo` | indigo | focus          | `#191C3F` |
+
+`purpleDim` (`#8E76C4`) is a ticked heatmap day outside a run of three; `indigoDim` (`#6E74B8`) is
+the focus chart's earlier days. A habit streak's flame is gold, on its tile or a surface.
 
 `teal` (`#5CC8D0`, tile `#0C2A2E`) is the learning card's topic picture and one of the chart
 colours; it is not a category.
@@ -62,8 +67,8 @@ text/background, icon/background or edge/surface pair must be added to `app/src/
 
 - One main button per screen: `Button` (`primary`) or `Fab`. It is gold with a soft glow.
 - Every other button is quiet: an outline (`variant="ghost"`) or a surface.
-- The glow is only behind two things: the orb, and the one main button showing. While a button is
-  disabled or busy it has no glow.
+- The glow is only behind three things: the orb, the one main button showing, and a habit's
+  milestone badge once it is earned. While a button is disabled or busy it has no glow.
 - Where several gold buttons can be on one screen (the Assistant's proposals), only one glows: Send
   while something is typed, otherwise the Confirm of the first open proposal (`glow={false}` on the
   rest). These are the only screens allowed a second gold button.
@@ -148,8 +153,8 @@ Most tests run with motion off, so anything animated also needs a case in
 
 ## Home
 
-- Greeting and date, the briefing card, four tiles: today's tasks (blue), spending (pink), water
-  and calories (green), notes (yellow); then the learning card. The "+" is quick capture, and the
+- Greeting and date, the briefing card, five tiles: today's tasks (blue), habits (purple), spending
+  (pink), water and calories (green), notes (yellow); then the learning card. The "+" is quick capture, and the
   only glow.
 - Briefing (`features/daily/BriefingCard.tsx`): the day part and its icon in a tinted tile, a
   refresh icon (one turn, a light haptic), the sentences fading in one after another, a gold nudge
@@ -162,13 +167,32 @@ Most tests run with motion off, so anything animated also needs a case in
   briefing and learning cards, which wait for the AI, shimmer (bars brightening in turn: the only
   thing that loops on Home, and still under reduce motion). A failed card is on `surface` with a
   retry; a failed reload keeps the figures and says they are old.
-- One robot: on the Today card when nothing is left to do, or on the briefing when it cannot load
-  (then the Today card has none).
+- One robot: on the briefing when it cannot load; else on the habits tile while there is no habit;
+  else on the Today card when nothing is left to do.
+- Habits tile: the best current streak, today's ring, one motivation line, a tickable chip per habit
+  (solid purple with a check once done) and a quiet "Focus timer" button.
 - Overdue is the word "Overdue" with an icon. Today's bar is brighter and labelled "Aaj".
 - Rings (`features/home/charts.tsx`): the figure in the middle, the name under it, full at 100% or
   more. They grow with the font size up to 1.4 and wrap to one above the other.
 - Motion: tiles fade and rise, done within 300 ms (`features/home/TileEnter.tsx`); numbers count,
   rings and bars fill, once. Under the splash a tile only rises. Reduce motion: all of it in place.
+
+## Habits and Focus
+
+- Habits: a purple hero (gold flame and counted streak, today's ring, one line), then a row per
+  habit: icon tile, name, streak, seven dots and a round tick that springs in with a light haptic.
+- A habit opens in place: a month heatmap from Monday, a monthly ring, the streaks and total, and
+  badges for 7, 21, 30 and 100 days, dim until earned.
+- The day's last tick: a one-second burst of dots from the ring, once a day. Reduce motion: none.
+- Motivation lines (`features/habits/motivation.ts`) are the app's own, calm, without "!".
+- Focus: an indigo card with the big countdown ring; today's total and a seven-day chart below. The
+  screen stays on only while the time runs. Stopping asks first.
+
+## Notes, tasks and Recently Deleted
+
+- Folders are chips with their counts, "Sab notes" first. A locked note shows its title and a lock,
+  never its text.
+- Recently Deleted (notes and tasks) is a full-screen sheet with "Wapas lao" and "Delete forever".
 
 ## Money
 
@@ -233,7 +257,7 @@ likha woh safe hai." Only promise what the code really does. No exclamation-mark
 ## Banned
 
 - Gradients, except inside the orb and the glow component.
-- Glows, except behind the orb and the one main button showing.
+- Glows, except behind the orb, the one main button showing and an earned habit badge.
 - Glassmorphism, blur, neon, shadows, elevation, purple-to-blue.
 - A second accent colour, or a second main button on a screen.
 - The orb outside the Assistant.

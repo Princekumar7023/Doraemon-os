@@ -461,12 +461,12 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 **Stages, one commit each:**
 
-- [ ] **1. Carry-over fixes:** learning card title in sentence case with a tighter line height (prompt too); a note's title from its first useful line, never a generic word; the briefing never repeats task names, skips junk titles, one sentence and one nudge.
-- [ ] **2. Notes:** folders (create, rename, delete with notes kept in "Sab notes", counts, picker), Recently Deleted for notes and tasks (restore, delete forever, purge after 30 days), app-level lock (`expo-local-authentication`), sort, search, reminders. Migration `..._notes_folders_trash`.
-- [ ] **3. Tasks:** repeat (daily, weekly, weekdays, monthly), Banner or Alarm style, search over title and notes. Migration `..._task_repeat`.
-- [ ] **4. Habits:** icons, one-tap tick, streaks, month heatmap, milestones, reminders, Home tile, motivation lines, streak figures in the briefing. Migration `..._habits`.
-- [ ] **5. Focus timer:** timed from its start instant, end notification, sessions saved once, today's total and a 7-day chart. Migration `..._focus_sessions`.
-- [ ] **6. Verify:** full Jest run, typecheck, expo-doctor, export, `deno test supabase/functions`, `npx supabase test db`, dry-run lists only the four new migrations. Update STATE.md and the style guide.
+- [x] **1. Carry-over fixes:** learning card title in sentence case with a tighter line height (prompt too); a note's title from its first useful line, never a generic word; the briefing never repeats task names, skips junk titles, one sentence and one nudge.
+- [x] **2. Notes:** folders (create, rename, delete with notes kept in "Sab notes", counts, picker), Recently Deleted for notes and tasks (restore, delete forever, purge after 30 days), app-level lock (`expo-local-authentication`), sort, search, reminders. Migration `..._notes_folders_trash`.
+- [x] **3. Tasks:** repeat (daily, weekly, weekdays, monthly), Banner or Alarm style, search over title and notes. Migration `..._task_repeat`.
+- [x] **4. Habits:** icons, one-tap tick, streaks, month heatmap, milestones, reminders, Home tile, motivation lines, streak figures in the briefing. Migration `..._habits`.
+- [x] **5. Focus timer:** timed from its start instant, end notification, sessions saved once, today's total and a 7-day chart. Migration `..._focus_sessions`.
+- [x] **6. Verify:** full Jest run, typecheck, expo-doctor, export, `deno test supabase/functions`, `npx supabase test db`, dry-run lists only the four new migrations. Update STATE.md and the style guide.
 
 ---
 
