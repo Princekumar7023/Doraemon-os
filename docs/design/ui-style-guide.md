@@ -92,6 +92,7 @@ with the phone's font size turned up.
 | `Input`, `Chip`        | fields and choices; a chosen chip is solid cream                    |
 | `EmptyState`           | empty and could-not-load states, with an optional mascot and action |
 | `Banner`, `Toast`      | errors, warnings, offline; a short success word                     |
+| `ToggleRow`            | a setting that is on or off; the whole line is the switch           |
 | `Skeleton`             | loading                                                             |
 | `BigNumber`            | a total that counts to its new value (`once`: only the first time)  |
 | `ProgressBar`          | how far along a goal is, with the figure written beside it          |
