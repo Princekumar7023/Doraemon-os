@@ -247,7 +247,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 - `tasks.notes` exists in the database but no screen sets or shows it, so there is nothing to correct.
 - Health lists today only, so older water and meals cannot be opened (a history view would be new). A time edit changes the time, not the date.
 - `meal_logs` stores a description and a total, not items: item edits change the total, item names are not kept.
-- Time zone and currency stay IST and INR. `briefing_time` and `interests` have no screen until something reads them (Tasks 11 and 14). `ai_daily_cap` is admin only.
+- Time zone and currency stay IST and INR. `briefing_time` and `interests` have no screen until something reads them (Tasks 11 and 15). `ai_daily_cap` is admin only.
 
 - [x] **Step 1: Tests first,** no network or Docker: screen tests for every gap (fake tables now check constraints on `update` too), unit tests for the new parsing, and `supabase/tests/02_updated_at.test.sql` for the migration.
 - [x] **Step 2: Build** the gaps; `npm test`, `npm run typecheck` and an Android bundle pass.
@@ -255,7 +255,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 - [x] **Step 4: Commit** `feat: edit everywhere`
 
 - **Done as built:** `npm test` (556), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass; `npx supabase test db` (53) passes on a local database. **Deploy:** migration `20261212000004_updated_at_on_edits.sql` adds `updated_at` and its trigger to `transactions`, `water_logs`, `meal_logs` and `user_settings` (`npx supabase db push`). The app never sends the column, so editing also works before it is applied. Tasks have a pencil button (a tap still ticks them); Money and Health rows open on tap. The time picker is never put in a modal: each edit form takes over the screen, and Health keeps the list mounted underneath so half-typed text survives. A meal whose calories are changed after saving is no longer marked as an estimate. Extra files: `lib/picker.ts`, `health/{CustomWater,EditEntry,MealPreview}.tsx`, `settings/GoalsForm.tsx`, `__tests__/settings-screen.test.tsx`.
-- **For later tasks:** Task 11 must also reschedule the reminder from `useUpdateTask`; Task 12 must also run the budget check after `useUpdateTransaction`.
+- **For later tasks:** Task 11 must also reschedule the reminder from `useUpdateTask`; Task 13 must also run the budget check after `useUpdateTransaction`.
 
 ---
 
@@ -297,7 +297,7 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 - [x] **Step 3: Phone check** (Prince).
 - [x] **Step 4: Commit** `feat(app): calm splash and launch`
 
-- **Done as built:** the in-app copy of the splash lies over the app from the first frame, the native splash lifts off it with no fade of its own, and the copy does the 250 ms fade. This replaced a native fade that, on an Android 15 emulator release build, flashed the sign-in screen for a frame before the splash came back (twice in two runs; gone after the change). **Open:** on that slow software-rendered emulator the last step was recorded as a straight cut to sign-in, not a fade; check on the phone. Not checked on a device: Home after a signed-in start, the slow path with the name, reduce motion, the app icon on a launcher. No database, Edge Function or dependency change. `npm test` (861), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. Prince's phone check in Expo Go passed on 2026-12-13; what only an APK shows is checked in Task 15.
+- **Done as built:** the in-app copy of the splash lies over the app from the first frame, the native splash lifts off it with no fade of its own, and the copy does the 250 ms fade. This replaced a native fade that, on an Android 15 emulator release build, flashed the sign-in screen for a frame before the splash came back (twice in two runs; gone after the change). **Open:** on that slow software-rendered emulator the last step was recorded as a straight cut to sign-in, not a fade; check on the phone. Not checked on a device: Home after a signed-in start, the slow path with the name, reduce motion, the app icon on a launcher. No database, Edge Function or dependency change. `npm test` (861), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. Prince's phone check in Expo Go passed on 2026-12-13; what only an APK shows is checked in Task 12.
 
 ---
 
@@ -343,7 +343,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 - **Done as built:** `npx jest --maxWorkers=4` (952), typecheck and `npx expo-doctor` (20/20) pass. No Edge Function, migration or dependency change, so nothing to deploy; no table for chat history (it lives in screen state for the session). Differences from the interfaces above: the AI's `log_meal` keeps only `description`; its calories are dropped, and the card asks `estimate_meal` for the same text and prices it through `parseMeal` and `toDraftItems` (table first, "andaza (AI)" only for foods the table lacks), so one meal proposal costs a second AI call. `applyAction(action, id)` takes the id chosen when the proposal arrived and upserts on it, so a double tap or retry saves once; it re-checks every field and money rows get `source 'ai'`. Every proposal can be edited before Confirm (tasks with the IST date and time pickers, money with kind, amount, category, note and date, notes, water, meal items and sizes). Dismiss is labelled Cancel. Water from the Assistant is capped at 2000 ml. The screen is the pilot of the new look: `v2` tokens in `theme.ts` (tested contrast pairs in `contrast.ts`), the "New direction (pilot)" section of the style guide, and the robot's face as the Assistant tab icon (`assets/mascot/tab-face.png`). Extra files: `assistant/{Orb,Glow,MealProposal,ui}.tsx`, `test-utils/fake-assistant-db.ts`.
 - **Task 9b (fixes after the phone check):** the header stays clear of Expo's floating gear (development builds and Expo Go only; no screen of the app draws it), a "Nayi chat" button clears the chat (asks first if a proposal is open, waits while a reply or save is running), and the `assistant` prompt only ever proposes, sends unpriced food to `log_meal` and no longer asks for calories. `npx jest --maxWorkers=4` (961), `deno test` (39), typecheck and `npx expo-doctor` (20/20) pass. The `ai` function is deployed and the 9b phone check passed (Prince, 2026-12-13).
-- **Task UI v2 (the pilot look on every screen):** looks only; no logic, data, API or navigation change. The `v2` tokens are now the theme and the old set is gone; the Assistant's own building blocks (`assistant/ui.tsx`) were folded into the shared components, and `Glow` moved to `components/ui/`. Task 10 builds Home from these (`Tile`, category colours, `dayTint`). `npx jest --maxWorkers=4`, typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. The native splash changes only with the next APK (Task 15).
+- **Task UI v2 (the pilot look on every screen):** looks only; no logic, data, API or navigation change. The `v2` tokens are now the theme and the old set is gone; the Assistant's own building blocks (`assistant/ui.tsx`) were folded into the shared components, and `Glow` moved to `components/ui/`. Task 10 builds Home from these (`Tile`, category colours, `dayTint`). `npx jest --maxWorkers=4`, typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. The native splash changes only with the next APK (Task 12).
 - [x] **UI v2 phone check** (Prince). Passed on the device on 2026-12-13.
 
 ---
@@ -354,7 +354,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 **Files:** Create `app/src/features/home/{HomeScreen.tsx,cards.tsx}`; wire `app/app/(tabs)/index.tsx`; test `app/__tests__/home.test.tsx`.
 
-**Interfaces:** cards `TodayTasksCard`, `TodaySpendCard`, `WaterCaloriesCard`, each rendering from the hooks of Tasks 5, 6 and 8 (briefing, learning card, news and meetings cards are added in Tasks 14, 16 and 17).
+**Interfaces:** cards `TodayTasksCard`, `TodaySpendCard`, `WaterCaloriesCard`, each rendering from the hooks of Tasks 5, 6 and 8 (briefing, learning card, news and meetings cards are added in Tasks 15, 16 and 17).
 
 - [x] **Step 1: Write failing test:** with mocked hooks, Home shows the open tasks due today (not done ones), today's spend formatted with `formatINR`, and water/calories as `x / goal`; with zero data it shows empty states, not errors.
 - [x] **Step 2: Implement** the screen and a quick-capture button (Task 7).
@@ -382,11 +382,30 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [ ] **Phone check** (Prince).
 
 - **Done as built:** `npx jest --maxWorkers=4` (1075), typecheck, `npx expo-doctor` (20/20), the Android bundle and `npx supabase test db` (67, local) pass. No new table, dependency, Edge Function or `app.json` change. Not yet seen on a device. **Deploy first:** migration `20261213000001_reminder_settings.sql` adds four switches to `user_settings` (`npx supabase db push`); until then Settings cannot load them and nothing is scheduled. Instead of each task hook calling the scheduler, `ReminderSync` (root layout) watches the cached task list and settings and reconciles Android's pending reminders, so every way a task changes is covered, including the Assistant's Confirm and a rolled-back change. The 60 soonest tasks are scheduled. A reminder Android is late with is left to arrive. Sign-out removes them all. The app asks for permission once after sign-in; later only from Settings. All switches start on. Without the exact-alarm permission Android may deliver late. Extra files: `notifications/{prefs.ts,ReminderSync.tsx}`, `components/ui/ToggleRow.tsx`, `__mocks__/expo-notifications.ts`, `__tests__/reminder-sync.test.tsx`, `supabase/tests/04_reminder_settings.test.sql`. Also fixed: Home's "+" covered today's spending bar; the chart now stops short of its column (bottom space could not fix it, as the chart's height on screen is set by what is above it).
-- **For later tasks:** Task 12 calls `notifyBudget` and changes the "Budget alerts" line in Settings; Task 14 removes "Briefing card abhi aana baaki hai" from Settings; Task 15 adds the `expo-notifications` plugin with a white notification icon (without one Android shows a plain square), and if reminders are late on the APK, decides on the `USE_EXACT_ALARM` permission.
+- **For later tasks:** Task 13 calls `notifyBudget` and changes the "Budget alerts" line in Settings; Task 15 removes "Briefing card abhi aana baaki hai" from Settings; Task 12 adds the `expo-notifications` plugin with a white notification icon (without one Android shows a plain square), and if reminders are late on the APK, decides on the `USE_EXACT_ALARM` permission.
 
 ---
 
-### Task 12: Budgets, savings goal, AI saving tips
+### Task 12: APK drop 1 (core)
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Files:** Create `app/eas.json`, `app/__tests__/eas-config.test.ts`; modify `app/app.json` (plugins `expo-router`, `expo-secure-store`, `expo-notifications`).
+
+**Interfaces:** EAS profiles `preview` (`distribution: 'internal'`, `android.buildType: 'apk'`) and `development` (`developmentClient: true`, same distribution and build type); `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` set per profile in `eas.json` (public values only).
+
+- [ ] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
+- [ ] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
+- [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
+  - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
+  - Re-check notifications on the real APK, not only in Expo Go (from Task 11): the permission prompt, a task reminder with the app closed, the morning and water reminders, a reminder after restarting the phone, and how late battery saving makes them.
+- [ ] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
+
+**APK 1 is Prince's start-using milestone (features 1-6 and 15's task, water and morning reminders). Tasks 13-15 follow it.**
+
+---
+
+### Task 13: Budgets, savings goal, AI saving tips
 
 **Claude Code run: Model: Sonnet 5.5 · High**
 
@@ -401,7 +420,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 ---
 
-### Task 13: Habits and focus timer
+### Task 14: Habits and focus timer
 
 **Claude Code run: Model: Sonnet 5.5 · High**
 
@@ -416,7 +435,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 ---
 
-### Task 14: Daily briefing, learning card and two assistant fixes
+### Task 15: Daily briefing, learning card and two assistant fixes
 
 **Claude Code run: Model: Sonnet 5.5 · High**
 
@@ -430,26 +449,6 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [ ] **Step 2: Implement** cards with a "Refresh" button; when AI fails, the card shows a quiet "Unavailable right now" and the rest of Home is unaffected.
 - [ ] **Step 3: Verify:** `npm test` → PASS.
 - [ ] **Step 4: Commit** `feat(daily): cached AI briefing and learning card`
-
----
-
-### Task 15: APK drop 1 (core)
-
-**Claude Code run: Model: Sonnet 5.5 · High**
-
-**Files:** Create `app/eas.json`, `app/__tests__/eas-config.test.ts`; modify `app/app.json` (plugins `expo-router`, `expo-secure-store`, `expo-notifications`).
-
-**Interfaces:** EAS profiles `preview` (`distribution: 'internal'`, `android.buildType: 'apk'`) and `development` (`developmentClient: true`, same distribution and build type); `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` set per profile in `eas.json` (public values only).
-
-- [ ] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
-- [ ] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
-- [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
-  - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
-  - Re-check notifications on the real APK, not only in Expo Go (from Task 11): the permission prompt, a task reminder with the app closed, the morning and water reminders, a reminder after restarting the phone, and how late battery saving makes them.
-  - Also check the features of Tasks 12-14: a budget warning, a habit tick, a focus session, the briefing and the learning card.
-- [ ] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
-
-**APK 1 is Prince's start-using milestone (features 1-12 and 15).**
 
 ---
 
@@ -490,7 +489,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 **Files:** Modify as needed; update `docs/spikes/v1-google.md` ("Known issues").
 
 - [ ] **Step 1: Run everything:** `supabase test db`, `deno test supabase/functions`, `cd app && npm test && npm run typecheck`. All must pass.
-- [ ] **Step 2: Walk the 16-feature checklist** from the V1 design on a real build and fix what breaks; confirm each Review Focus item by hand once (kill the network; set `ai_daily_cap` to 1 and use it twice; try an invalid AI-style input; disconnect Google; add an expense at 00:30 IST).
+- [ ] **Step 2: Walk the 16-feature checklist** from the V1 design on a real build and fix what breaks; include a budget warning, a habit tick, a focus session, the briefing and the learning card (Tasks 13-15 come after APK 1); confirm each Review Focus item by hand once (kill the network; set `ai_daily_cap` to 1 and use it twice; try an invalid AI-style input; disconnect Google; add an expense at 00:30 IST).
 - [ ] **Step 3: Build** `eas build -p android --profile preview` and install.
 - [ ] **Step 4: Commit and tag** `git commit -am "chore: V1 hardening" && git tag v1.0`
 
