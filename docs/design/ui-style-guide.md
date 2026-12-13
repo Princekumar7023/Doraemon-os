@@ -39,6 +39,9 @@ Categories keep their colours, each with a dark tile:
 | `green`  | green  | health, income | `#0F291F` |
 | `yellow` | yellow | notes          | `#2E2610` |
 
+`teal` (`#5CC8D0`, tile `#0C2A2E`) is the learning card's topic picture and one of the chart
+colours; it is not a category.
+
 `pinkDim` (`#9C5A74`) is only for the spending chart's bars that are not today's, on the pink tile.
 `edge` does not reach 3:1 on the green or yellow tile, so a button never sits on a coloured tile.
 
@@ -47,7 +50,7 @@ selection stay gold or cream. Big numbers take their category colour. Small text
 `text` or `text2`.
 
 Home's greeting follows the hour in India (`dayPartIST()`): subah 5-11, dopahar 11-16, shaam
-16-19, raat 19-5. The day-arc tile (`dayTint`) is not built.
+16-19, raat 19-5. The briefing card's icon tile takes its tint from `dayTint`.
 
 Radii: cards and tiles 24, the Assistant's input pill 28, buttons 18, inputs 16, pill for chips and
 the tab indicator. Spacing comes from `space`. Touch targets are at least `size.touch` (48).
@@ -145,11 +148,22 @@ Most tests run with motion off, so anything animated also needs a case in
 
 ## Home
 
-- Greeting and date, then four tiles: today's tasks (blue), spending (pink), water and calories
-  (green), notes (yellow). The "+" is quick capture, and the only glow.
-- Each card loads, fails and retries on its own. Loading is a still shape (nothing on Home loops);
-  a failed card is on `surface` with a retry; a failed reload keeps the figures and says they are old.
-- One robot, on the Today card, only when nothing is left to do.
+- Greeting and date, the briefing card, four tiles: today's tasks (blue), spending (pink), water
+  and calories (green), notes (yellow); then the learning card. The "+" is quick capture, and the
+  only glow.
+- Briefing (`features/daily/BriefingCard.tsx`): the day part and its icon in a tinted tile, a
+  refresh icon (one turn, a light haptic), the sentences fading in one after another, a gold nudge
+  with an arrow, and three chips with small rings (tasks, today's spending, water) that open their
+  screens. Chips wrap at large fonts. Money in the sentences is masked when amounts are hidden.
+- Learning card (`LearnCard.tsx`): "Din ka card", a teal picture, a topic chip, the title in Rozha
+  One, 2 to 3 lines, and a quiet "Aur ek": the old card leaves to the left, the new one comes in
+  from the right.
+- Each card loads, fails and retries on its own. The category tiles' loading is a still shape; the
+  briefing and learning cards, which wait for the AI, shimmer (bars brightening in turn: the only
+  thing that loops on Home, and still under reduce motion). A failed card is on `surface` with a
+  retry; a failed reload keeps the figures and says they are old.
+- One robot: on the Today card when nothing is left to do, or on the briefing when it cannot load
+  (then the Today card has none).
 - Overdue is the word "Overdue" with an icon. Today's bar is brighter and labelled "Aaj".
 - Rings (`features/home/charts.tsx`): the figure in the middle, the name under it, full at 100% or
   more. They grow with the font size up to 1.4 and wrap to one above the other.
@@ -186,6 +200,9 @@ Most tests run with motion off, so anything animated also needs a case in
   Saved: a gold check springs in, then the card folds into a quiet "Saved" line. Cancelled: the card
   dims and says nothing was saved.
 - Input: a floating pill above the tab bar; the send circle is gold only when there is text. No mic.
+- Web answers: while searching, a small thinking orb beside "Web par dekh raha hoon...". The answer
+  is its own bordered card: "Web se" with a globe, the text, and a text chip per source (48dp, no
+  favicons). Capped or failed searches say so with a warning icon and words. Chat is unchanged.
 - Motion: messages fade in with an 8px rise over about 200 ms. Reduce motion: a still orb, no
   pulses, instant changes. The orb stops whenever its screen is not in front.
 
