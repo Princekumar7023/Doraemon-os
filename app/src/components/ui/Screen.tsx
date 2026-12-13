@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef, type PropsWithChildren } from 'react';
+import { use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -13,6 +13,7 @@ import { color, motion, space } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { AppText } from './AppText';
+import { LaunchingContext } from './launching';
 
 type Props = PropsWithChildren<{
   /** The big heading. Leave out on screens that have a navigation header. */
@@ -25,15 +26,22 @@ type Props = PropsWithChildren<{
 export function Screen({ children, title, topInset = true }: Props) {
   const insets = useSafeAreaInsets();
   const moving = useMotion();
-  const opacity = useSharedValue(moving ? 0 : 1);
-  const offset = useSharedValue(moving ? motion.slide : 0);
+  // The page that is there as the splash lifts is already in place; decided once, on mount.
+  const launching = use(LaunchingContext);
+  const [atLaunch] = useState(launching);
+  const still = useRef(atLaunch);
+  const opacity = useSharedValue(moving && !atLaunch ? 0 : 1);
+  const offset = useSharedValue(moving && !atLaunch ? motion.slide : 0);
 
   // Runs on mount whatever navigation says, then again on each return. A focus event must not be
   // what makes the page visible: the first screen after launch does not always get one.
   const focused = useIsFocused();
   const arrived = useRef(false);
   useEffect(() => {
-    if (!moving) {
+    // Once left, the launch page arrives like any other when you come back to it.
+    if (arrived.current && !focused) still.current = false;
+    if (!moving || still.current) {
+      arrived.current = true;
       opacity.set(1);
       offset.set(0);
       return;

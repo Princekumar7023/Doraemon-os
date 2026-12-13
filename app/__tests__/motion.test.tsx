@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { BigNumber } from '@/components/ui/BigNumber';
+import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
 import { formatINR } from '@/lib/dates';
 
@@ -9,7 +10,8 @@ import { formatINR } from '@/lib/dates';
 jest.mock('@/theme/useMotion', () => ({ useMotion: () => true }));
 
 // A first screen as the phone delivers it: not yet reported as focused, and no focus event.
-jest.mock('expo-router', () => ({ useIsFocused: () => false, useFocusEffect: () => {} }));
+let mockFocused = false;
+jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused, useFocusEffect: () => {} }));
 
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -26,7 +28,10 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockFocused = false;
+});
 afterEach(() => jest.useRealTimers());
 
 const countUp = () => act(() => jest.advanceTimersByTime(2000));
@@ -65,6 +70,44 @@ describe('Screen with motion on', () => {
     await countUp();
     await screen.rerender(page());
     // toBeVisible fails for anything left at opacity 0.
+    expect(screen.getByText('body')).toBeVisible();
+  });
+});
+
+describe('the first Screen after launch', () => {
+  const page = (launching: boolean) => (
+    <LaunchingContext value={launching}>
+      <Screen title="Home">
+        <Text>body</Text>
+      </Screen>
+    </LaunchingContext>
+  );
+
+  it('is in place from its very first frame, as the splash lifts over it', async () => {
+    await render(page(true));
+    expect(screen.getByText('body')).toBeVisible();
+  });
+
+  it('does not blink when focus is reported late, or when the launch is over', async () => {
+    await render(page(true));
+    mockFocused = true;
+    await screen.rerender(page(false));
+    await screen.rerender(page(false));
+    expect(screen.getByText('body')).toBeVisible();
+  });
+
+  it('arrives like any other page after it has been left', async () => {
+    mockFocused = true;
+    await render(page(true));
+    mockFocused = false;
+    await screen.rerender(page(false));
+
+    // Coming back starts the entrance: the page is at opacity 0 for this one frame.
+    mockFocused = true;
+    await screen.rerender(page(false));
+    await screen.rerender(page(false));
+    await countUp();
+    await screen.rerender(page(false));
     expect(screen.getByText('body')).toBeVisible();
   });
 });

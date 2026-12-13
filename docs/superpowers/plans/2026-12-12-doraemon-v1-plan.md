@@ -281,6 +281,26 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 ---
 
+### Task 8d: Splash and launch
+
+**Claude Code run: Model: Sonnet 5.5 · High**
+
+**Goal:** the app's launch looks hand-designed and calm, with no flash, jump or blank screen.
+
+1. Native splash: solid `base`, the happy robot centred, no text, padded for Android 12's system splash. Icon and adaptive icon stay valid.
+2. The native splash stays until the fonts and the saved session are ready, then fades (about 250 ms) into the first screen. Past about 600 ms an in-app copy of the splash takes over, same robot position, with "Doraemon" in Rozha One under it. No spinners; at most a slow bob. Reduce-motion: no animation.
+3. Never blocks: after 4 s it carries on with the system font and shows sign-in or Home. A loading failure never leaves the splash up.
+4. A cold start shows Home or sign-in fully visible (the Task 7b fix keeps working and is tested).
+
+- [x] **Step 1: Tests first,** no network or Docker: the splash is hidden only when ready; the 4 s fallback; reduce-motion; a missing mascot file; a cold start through the real routes; the native splash settings match the theme and fit the Android 12 mask. No existing test deleted or weakened.
+- [x] **Step 2: Build** it; `npm test`, `npm run typecheck` and an Android bundle pass.
+- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 4: Commit** `feat(app): calm splash and launch`
+
+- **Done as built:** the in-app copy of the splash lies over the app from the first frame, the native splash lifts off it with no fade of its own, and the copy does the 250 ms fade. This replaced a native fade that, on an Android 15 emulator release build, flashed the sign-in screen for a frame before the splash came back (twice in two runs; gone after the change). **Open:** on that slow software-rendered emulator the last step was recorded as a straight cut to sign-in, not a fade; check on the phone. Not checked on a device: Home after a signed-in start, the slow path with the name, reduce motion, the app icon on a launcher. No database, Edge Function or dependency change. `npm test` (861), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass.
+
+---
+
 ### Task 8e: Food table review
 
 **Claude Code run: Model: Sonnet 5.5 · High**

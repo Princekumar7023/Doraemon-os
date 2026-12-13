@@ -49,8 +49,8 @@ text/background or edge/surface pair must be added to `app/src/theme/contrast.ts
 
 Rozha One for display, headings and big numbers. Hind for everything else (it has Devanagari).
 Use `AppText` with a `variant` (`hero`, `title`, `heading`, `amount`, `body`, `strong`, `button`,
-`label`, `caption`) and a `tone`. Fonts load without blocking; the system font shows until they
-arrive. Never set `allowFontScaling={false}`. Check new screens with the phone's font size turned
+`label`, `caption`) and a `tone`. Text never waits for the fonts; the system font shows until they
+arrive (only the launch waits, see below). Never set `allowFontScaling={false}`. Check new screens with the phone's font size turned
 up.
 
 ## Components (`app/src/components/ui/`)
@@ -109,6 +109,17 @@ Most tests run with motion off, so anything animated also needs a case in
 screen, never in the tab bar. A missing picture renders nothing.
 
 Original robot only. No Doraemon artwork.
+
+## Launch
+
+The native splash (`expo-splash-screen` in `app.json`) and `features/launch/LaunchScreen.tsx` are
+the same picture: `base`, the happy robot `size.splashMascot` wide in the middle of the window. A
+test keeps the two in step; change them together. The native one has no text. `LaunchGate` lays
+the copy over everything from the first frame, so the native splash lifts off the copy and never off
+the app (Android can flash whatever is underneath). The app then fades the copy into the first
+screen; a start slower than 600 ms shows the name (Rozha One) while it waits, and after 4 s it opens
+with the system font. Don't give the native splash a fade of its own, and don't add a second loading
+screen for the session or the fonts.
 
 ## Voice
 

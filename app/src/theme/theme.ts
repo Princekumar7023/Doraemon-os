@@ -65,6 +65,8 @@ export const size = {
   mascotSmall: 72,
   mascot: 140,
   mascotLarge: 180,
+  /** The robot on the splash: the same width as `imageWidth` of expo-splash-screen in app.json. */
+  splashMascot: 160,
   /** Extra room at the bottom of a list so its last row can be scrolled clear of the "+". */
   fabClearance: 96,
   tabPill: { width: 60, height: 32 },
@@ -114,6 +116,19 @@ export const motion = {
   pulseMs: 800,
   pulseLow: 0.55,
   toastMs: 2500,
+  /** Opening the app. */
+  launch: {
+    /** Past this, the splash is handed to its copy in the app, which adds the name. */
+    slowMs: 600,
+    /** Past this, the app opens with whatever it has. */
+    giveUpMs: 4000,
+    fadeMs: 250,
+    /** Time for Android to take the native splash away before the copy starts to fade. */
+    handoffMs: 150,
+    /** How far the waiting robot floats, and how long each half takes. */
+    bob: 4,
+    bobMs: 1200,
+  },
 } as const;
 
 export type Accent = 'yellow' | 'pink' | 'blue' | 'green' | 'indigo';

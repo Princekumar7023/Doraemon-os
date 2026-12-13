@@ -9,28 +9,35 @@ import type { TextStyle } from 'react-native';
 
 import { type } from './theme';
 
-const FontsContext = createContext(false);
+/** `settled` is true once loading is over, whether it worked or not. */
+type FontsStatus = { loaded: boolean; settled: boolean };
+
+const FontsContext = createContext<FontsStatus>({ loaded: false, settled: false });
 
 /**
- * Loads Rozha One and Hind without holding anything back: the app draws at once in the system
- * font and switches over when they arrive. If they never do, it stays on the system font.
+ * Loads Rozha One and Hind. Text never waits for them: it draws in the system font and switches
+ * over when they arrive. Only the launch gate waits, and not for long.
  */
 export function FontsProvider({ children }: PropsWithChildren) {
-  const [loaded] = useFonts({
+  const [loaded, error] = useFonts({
     RozhaOne_400Regular,
     Hind_400Regular,
     Hind_500Medium,
     Hind_600SemiBold,
     Hind_700Bold,
   });
-  return <FontsContext value={loaded}>{children}</FontsContext>;
+  return (
+    <FontsContext value={{ loaded, settled: loaded || error != null }}>{children}</FontsContext>
+  );
 }
+
+export const useFontsStatus = () => use(FontsContext);
 
 export type TextVariant = keyof typeof type;
 
 /** The style of one of the theme's text sizes, in the brand face once it has loaded. */
 export function useTextStyle(variant: TextVariant): TextStyle {
-  const loaded = use(FontsContext);
+  const { loaded } = useFontsStatus();
   const { fontSize, lineHeight, family, weight } = type[variant];
   // A custom Android font must not be given a fontWeight as well, or it falls back.
   return loaded

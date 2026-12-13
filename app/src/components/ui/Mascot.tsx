@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Image, type ImageSourcePropType } from 'react-native';
 
 import { size as sizes } from '@/theme/theme';
@@ -32,9 +33,20 @@ function sources(): Record<Mood, ImageSourcePropType | null> {
 
 const SOURCES = sources();
 
+type Props = {
+  mood: Mood;
+  size?: number;
+  /** Called once the picture is on the screen, or at once if there is none. */
+  onShown?: () => void;
+};
+
 /** The robot. One per screen, never in the tab bar. Nothing at all if its picture is missing. */
-export function Mascot({ mood, size = sizes.mascot }: { mood: Mood; size?: number }) {
+export function Mascot({ mood, size = sizes.mascot, onShown }: Props) {
   const source = SOURCES[mood];
+  // Nobody waits for a picture that will never come.
+  useEffect(() => {
+    if (!source) onShown?.();
+  }, [source, onShown]);
   if (!source) return null;
   return (
     <Image
@@ -44,6 +56,7 @@ export function Mascot({ mood, size = sizes.mascot }: { mood: Mood; size?: numbe
       accessible={false}
       importantForAccessibility="no"
       fadeDuration={0}
+      onLoadEnd={onShown}
       resizeMethod="resize"
       style={{ width: size, height: size }}
     />
