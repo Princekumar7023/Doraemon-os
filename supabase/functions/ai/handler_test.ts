@@ -28,6 +28,9 @@ function makeDeps(over: Partial<{
       calls.refund.push(jwt);
       return Promise.resolve();
     },
+    consumeSearch: () => Promise.resolve(true),
+    refundSearch: () => Promise.resolve(),
+    search: () => Promise.resolve([]),
     groq: (m: ChatMessage[]) => {
       calls.groq.push(m);
       return over.groq ? over.groq(m) : Promise.resolve({ ok: true });

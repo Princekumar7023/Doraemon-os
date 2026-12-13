@@ -3,20 +3,20 @@
 // details, keys, tokens or prompts ever reach the client or the logs.
 
 import type { ChatMessage } from '../_shared/groq.ts';
+import { repeatsTitle } from './learning.ts';
 import { buildMessages, isAiTask, temperatureFor } from './prompts.ts';
 import { buildTips, withLevers } from './tips.ts';
+import { questionOf, runWebSearch, type WebDeps } from './web.ts';
 
 export const MAX_INPUT_CHARS = 20_000;
 /** Raw body cap, checked before parsing; generous for JSON escaping of a 20 000-char input. */
 const MAX_BODY_CHARS = 100_000;
 
-export type Deps = {
+export type Deps = WebDeps & {
   /** Verifies the JWT with Supabase Auth; null when it is not a valid, current session. */
   getUserId(jwt: string): Promise<string | null>;
   /** consume_ai_quota() as the user: true when a call was counted, false when the cap is reached. */
   consumeQuota(jwt: string): Promise<boolean>;
-  refundQuota(jwt: string): Promise<void>;
-  groq(messages: ChatMessage[], temperature?: number): Promise<unknown>;
 };
 
 const reply = (status: number, body: unknown) =>
@@ -71,6 +71,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!body || !isAiTask(body.task) || inputSize(body.input) > MAX_INPUT_CHARS) {
     return fail(400, 'bad_request');
   }
+  const asked = body.task === 'web_search' ? questionOf(body.input) : null;
+  if (body.task === 'web_search' && !asked) return fail(400, 'bad_request');
   const tips = body.task === 'saving_tips';
   const messages = buildMessages(body.task, tips ? withLevers(body.input) : body.input);
 
@@ -84,7 +86,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!allowed) return fail(429, 'quota_exceeded');
 
   try {
-    const data = await deps.groq(messages, temperatureFor(body.task));
+    if (asked) return reply(200, { data: await runWebSearch(asked, jwt, deps) });
+
+    let data = await deps.groq(messages, temperatureFor(body.task));
+    if (body.task === 'learning_card' && repeatsTitle(data, body.input)) {
+      data = await deps.groq(messages, temperatureFor(body.task));
+      if (repeatsTitle(data, body.input)) throw new Error('repeated title');
+    }
     // An answer that is not a list of tips fails here, and so is refunded like any other.
     return reply(200, { data: tips ? buildTips(data, body.input) : data });
   } catch (err) {

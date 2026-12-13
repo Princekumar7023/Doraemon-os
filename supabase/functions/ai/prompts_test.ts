@@ -2,7 +2,7 @@ import { assert, assertEquals, assertThrows } from 'jsr:@std/assert@1';
 
 import { AI_TASKS, buildMessages, isAiTask, temperatureFor } from './prompts.ts';
 
-Deno.test('the seven tasks shared with the app', () => {
+Deno.test('the eight tasks shared with the app', () => {
   assertEquals([...AI_TASKS].sort(), [
     'assistant',
     'briefing',
@@ -11,6 +11,7 @@ Deno.test('the seven tasks shared with the app', () => {
     'mail_digest',
     'parse_expenses',
     'saving_tips',
+    'web_search',
   ]);
   assert(isAiTask('briefing'));
   assert(!isAiTask('nope'));
@@ -27,6 +28,7 @@ Deno.test('every task: system prompt asks for JSON, INR, no invented data; input
     learning_card: ['title', 'body', 'tryIt'],
     saving_tips: ['tips'],
     mail_digest: ['items', 'importance', 'needsAction', 'summary'],
+    web_search: ['answer'],
   };
   for (const task of AI_TASKS) {
     const msgs = buildMessages(task, { today: '2026-12-12', text: 'chai 20' });
@@ -127,6 +129,12 @@ Deno.test('saving_tips asks for something new, not the figures back', () => {
   assert(/action has no amounts at all/i.test(sys));
   assert(/rough, modest range/i.test(sys));
   assert(/do not preach, blame or shame/i.test(sys));
+});
+
+Deno.test('assistant flags live questions, and states no live fact itself', () => {
+  const sys = assistantPrompt();
+  assert(sys.includes('"live":boolean'));
+  assert(sys.includes('never state such a fact yourself'));
 });
 
 Deno.test('assistant: note and yaad rakhna are notes; yaad dilana is a task', () => {

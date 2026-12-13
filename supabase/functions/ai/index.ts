@@ -1,10 +1,12 @@
 // Entry point for the `ai` Edge Function: wires real dependencies into handler.ts.
-// The Groq key comes from the GROQ_API_KEY secret (supabase secrets set) and is read per request.
+// The Groq and Tavily keys come from the GROQ_API_KEY and TAVILY_API_KEY secrets (supabase secrets
+// set) and are read per request.
 // No service-role key is used: the quota functions run as the calling user, so auth.uid() is theirs.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { groqJson } from '../_shared/groq.ts';
+import { tavilySearch } from '../_shared/tavily.ts';
 import { handle } from './handler.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -43,6 +45,16 @@ Deno.serve((req) =>
       const { error } = await asUser(jwt).rpc('refund_ai_quota');
       if (error) throw new Error('refund_ai_quota failed');
     },
+    async consumeSearch(jwt) {
+      const { data, error } = await asUser(jwt).rpc('consume_search_quota');
+      if (error) throw new Error('consume_search_quota failed');
+      return data === true;
+    },
+    async refundSearch(jwt) {
+      const { error } = await asUser(jwt).rpc('refund_search_quota');
+      if (error) throw new Error('refund_search_quota failed');
+    },
+    search: (query) => tavilySearch(query, { apiKey: Deno.env.get('TAVILY_API_KEY') ?? '', fetch }),
     groq: (messages, temperature) =>
       groqJson(messages, { apiKey: Deno.env.get('GROQ_API_KEY') ?? '', fetch, temperature }),
   })

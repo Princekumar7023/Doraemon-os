@@ -154,6 +154,9 @@ const call = async (answer: unknown) => {
         refunds += 1;
         return Promise.resolve();
       },
+      consumeSearch: () => Promise.resolve(true),
+      refundSearch: () => Promise.resolve(),
+      search: () => Promise.resolve([]),
       groq: (messages) => {
         sent = messages[1].content;
         return Promise.resolve(answer);
