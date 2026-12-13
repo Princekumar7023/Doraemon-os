@@ -18,6 +18,8 @@ export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingG
 export { NewspaperIcon } from 'phosphor-react-native/src/icons/Newspaper';
 export { NoteIcon } from 'phosphor-react-native/src/icons/Note';
 export { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
+export { ArrowSquareOutIcon } from 'phosphor-react-native/src/icons/ArrowSquareOut';
+export { GlobeIcon } from 'phosphor-react-native/src/icons/Globe';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 export { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
 export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';

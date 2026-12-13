@@ -138,17 +138,22 @@ export function validateActions(raw: unknown, today: string): ProposedAction[] {
   return kept;
 }
 
-export type AssistantReply = { reply: string; actions: ProposedAction[] };
+export type AssistantReply = {
+  reply: string;
+  actions: ProposedAction[];
+  /** The question needs facts from the web; `reply` may then be empty. */
+  live?: true;
+};
 
 /** The validator handed to `callAi`: throws (a bad response) on anything that is not a reply. */
 export function parseAssistantReply(raw: unknown, today: string): AssistantReply {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
-  const { reply, actions } = raw as { reply?: unknown; actions?: unknown };
+  const { reply, actions, live } = raw as { reply?: unknown; actions?: unknown; live?: unknown };
   if (reply !== undefined && reply !== null && typeof reply !== 'string') throw new Error('bad reply');
   const words = cleanText(reply ?? '', REPLY_MAX);
   const kept = validateActions(actions, today);
-  if (!words && kept.length === 0) throw new Error('empty reply');
-  return { reply: words, actions: kept };
+  if (!words && kept.length === 0 && live !== true) throw new Error('empty reply');
+  return { reply: words, actions: kept, ...(live === true ? { live } : {}) };
 }
 
 /** The table each action writes to, so the screens that show it can reload. */

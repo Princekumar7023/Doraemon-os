@@ -29,6 +29,8 @@ import { ActionPreview, type Proposal, type ProposalStatus } from './ActionPrevi
 import { newChatCommand, noteCommand, noteProposal } from './commands';
 import { buildContext, chatInput, MESSAGE_MAX, type ChatTurn } from './context';
 import { Orb, OrbMark, type OrbState } from './Orb';
+import { mayGoToWeb, parseWebAnswer, webInput, type WebAnswer } from './web';
+import { WebAnswerCard } from './WebAnswerCard';
 
 /** Example sentences: a tap puts one in the box, it does not send it. */
 export const SUGGESTIONS = ['200 ka chai', 'Kal 5 baje meeting', '500 ml paani', 'Note: doodh lana hai'];
@@ -37,10 +39,11 @@ const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
 const DROP_OPEN = 'Khuli suggestions hat jayengi. Nayi chat shuru karein?';
 const NOTE_REPLY = 'Note bana doon? Neeche Confirm dabao.';
 const NOTE_EMPTY = 'Kya note karna hai? Aise likho: "Note: doodh lana hai".';
+const NO_ANSWER = 'Iska jawab abhi mere paas nahi hai.';
 
 type Item =
   | { kind: 'user'; id: string; text: string }
-  | { kind: 'assistant'; id: string; text: string; proposals: Proposal[] };
+  | { kind: 'assistant'; id: string; text: string; proposals: Proposal[]; web?: WebAnswer };
 
 type Problem = { text: string; tone: BannerTone };
 
@@ -61,11 +64,28 @@ function rise(_values: EntryAnimationsValues) {
 
 /** What the model sees of the chat so far. */
 function turns(items: Item[]): ChatTurn[] {
-  return items.map((item) =>
-    item.kind === 'user'
-      ? { role: 'user', content: item.text }
-      : { role: 'assistant', content: item.text || '(sujhav diye)' },
-  );
+  return items.map((item) => {
+    if (item.kind === 'user') return { role: 'user', content: item.text };
+    // Web text is never handed back to the model: it must not be able to steer a later proposal.
+    if (item.web) return { role: 'assistant', content: WEB_TURN[item.web.status] };
+    return { role: 'assistant', content: item.text || '(sujhav diye)' };
+  });
+}
+
+const WEB_TURN = {
+  ok: '(web se jawab diya)',
+  capped: '(bina web search jawab diya)',
+  failed: '(web search fail hui)',
+} as const;
+
+/** The second step of a live question. A failure is an answer too: the card says what happened. */
+async function searchWeb(message: string, today: string): Promise<WebAnswer> {
+  try {
+    return await callAi('web_search', webInput(message, today), parseWebAnswer);
+  } catch (error) {
+    const problem = error instanceof AiError ? error.message : UNEXPECTED;
+    return { status: 'failed', answer: '', sources: [], problem };
+  }
 }
 
 export function AssistantScreen() {
@@ -82,6 +102,7 @@ export function AssistantScreen() {
   const [statuses, setStatuses] = useState<Record<string, ProposalStatus>>({});
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pulseKey, setPulseKey] = useState(0);
   // Set before React re-renders, so a second tap on Send is ignored.
@@ -128,7 +149,13 @@ export function AssistantScreen() {
         parseAssistantReply(raw, today),
       );
       const proposals = answer.actions.map((action) => ({ id: uuid.v4(), action }));
-      setItems((current) => [...current, { kind: 'assistant', id: uuid.v4(), text: answer.reply, proposals }]);
+      let web: WebAnswer | undefined;
+      if (answer.live && mayGoToWeb(words)) {
+        setSearching(true);
+        web = await searchWeb(words, today);
+      }
+      const reply = web ? '' : answer.reply || (proposals.length ? '' : NO_ANSWER);
+      setItems((current) => [...current, { kind: 'assistant', id: uuid.v4(), text: reply, proposals, web }]);
       if (proposals.length) setPulseKey((key) => key + 1);
     } catch (error) {
       // Nothing was answered: the message comes back into the box, so nothing typed is lost.
@@ -140,6 +167,7 @@ export function AssistantScreen() {
       });
     } finally {
       running.current = false;
+      setSearching(false);
       setBusy(false);
     }
   };
@@ -251,6 +279,7 @@ export function AssistantScreen() {
                       </AppText>
                     </View>
                   )}
+                  {item.web && <WebAnswerCard web={item.web} />}
                   {item.proposals.map((proposal) => (
                     <ActionPreview
                       key={proposal.id}
@@ -267,9 +296,9 @@ export function AssistantScreen() {
 
           {busy && (
             <Animated.View entering={moving ? rise : undefined} style={styles.reply}>
-              <OrbMark />
-              <AppText tone="text2" accessibilityLiveRegion="polite">
-                Soch raha hoon...
+              {searching ? <Orb state="thinking" size={size.orbAvatar} /> : <OrbMark />}
+              <AppText tone="text2" accessibilityLiveRegion="polite" style={styles.flex}>
+                {searching ? 'Web par dekh raha hoon...' : 'Soch raha hoon...'}
               </AppText>
             </Animated.View>
           )}
