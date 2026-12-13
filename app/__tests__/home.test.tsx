@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import HomeTab from '../app/(tabs)/index';
 import { NETWORK_ERROR, DENIED_ERROR } from '../test-utils/errors';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
+import { createFakeMoneyTables } from '../test-utils/fake-money-tables';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
@@ -19,6 +20,7 @@ const mockTasks = createFakeTasksTable();
 const mockMoney = createFakeTransactionsTable();
 const mockNotes = createFakeNotesTable();
 const mockHealth = createFakeHealthTables();
+const mockBudgets = createFakeMoneyTables();
 /** Tables that never answer, to hold a card in its loading state. */
 const mockHanging = new Set<string>();
 
@@ -35,6 +37,7 @@ jest.mock('@/lib/supabase', () => ({
       if (name === 'tasks') return mockTasks.from(name);
       if (name === 'transactions') return mockMoney.from(name);
       if (name === 'notes') return mockNotes.from(name);
+      if (name === 'budgets') return mockBudgets.from(name);
       return mockHealth.from(name);
     },
   },
@@ -73,6 +76,7 @@ beforeEach(() => {
   mockMoney.reset();
   mockNotes.reset();
   mockHealth.reset();
+  mockBudgets.reset();
   mockHanging.clear();
   jest.useFakeTimers({ now: NOW });
   client = new QueryClient({
@@ -412,5 +416,29 @@ describe('with amounts hidden', () => {
     expect(money.getAllByText('₹ ••••')).toHaveLength(2);
     expect(money.getAllByLabelText('amount hidden')).toHaveLength(2);
     expect(label(`spend-bar-${TODAY}`)).toBe('Aaj, 13 Dec: amount hidden');
+  });
+});
+
+describe("the money card's budget line", () => {
+  it('says how much of the month budget is used, and keeps the chart', async () => {
+    mockMoney.add({ occurred_on: TODAY, amount: 1200 });
+    mockBudgets.budget('Overall', 4000);
+    await renderHome();
+
+    expect(card('home-money').getByText('30% of budget used')).toBeOnTheScreen();
+    expect(screen.getByTestId('spend-chart')).toBeOnTheScreen();
+  });
+
+  it('goes past 100%', async () => {
+    mockMoney.add({ occurred_on: TODAY, amount: 1200 });
+    mockBudgets.budget('Overall', 1000);
+    await renderHome();
+    expect(card('home-money').getByText('120% of budget used')).toBeOnTheScreen();
+  });
+
+  it('is absent with no month budget', async () => {
+    mockBudgets.budget('Food', 4000);
+    await renderHome();
+    expect(screen.queryByText(/of budget used/)).toBeNull();
   });
 });

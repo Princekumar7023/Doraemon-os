@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/icons';
 import { Mascot } from '@/components/ui/Mascot';
 import { Tile } from '@/components/ui/Tile';
+import { OVERALL, percentUsed } from '@/features/budgets/logic';
+import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
 import { useGoals, useMealLogs, useWaterLogs } from '@/features/health/queries';
 import { monthTotals } from '@/features/money/logic';
@@ -123,6 +125,7 @@ export function TodayTasksCard({ today }: CardProps) {
 export function TodaySpendCard({ today }: CardProps) {
   const router = useRouter();
   const list = useTransactions();
+  const budgets = useBudgets();
   const money = useAmounts();
 
   if (!list.data) {
@@ -143,6 +146,8 @@ export function TodaySpendCard({ today }: CardProps) {
   const days = lastDays(today);
   const amounts = dailySpend(list.data, days);
   const month = monthTotals(list.data, today.slice(0, 7)).expense;
+  // Nothing without a whole-month budget, or while it is unknown.
+  const used = percentUsed(month, limitOf(budgets.data, OVERALL));
   return (
     <Tile
       tone="pink"
@@ -173,6 +178,7 @@ export function TodaySpendCard({ today }: CardProps) {
         </AppText>
         <BigNumber once variant="amount" value={month} format={money.show} say={money.say} tone="pink" />
       </View>
+      {used !== null && <AppText variant="label">{`${used}% of budget used`}</AppText>}
     </Tile>
   );
 }
