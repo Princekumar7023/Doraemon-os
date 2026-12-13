@@ -13,9 +13,16 @@ import { space } from '@/theme/theme';
 
 import { BudgetForm } from './BudgetForm';
 import { BudgetList, budgetName } from './BudgetList';
+import type { Goal } from './goal';
+import { GoalAddForm, GoalForm } from './GoalForm';
+import { GoalSection } from './GoalSection';
 import { limitOf, useBudgets } from './queries';
 
-type Form = { kind: 'budget'; category: string };
+// A goal form keeps the goal as it was when opened.
+type Form =
+  | { kind: 'budget'; category: string }
+  | { kind: 'goal'; goal: Goal | null }
+  | { kind: 'goal-add'; goal: Goal };
 
 export function BudgetsScreen({ onClose }: { onClose: () => void }) {
   const budgets = useBudgets();
@@ -33,6 +40,8 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
     }, [form, close, onClose]),
   );
 
+  if (form?.kind === 'goal') return <GoalForm goal={form.goal} onClose={close} />;
+  if (form?.kind === 'goal-add') return <GoalAddForm goal={form.goal} onClose={close} />;
   if (form) {
     return (
       <BudgetForm
@@ -51,6 +60,11 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
           <Button testID="budgets-back" variant="ghost" icon={ArrowLeftIcon} label="Wapas" onPress={onClose} />
         </View>
         <BudgetList onPick={(category) => setForm({ kind: 'budget', category })} />
+        <GoalSection
+          onNew={() => setForm({ kind: 'goal', goal: null })}
+          onEdit={(goal) => setForm({ kind: 'goal', goal })}
+          onAdd={(goal) => setForm({ kind: 'goal-add', goal })}
+        />
       </ScrollView>
     </Screen>
   );
