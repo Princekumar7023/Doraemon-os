@@ -99,40 +99,49 @@ describe('what the AI is sent', () => {
       row('2026-12-01', 100.1, 'Food'),
       row('2026-12-02', 0.2, 'Food'),
       row('2026-11-30', 50, 'Rent'),
+      row('2026-11-13', 20, 'Food'),
+      row('2026-11-14', 5, 'Food'),
       row('2026-10-01', 999, 'Bills'),
       row('2026-12-03', 5000, 'Salary', 'income'),
     ];
     expect(tipsInput(rows, [{ category: 'Overall', monthly_limit: 9000 }], '2026-12-13')).toEqual({
       today: '2026-12-13',
       thisMonth: { month: '2026-12', spentByCategory: { Food: 100.3 } },
-      lastMonth: { month: '2026-11', spentByCategory: { Rent: 50 } },
+      // Up to the 13th, as this month is: the 14th and the 30th are not in it.
+      lastMonth: { month: '2026-11', spentByCategory: { Rent: 50, Food: 25 }, spentByThisDay: { Food: 20 } },
       budgets: { Overall: 9000 },
     });
   });
 });
 
 describe("the AI's answer", () => {
-  it('keeps what can be shown, and at most five', () => {
+  it('keeps what can be shown, and at most three', () => {
     const tips = validateTips({
       tips: [
         'Plain text, as the older function answers.',
-        { text: '  Rent  ', category: 'Rent', limit: 1200.4 },
-        { text: 'Odd category', category: 'Yachts', limit: 5 },
-        { text: 'Odd limit', category: 'Food', limit: -1 },
         { text: '' },
         { text: 7 },
         null,
+        { text: '  Rent  ', category: 'Rent', limit: 1200.4 },
         { text: 'x'.repeat(500) },
-        { text: 'sixth' },
+        { text: 'fourth' },
       ],
     });
     expect(tips).toEqual([
       { text: 'Plain text, as the older function answers.' },
       { text: 'Rent', category: 'Rent', limit: 1200 },
-      { text: 'Odd category' },
-      { text: 'Odd limit', category: 'Food' },
-      { text: 'x'.repeat(200) },
+      { text: 'x'.repeat(360) },
     ]);
+  });
+
+  it('keeps the text of a tip whose category or limit it cannot use', () => {
+    const tips = validateTips({
+      tips: [
+        { text: 'Odd category', category: 'Yachts', limit: 5 },
+        { text: 'Odd limit', category: 'Food', limit: -1 },
+      ],
+    });
+    expect(tips).toEqual([{ text: 'Odd category' }, { text: 'Odd limit', category: 'Food' }]);
   });
 
   it.each([null, {}, { tips: 'spend less' }])('refuses %p', (raw) => {

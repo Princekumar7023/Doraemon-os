@@ -4,6 +4,7 @@
 
 import type { ChatMessage } from '../_shared/groq.ts';
 import { buildMessages, isAiTask, temperatureFor } from './prompts.ts';
+import { buildTips, withLevers } from './tips.ts';
 
 export const MAX_INPUT_CHARS = 20_000;
 /** Raw body cap, checked before parsing; generous for JSON escaping of a 20 000-char input. */
@@ -70,7 +71,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!body || !isAiTask(body.task) || inputSize(body.input) > MAX_INPUT_CHARS) {
     return fail(400, 'bad_request');
   }
-  const messages = buildMessages(body.task, body.input);
+  const tips = body.task === 'saving_tips';
+  const messages = buildMessages(body.task, tips ? withLevers(body.input) : body.input);
 
   let allowed: boolean;
   try {
@@ -83,7 +85,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   try {
     const data = await deps.groq(messages, temperatureFor(body.task));
-    return reply(200, { data });
+    // An answer that is not a list of tips fails here, and so is refunded like any other.
+    return reply(200, { data: tips ? buildTips(data, body.input) : data });
   } catch (err) {
     // Log the error class only: messages could in theory echo upstream text.
     console.error(`ai: provider failed (${err instanceof Error ? err.name : 'unknown'})`);

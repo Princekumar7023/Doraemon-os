@@ -18,19 +18,25 @@ export type Tip = {
   limit?: number;
 };
 
-const MAX_TIPS = 5;
-const TEXT_MAX = 200;
+const MAX_TIPS = 3;
+// The function puts the comparison and the estimate around the action.
+const TEXT_MAX = 360;
 
 export function tipsInput(rows: Transaction[], budgets: Budget[], today: string) {
   const month = monthOf(today);
-  const spent = (of: string) => ({
-    month: of,
-    spentByCategory: Object.fromEntries(categorySpend(rows, of).map(({ category, amount }) => [category, amount])),
-  });
+  const byCategory = (of: Transaction[], in_: string) =>
+    Object.fromEntries(categorySpend(of, in_).map(({ category, amount }) => [category, amount]));
+  const last = shiftMonth(month, -1);
+  // This month is still running, so it is compared with last month up to the same date.
+  const byThisDay = rows.filter((row) => row.occurred_on.slice(8) <= today.slice(8));
   return {
     today,
-    thisMonth: spent(month),
-    lastMonth: spent(shiftMonth(month, -1)),
+    thisMonth: { month, spentByCategory: byCategory(rows, month) },
+    lastMonth: {
+      month: last,
+      spentByCategory: byCategory(rows, last),
+      spentByThisDay: byCategory(byThisDay, last),
+    },
     budgets: Object.fromEntries(budgets.map(({ category, monthly_limit }) => [category, monthly_limit])),
   };
 }

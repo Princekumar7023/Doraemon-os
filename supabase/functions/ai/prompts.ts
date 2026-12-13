@@ -2,6 +2,7 @@
 // Every reply is JSON in the shape the app validates; the app treats it as an untrusted proposal.
 
 import type { ChatMessage } from '../_shared/groq.ts';
+import { EXPENSE_CATEGORIES as SPENDING, MAX_TIPS } from './tips.ts';
 
 export const AI_TASKS = [
   'parse_expenses',
@@ -19,7 +20,7 @@ export function isAiTask(value: unknown): value is AiTask {
   return typeof value === 'string' && (AI_TASKS as readonly string[]).includes(value);
 }
 
-const EXPENSE_CATEGORIES = 'Food, Transport, Bills, Shopping, Health, Education, Entertainment, Rent, Savings, Other';
+const EXPENSE_CATEGORIES = SPENDING.join(', ');
 const INCOME_CATEGORIES = 'Salary, Freelance, Gift, Other';
 
 const COMMON = [
@@ -83,10 +84,15 @@ const TASK_PROMPTS: Record<AiTask, string> = {
   ].join('\n'),
 
   saving_tips: [
-    'Task: give practical saving suggestions in Hinglish (Roman script) from the input: thisMonth and lastMonth, each with spentByCategory (rupees per category), and budgets (the monthly limit per category; Overall is the whole month). thisMonth is still running, up to today.',
-    'Output: {"tips":[{"text":string,"category"?:string,"limit"?:number}]}',
-    'At most 5 tips. text: one short sentence about a category in the input, using only INR figures from the input.',
-    `category: the one the tip is about, from ${EXPENSE_CATEGORIES}, or Overall for the whole month. limit: only when suggesting a monthly budget for that category, in whole rupees. Leave both out for general advice.`,
+    'Task: show where the user can save, from the input: thisMonth (still running, up to today) and lastMonth, each with spentByCategory (rupees per category), budgets (the monthly limit per category; Overall is the whole month) and levers (the categories, biggest first, each with its monthly spend and its change against the same days of last month).',
+    'Output: {"tips":[{"category":string,"action":string,"saveLow":number,"saveHigh":number,"limit"?:number}]}',
+    `At most ${MAX_TIPS} tips, one per category, the biggest lever first. category: one that appears in levers (from ${EXPENSE_CATEGORIES}), or Overall for the whole month.`,
+    'action: one concrete small thing to do this week for that category, in Hinglish (Roman script), at most 20 words, for example "Hafte mein do din ghar se tiffin le jao." Not general advice such as "kharch kam karo" or "budget banao".',
+    'The app writes the comparison with last month and the estimate beside your action, so action has no amounts at all: never repeat the spent, budget or change figures, which the user can already see.',
+    'saveLow, saveHigh: a rough, modest range in whole rupees per month that this one action might save; saveLow below saveHigh, and never more than half of what is spent on that category.',
+    'Never suggest cutting Savings. Rent is hard to change: pick it only when there is nothing else.',
+    'limit: only when a monthly budget for that category would help, in whole rupees, not above its monthly spend and different from its present budget. Otherwise leave it out.',
+    'Be practical and kind: do not preach, blame or shame.',
     'The app only shows your suggestions and the user decides: never say a budget or goal has been changed. These are suggestions, not financial advice: no investment products or guaranteed returns.',
   ].join('\n'),
 
