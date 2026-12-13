@@ -44,6 +44,10 @@ export const color = {
   purple: '#C3A6F5',
   /** A heatmap day outside a run of three: dimmer, still 3:1 on the page and dark enough for its number. */
   purpleDim: '#8E76C4',
+  /** The focus timer, and only that. */
+  indigo: '#A5ACFF',
+  /** The chart's earlier days: dimmer, still 3:1 on a card. */
+  indigoDim: '#6E74B8',
 
   /** The bars of the spending chart that are not today's: quieter pink, still 3:1 on its tile. */
   pinkDim: '#9C5A74',
@@ -57,6 +61,7 @@ export const tile = {
   yellow: '#2E2610',
   teal: '#0C2A2E',
   purple: '#221A3A',
+  indigo: '#191C3F',
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
@@ -262,5 +267,5 @@ export const motion = {
   },
 } as const;
 
-export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple';
+export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'indigo';
 export type TileTone = keyof typeof tile;

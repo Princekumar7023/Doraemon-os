@@ -5,6 +5,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { BudgetSync } from '@/features/budgets/BudgetSync';
+import { FocusSync } from '@/features/focus/FocusSync';
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
 import { ReminderSync } from '@/features/notifications/ReminderSync';
@@ -40,6 +41,8 @@ export default function RootLayout() {
         <BudgetSync />
         {/* Draws nothing: removes for good what was deleted over 30 days ago. */}
         <TrashSync />
+        {/* Draws nothing: records a focus session that ended while the app was away. */}
+        <FocusSync />
         <FontsProvider>
           <ThemeProvider value={NAVIGATION_THEME}>
             {/* The app is dark only, so the status bar icons stay light. */}

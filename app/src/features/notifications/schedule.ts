@@ -40,6 +40,8 @@ export const MAX_HABIT_REMINDERS = 30;
 export const OCCURRENCES = 7;
 /** A locked note's words are never shown, so its reminder says only this. */
 export const LOCKED_NOTE_TEXT = 'Ek locked note ka reminder';
+export const FOCUS_TEXT = 'Focus poora hua. Thoda break lo.';
+const FOCUS_ID = 'focus-end';
 export const TEST_TEXT = 'Test reminder: ek minute poora hua';
 const TEST_DELAY_MS = 60_000;
 const TEST_ID = 'test-reminder';
@@ -47,7 +49,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const BRIEFING_ID = 'briefing';
 
-type Kind = 'task' | 'note' | 'habit' | 'water' | 'briefing' | 'test';
+type Kind = 'task' | 'note' | 'habit' | 'water' | 'briefing' | 'focus' | 'test';
 type Pending = Notifications.NotificationRequest;
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -177,6 +179,23 @@ export function scheduleTaskReminder(task: Task): Promise<void> {
     await ensureChannel();
     await putEntry('task', next);
   });
+}
+
+/** Announces the end of a running focus timer, replacing any earlier one. */
+export function scheduleFocusEnd(date: Date): Promise<void> {
+  return inOrder(async () => {
+    if (date.getTime() <= Date.now() || !(await hasNotificationPermission())) return;
+    await ensureChannel();
+    await put(FOCUS_ID, FOCUS_TEXT, 'focus', date.toISOString(), {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date,
+    });
+  });
+}
+
+/** For a timer paused or stopped. One that has already ended is left in the shade. */
+export function cancelFocusEnd(): Promise<void> {
+  return inOrder(() => cancel(FOCUS_ID));
 }
 
 /** One minute from now, set the way a task reminder is. False without permission. */

@@ -12,6 +12,7 @@ import {
   FlameIcon,
   LockSimpleIcon,
   NoteIcon,
+  TimerIcon,
   WalletIcon,
   WarningCircleIcon,
   WifiSlashIcon,
@@ -167,20 +168,29 @@ export function HabitsCard({ today, robot = true }: CardProps & { robot?: boolea
       onPress={() => router.push('/more/habits')}
       // Outside the button, so that each habit can be ticked on its own.
       detail={
-        stats.length > 0 ? (
-          <View style={styles.chips}>
-            {stats.map((one) => (
-              <HabitChip
-                key={one.habit.id}
-                testID={`home-tick-${one.habit.id}`}
-                icon={habitIcon(one.habit.icon)}
-                name={one.habit.name}
-                done={one.doneToday}
-                onPress={() => ticking.toggle(one, stats)}
-              />
-            ))}
-          </View>
-        ) : undefined
+        <>
+          {stats.length > 0 && (
+            <View style={styles.chips}>
+              {stats.map((one) => (
+                <HabitChip
+                  key={one.habit.id}
+                  testID={`home-tick-${one.habit.id}`}
+                  icon={habitIcon(one.habit.icon)}
+                  name={one.habit.name}
+                  done={one.doneToday}
+                  onPress={() => ticking.toggle(one, stats)}
+                />
+              ))}
+            </View>
+          )}
+          <Button
+            testID="home-focus"
+            variant="ghost"
+            icon={TimerIcon}
+            label="Focus timer"
+            onPress={() => router.push('/more/focus')}
+          />
+        </>
       }>
       <CardHeader icon={FlameIcon} tone="purple" title="Habits" />
       {stale && <Stale error={stale} />}

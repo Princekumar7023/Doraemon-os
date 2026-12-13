@@ -21,7 +21,7 @@ export type Pair = { name: string; fg: string; bg: string; min: number };
 
 const surfaces = { base: color.base, surface: color.surface, raised: color.raised };
 const categories = { blue: color.blue, pink: color.pink, green: color.green, yellow: color.yellow };
-const accents = { ...categories, teal: color.teal, purple: color.purple };
+const accents = { ...categories, teal: color.teal, purple: color.purple, indigo: color.indigo };
 const words = { text: color.text, text2: color.text2 };
 const tiles = Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value]));
 
@@ -62,6 +62,9 @@ export const CONTRAST_PAIRS: Pair[] = [
   ...pairs({ onGold: color.onGold }, { 'purple day': color.purple, 'dim purple day': color.purpleDim }, MIN.body),
   ...pairs({ 'dim purple': color.purpleDim }, { base: color.base, surface: color.surface }, MIN.edge),
   ...pairs({ base: color.base }, { 'purple check': color.purple }, MIN.body),
+  // Focus: indigo on its tile, the ring there, and the earlier days' bars on a card.
+  ...pairs({ indigo: color.indigo }, { 'indigo tile': tile.indigo }, MIN.body),
+  ...pairs({ 'dim indigo': color.indigoDim }, { base: color.base, surface: color.surface }, MIN.edge),
   // The briefing's water chip: a blue ring, drop and figure on the health tile.
   ...pairs({ blue: color.blue }, { 'green tile': tile.green }, MIN.body),
   ...Object.entries(dayTint).flatMap(([name, { accent, background }]) =>

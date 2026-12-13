@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { FocusScreen } from '@/features/focus/FocusScreen';
 
-export default function FocusScreen() {
-  return <Placeholder title="Focus" />;
-}
+export default FocusScreen;

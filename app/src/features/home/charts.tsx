@@ -130,10 +130,12 @@ type BarProps = {
   /** The chart's measurements, from the theme. */
   chart: { height: number; bar: number; barRadius: number; baseline: number };
   fill: string;
+  /** The colour of the line it stands on. */
+  floor?: string;
 };
 
 /** One upright bar on its floor, growing once. */
-export function Bar({ testID, height, chart: measure, fill: paint }: BarProps) {
+export function Bar({ testID, height, chart: measure, fill: paint, floor = color.pinkDim }: BarProps) {
   const moving = useMotion();
   const fill = useFill(moving);
   const { height: tall, bar: width, barRadius, baseline } = measure;
@@ -146,7 +148,7 @@ export function Bar({ testID, height, chart: measure, fill: paint }: BarProps) {
   return (
     <Svg width={width} height={tall + baseline}>
       {/* The floor, so that a day with nothing still has its place. */}
-      <Rect x={0} y={tall} width={width} height={baseline} fill={color.pinkDim} />
+      <Rect x={0} y={tall} width={width} height={baseline} fill={floor} />
       {height > 0 &&
         (moving ? (
           <AnimatedRect {...shape} animatedProps={drawn} />
