@@ -310,7 +310,7 @@ describe('budget alerts', () => {
 
   it('never throws', async () => {
     fake.failing.add('schedule');
-    await expect(notifyBudget('Food', 'over')).resolves.toBeUndefined();
+    await expect(notifyBudget('Food', 'over')).resolves.toBe(false);
   });
 });
 

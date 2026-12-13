@@ -268,23 +268,27 @@ export async function applyDailyReminders(
   ]);
 }
 
-/** Shown at once. Never throws: an alert must not turn a saved expense into an error. */
-export async function notifyBudget(category: string, status: 'warn' | 'over'): Promise<void> {
+/**
+ * Shown at once. Never throws: an alert must not turn a saved expense into an error. True when it
+ * was shown, so the caller knows whether to remember it as given.
+ */
+export async function notifyBudget(category: string, status: 'warn' | 'over'): Promise<boolean> {
   try {
     const { budget_alerts } = await loadReminderPrefs();
-    if (!budget_alerts || !(await hasNotificationPermission())) return;
+    if (!budget_alerts || !(await hasNotificationPermission())) return false;
     await ensureChannel();
+    const name = category === 'Overall' ? 'Mahine ka' : category;
     const title =
-      status === 'over'
-        ? `${category} budget: limit poori ho gayi`
-        : `${category} budget: 80% kharch ho gaya`;
+      status === 'over' ? `${name} budget: limit poori ho gayi` : `${name} budget: 80% kharch ho gaya`;
     await Notifications.scheduleNotificationAsync({
       identifier: `budget-${category}`,
       content: { title },
       trigger: { channelId: CHANNEL_ID },
     });
+    return true;
   } catch (error) {
     warn(error);
+    return false;
   }
 }
 

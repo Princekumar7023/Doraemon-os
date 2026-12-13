@@ -9,10 +9,11 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
-import { EyeIcon, EyeSlashIcon, TrashIcon } from '@/components/ui/icons';
+import { EyeIcon, EyeSlashIcon, TargetIcon, TrashIcon } from '@/components/ui/icons';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { BudgetsScreen } from '@/features/budgets/BudgetsScreen';
 import { monthOf, OVERALL } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { formatDay } from '@/features/tasks/logic';
@@ -58,6 +59,8 @@ export function MoneyScreen() {
   const [tab, setTab] = useState<Tab>('transactions');
   // null follows the current month, so a new month is shown as it starts.
   const [picked, setPicked] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const closePlanning = useCallback(() => setPlanning(false), []);
 
   const close = useCallback(() => setEditing(null), []);
   const saved = () => {
@@ -77,6 +80,8 @@ export function MoneyScreen() {
       />
     );
   }
+
+  if (planning) return <BudgetsScreen onClose={closePlanning} />;
 
   const rows = list.data;
   const current = monthOf(today);
@@ -140,6 +145,13 @@ export function MoneyScreen() {
           label={money.hidden ? 'Amount dikhao' : 'Amount chhupao'}
           accessibilityLabel={money.hidden ? 'Amount dikhao' : 'Amount chhupao'}
           onPress={() => setHideAmounts(!money.hidden)}
+        />
+        <Button
+          testID="open-budgets"
+          variant="ghost"
+          icon={TargetIcon}
+          label="Budget aur bachat"
+          onPress={() => setPlanning(true)}
         />
       </View>
 

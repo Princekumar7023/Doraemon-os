@@ -177,7 +177,7 @@ function Reminders({ userId }: { userId: string }) {
       <ToggleRow
         testID="reminder-budget"
         label="Budget alerts"
-        hint="Budget set karne ka option agle update mein aayega."
+        hint="Budget ke 80% aur 100% par. Budget: Money tab mein “Budget aur bachat”."
         value={values.budget_alerts}
         onChange={toggle('budget_alerts')}
       />

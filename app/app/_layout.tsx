@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { BudgetSync } from '@/features/budgets/BudgetSync';
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
 import { ReminderSync } from '@/features/notifications/ReminderSync';
@@ -34,6 +35,8 @@ export default function RootLayout() {
       <AuthProvider>
         {/* Draws nothing: keeps the phone's reminders in step with the saved tasks. */}
         <ReminderSync />
+        {/* Draws nothing: gives the budget alerts. */}
+        <BudgetSync />
         <FontsProvider>
           <ThemeProvider value={NAVIGATION_THEME}>
             {/* The app is dark only, so the status bar icons stay light. */}
