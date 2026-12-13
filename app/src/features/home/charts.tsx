@@ -9,7 +9,7 @@ import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-na
 import Svg, { Circle, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/AppText';
-import { formatINR } from '@/lib/dates';
+import { useAmounts } from '@/lib/privacy';
 import { chart, color, maxFontScale, motion, size, space, type Accent } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
@@ -88,6 +88,7 @@ type SpendBarsProps = {
  */
 export function SpendBars({ days, amounts, today }: SpendBarsProps) {
   const heights = barHeights(amounts, size.spendChart.height, size.spendChart.barMin);
+  const money = useAmounts();
   return (
     <View testID="spend-chart" style={styles.chart}>
       {days.map((day, index) => {
@@ -98,7 +99,7 @@ export function SpendBars({ days, amounts, today }: SpendBarsProps) {
             key={day}
             testID={`spend-bar-${day}`}
             accessible
-            accessibilityLabel={`${name}, ${shortDay(day)}: ${formatINR(amounts[index])}`}
+            accessibilityLabel={`${name}, ${shortDay(day)}: ${money.say(amounts[index])}`}
             style={styles.column}>
             <Bar day={day} height={heights[index]} today={isToday} />
             <AppText

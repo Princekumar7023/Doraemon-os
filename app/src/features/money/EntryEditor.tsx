@@ -14,6 +14,7 @@ import { formatDay } from '@/features/tasks/logic';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
 import { failureText } from '@/lib/errors';
+import { useAmounts } from '@/lib/privacy';
 import { pickedDay, pickerValue } from '@/lib/picker';
 import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
@@ -74,6 +75,7 @@ type Props = {
  */
 export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Props) {
   const today = useToday();
+  const money = useAmounts();
   const add = useAddTransactions();
   const update = useUpdateTransaction();
   const isSaved = source === 'saved';
@@ -97,6 +99,13 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
   const valid = entries.filter((entry) => entry !== null);
   const canSave = drafts.length > 0 && valid.length === drafts.length && !write.isPending;
   const sum = totals(valid);
+  // The fields above keep their figures: they are being typed and checked.
+  const total = [
+    sum.expense > 0 || sum.income === 0 ? `Spend ${money.show(sum.expense)}` : null,
+    sum.income > 0 ? `Income ${money.show(sum.income)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const change = (id: string, patch: Partial<Draft>) =>
     setDrafts((current) => current.map((d) => (d.id === id ? { ...d, ...patch } : d)));
@@ -234,13 +243,8 @@ export function EntryEditor({ initial, source, skipped, onSaved, onClose }: Prop
         {!isSaved && (
           <View style={styles.total}>
             <AppText tone="text2">Total</AppText>
-            <AppText testID="preview-total" variant="amount" style={styles.sum}>
-              {[
-                sum.expense > 0 || sum.income === 0 ? `Spend ${formatINR(sum.expense)}` : null,
-                sum.income > 0 ? `Income ${formatINR(sum.income)}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <AppText testID="preview-total" variant="amount" style={styles.sum} accessibilityLabel={money.spoken(total)}>
+              {total}
             </AppText>
           </View>
         )}

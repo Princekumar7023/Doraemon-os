@@ -11,6 +11,7 @@ import { applyAction, parseAssistantReply, validateActions } from '@/features/as
 import { buildContext, chatInput } from '@/features/assistant/context';
 import { findFood, kcalFor } from '@/features/health/foods';
 import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } from '@/lib/ai';
+import { setHideAmounts } from '@/lib/privacy';
 
 import AssistantRoute from '../app/(tabs)/assistant';
 import { createFakeAssistantDb } from '../test-utils/fake-assistant-db';
@@ -779,5 +780,34 @@ describe('the glow', () => {
     await fireEvent.changeText(screen.getByTestId('chat-input'), 'aur');
     expect(glows()).toHaveLength(2);
     expect(glowing()).toEqual([]);
+  });
+});
+
+describe('with amounts hidden', () => {
+  afterEach(async () => {
+    await act(async () => setHideAmounts(false));
+  });
+
+  it('masks replies, proposals and the saved line, and Edit still shows the figure', async () => {
+    aiAnswers({ assistant: { reply: 'Aaj ₹900 kharch hue. Ye add kar doon?', actions: [EXPENSE] } });
+    await act(async () => setHideAmounts(true));
+    await renderScreen();
+    await say('chai');
+    await screen.findByTestId('proposal');
+
+    expect(screen.getByText('Aaj ₹ •••• kharch hue. Ye add kar doon?')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Aaj amount hidden kharch hue. Ye add kar doon?')).toBeOnTheScreen();
+    expect(screen.getByText('-₹ ••••')).toBeOnTheScreen();
+    expect(screen.getByLabelText('-amount hidden')).toBeOnTheScreen();
+    expect(screen.queryByText(/₹\s?\d/)).toBeNull();
+
+    await press('proposal-edit');
+    expect(screen.getByTestId('edit-amount').props.value).toBe('200');
+
+    await press('proposal-confirm');
+    await screen.findByText('Saved: -₹ •••• Food');
+    expect(screen.getByLabelText('Saved: -amount hidden Food')).toBeOnTheScreen();
+    // What is saved is the real amount.
+    expect(mockDb.rows.transactions[0]).toMatchObject({ amount: 200 });
   });
 });

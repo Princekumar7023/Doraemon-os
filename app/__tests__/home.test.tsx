@@ -12,6 +12,7 @@ import { createFakeNotesTable } from '../test-utils/fake-notes-table';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
 import { glows } from '../test-utils/glows';
+import { setHideAmounts } from '@/lib/privacy';
 import { size, space } from '@/theme/theme';
 
 const mockTasks = createFakeTasksTable();
@@ -394,4 +395,22 @@ it('keeps the spending chart out from under the "+", so today is never hidden', 
   const fabReach = space.lg + size.fab;
   const chartEnd = space.xl /* page */ + space.xl; /* tile */
   expect(chart.paddingRight).toBeGreaterThanOrEqual(fabReach - chartEnd);
+});
+
+describe('with amounts hidden', () => {
+  afterEach(async () => {
+    await act(async () => setHideAmounts(false));
+  });
+
+  it('masks the money card and its chart, and says "amount hidden"', async () => {
+    mockMoney.add({ occurred_on: TODAY, amount: 1200 });
+    await act(async () => setHideAmounts(true));
+    await renderHome();
+
+    const money = card('home-money');
+    expect(money.queryByText(/₹\s?\d/)).toBeNull();
+    expect(money.getAllByText('₹ ••••')).toHaveLength(2);
+    expect(money.getAllByLabelText('amount hidden')).toHaveLength(2);
+    expect(label(`spend-bar-${TODAY}`)).toBe('Aaj, 13 Dec: amount hidden');
+  });
 });

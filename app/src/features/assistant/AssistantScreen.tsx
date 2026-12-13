@@ -18,6 +18,7 @@ import { useMealLogs, useWaterLogs } from '@/features/health/queries';
 import { useTransactions } from '@/features/money/queries';
 import { useTasks } from '@/features/tasks/queries';
 import { AiError, AiOfflineError, callAi } from '@/lib/ai';
+import { useAmounts } from '@/lib/privacy';
 import { useToday } from '@/lib/useToday';
 import { useTextStyle } from '@/theme/fonts';
 import { color, glow as glowToken, maxFontScale, motion, radius, size, space, stroke } from '@/theme/theme';
@@ -68,6 +69,7 @@ export function AssistantScreen() {
   const insets = useSafeAreaInsets();
   const moving = useMotion();
   const today = useToday();
+  const money = useAmounts();
   const tasks = useTasks('all');
   const transactions = useTransactions();
   const water = useWaterLogs(today);
@@ -220,7 +222,9 @@ export function AssistantScreen() {
                   {item.text !== '' && (
                     <View style={styles.reply}>
                       <OrbMark />
-                      <AppText style={styles.flex}>{item.text}</AppText>
+                      <AppText style={styles.flex} accessibilityLabel={money.spoken(money.text(item.text))}>
+                        {money.text(item.text)}
+                      </AppText>
                     </View>
                   )}
                   {item.proposals.map((proposal) => (

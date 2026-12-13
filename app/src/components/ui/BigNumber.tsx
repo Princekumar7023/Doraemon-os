@@ -11,6 +11,8 @@ type Props = {
   /** undefined while unknown; `format` decides what that looks like. */
   value: number | undefined;
   format: (value: number) => string;
+  /** What a screen reader hears, when that is not what is shown. */
+  say?: (value: number) => string;
   tone?: TextTone;
   variant?: TextVariant;
   style?: StyleProp<TextStyle>;
@@ -23,7 +25,7 @@ type Props = {
  * A large number that counts to its new value. The count runs on the JavaScript side (only this
  * text redraws); it is skipped under reduce-motion and in tests.
  */
-export function BigNumber({ value, format, tone, variant = 'hero', style, once, maxFontSizeMultiplier }: Props) {
+export function BigNumber({ value, format, say, tone, variant = 'hero', style, once, maxFontSizeMultiplier }: Props) {
   const moving = useMotion();
   const target = value ?? Number.NaN;
   // The figure the count has reached. It stays put while the value is unknown, so it is always a
@@ -63,7 +65,7 @@ export function BigNumber({ value, format, tone, variant = 'hero', style, once, 
       adjustsFontSizeToFit
       {...(maxFontSizeMultiplier !== undefined && { maxFontSizeMultiplier })}
       // Screen readers get the real figure, not one that is still counting.
-      accessibilityLabel={format(target)}
+      accessibilityLabel={(say ?? format)(target)}
       style={style}>
       {format(counting ? shown : target)}
     </AppText>

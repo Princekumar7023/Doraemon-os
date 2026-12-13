@@ -25,8 +25,8 @@ import { cut } from '@/features/notes/logic';
 import { useNotes } from '@/features/notes/queries';
 import { formatDue } from '@/features/tasks/logic';
 import { useTasks } from '@/features/tasks/queries';
-import { formatINR } from '@/lib/dates';
 import { failureKind, failureText } from '@/lib/errors';
+import { useAmounts } from '@/lib/privacy';
 import { color, maxFontScale, radius, size, space, stroke, type TileTone } from '@/theme/theme';
 
 import { Ring, SpendBars } from './charts';
@@ -123,6 +123,7 @@ export function TodayTasksCard({ today }: CardProps) {
 export function TodaySpendCard({ today }: CardProps) {
   const router = useRouter();
   const list = useTransactions();
+  const money = useAmounts();
 
   if (!list.data) {
     if (!list.isError) return <CardLoading testID="home-money-loading" />;
@@ -164,13 +165,13 @@ export function TodaySpendCard({ today }: CardProps) {
         <AppText variant="label" tone="text2">
           Aaj
         </AppText>
-        <BigNumber once value={amounts[amounts.length - 1]} format={formatINR} tone="pink" />
+        <BigNumber once value={amounts[amounts.length - 1]} format={money.show} say={money.say} tone="pink" />
       </View>
       <View style={styles.month}>
         <AppText variant="label" tone="text2">
           Is mahine
         </AppText>
-        <BigNumber once variant="amount" value={month} format={formatINR} tone="pink" />
+        <BigNumber once variant="amount" value={month} format={money.show} say={money.say} tone="pink" />
       </View>
     </Tile>
   );

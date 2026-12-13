@@ -26,6 +26,7 @@ import { dueAtIST, dueParts, formatDay, formatDue, formatTime, PRIORITY_LABELS }
 import { MAX_AMOUNT, NOTE_MAX, parseAmount, type Kind } from '@/features/money/validators';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
+import { useAmounts } from '@/lib/privacy';
 import { failureText } from '@/lib/errors';
 import { pickedDay, pickedTime, pickerValue } from '@/lib/picker';
 import { color, motion, radius, size, space, stroke, tile } from '@/theme/theme';
@@ -126,15 +127,16 @@ const PROBLEM: Record<Exclude<Draft['type'], 'log_meal'>, string> = {
   log_water: `Paani 1 se ${MAX_WATER_ML} ml ke beech likho.`,
 };
 
-const signed = (kind: Kind, amount: number) => `${kind === 'expense' ? '-' : '+'}${formatINR(amount)}`;
+const signed = (kind: Kind, amount: number, format = formatINR) =>
+  `${kind === 'expense' ? '-' : '+'}${format(amount)}`;
 
 /** What a saved proposal leaves behind in the chat. */
-function savedText(action: ConfirmedAction): string {
+function savedText(action: ConfirmedAction, format: (amount: number) => string): string {
   switch (action.type) {
     case 'create_task':
       return `Saved: task "${action.title}"`;
     case 'create_expense':
-      return `Saved: ${signed(action.kind, action.amount)} ${action.category}`;
+      return `Saved: ${signed(action.kind, action.amount, format)} ${action.category}`;
     case 'create_note':
       return `Saved: note "${action.title || action.body.slice(0, 40)}"`;
     case 'log_water':
@@ -164,7 +166,9 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
   const [editing, setEditing] = useState(false);
   const [status, setStatus] = useState<Exclude<ProposalStatus, 'saving'>>('open');
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
+  // The action as it was saved; the words are made as they are shown, so amounts can be hidden.
+  const [saved, setSaved] = useState<ConfirmedAction | null>(null);
+  const money = useAmounts();
   const [error, setError] = useState<string | null>(null);
   // Set before React re-renders, so a second tap is ignored.
   const busy = useRef(false);
@@ -183,7 +187,7 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
     try {
       await applyAction(ready, proposal.id);
       void client.invalidateQueries({ queryKey: [TABLE_OF[action.type]] });
-      setSaved(savedText(ready));
+      setSaved(ready);
       setStatus('saved');
       onStatus(proposal.id, 'saved');
     } catch (failure) {
@@ -205,7 +209,10 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
     onStatus(proposal.id, 'cancelled');
   };
 
-  if (status === 'saved' && saved) return <SavedMark text={saved} moving={moving} />;
+  if (status === 'saved' && saved) {
+    const text = savedText(saved, money.show);
+    return <SavedMark text={text} label={money.spoken(text)} moving={moving} />;
+  }
 
   const cancelled = status === 'cancelled';
   const waiting = action.type === 'log_meal' && meal.estimate.status === 'working';
@@ -272,7 +279,7 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
 }
 
 /** A gold ring with a check springs in, then the card folds into one quiet line. */
-export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
+export function SavedMark({ text, label, moving }: { text: string; label?: string; moving: boolean }) {
   const [folded, setFolded] = useState(!moving);
   const pop = useSharedValue(moving ? 0.6 : 1);
 
@@ -287,7 +294,7 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
 
   if (!folded) {
     return (
-      <View testID="proposal-saved" style={styles.savedCheck} accessibilityLiveRegion="polite" accessibilityLabel={text}>
+      <View testID="proposal-saved" style={styles.savedCheck} accessibilityLiveRegion="polite" accessibilityLabel={label ?? text}>
         <Animated.View style={[styles.ring, ring]}>
           <CheckIcon size={size.icon} color={color.gold} weight="bold" />
         </Animated.View>
@@ -301,7 +308,7 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
       style={styles.savedLine}
       accessibilityLiveRegion="polite">
       <CheckIcon size={size.iconSmall} color={color.green} weight="bold" />
-      <AppText variant="label" tone="text2" style={styles.flex}>
+      <AppText variant="label" tone="text2" style={styles.flex} accessibilityLabel={label}>
         {text}
       </AppText>
     </Animated.View>
@@ -309,6 +316,7 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
 }
 
 function Summary({ draft, today }: { draft: Draft; today: string }) {
+  const money = useAmounts();
   switch (draft.type) {
     case 'create_task': {
       const due = draft.day ? formatDue(dueAtIST(draft.day, draft.time), today) : 'Koi date nahi';
@@ -320,11 +328,11 @@ function Summary({ draft, today }: { draft: Draft; today: string }) {
       );
     }
     case 'create_expense': {
-      const amount = parseAmount(draft.amount) ?? 0;
+      const shown = signed(draft.kind, parseAmount(draft.amount) ?? 0, money.show);
       return (
         <View style={styles.fields}>
-          <AppText variant="amount" tone={draft.kind === 'expense' ? 'pink' : 'green'}>
-            {signed(draft.kind, amount)}
+          <AppText variant="amount" tone={draft.kind === 'expense' ? 'pink' : 'green'} accessibilityLabel={money.spoken(shown)}>
+            {shown}
           </AppText>
           <AppText tone="text2">{[draft.category, draft.note, formatDay(draft.date)].filter(Boolean).join(' · ')}</AppText>
         </View>
