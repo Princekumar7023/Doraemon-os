@@ -17,12 +17,16 @@ import type { Goal } from './goal';
 import { GoalAddForm, GoalForm } from './GoalForm';
 import { GoalSection } from './GoalSection';
 import { limitOf, useBudgets } from './queries';
+import { TipPreview } from './TipPreview';
+import type { Tip } from './tips';
+import { TipsSection } from './TipsSection';
 
 // A goal form keeps the goal as it was when opened.
 type Form =
   | { kind: 'budget'; category: string }
   | { kind: 'goal'; goal: Goal | null }
-  | { kind: 'goal-add'; goal: Goal };
+  | { kind: 'goal-add'; goal: Goal }
+  | { kind: 'tip'; tip: Tip };
 
 export function BudgetsScreen({ onClose }: { onClose: () => void }) {
   const budgets = useBudgets();
@@ -42,6 +46,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
 
   if (form?.kind === 'goal') return <GoalForm goal={form.goal} onClose={close} />;
   if (form?.kind === 'goal-add') return <GoalAddForm goal={form.goal} onClose={close} />;
+  if (form?.kind === 'tip') return <TipPreview tip={form.tip} onClose={close} />;
   if (form) {
     return (
       <BudgetForm
@@ -65,6 +70,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
           onEdit={(goal) => setForm({ kind: 'goal', goal })}
           onAdd={(goal) => setForm({ kind: 'goal-add', goal })}
         />
+        <TipsSection onApply={(tip) => setForm({ kind: 'tip', tip })} />
       </ScrollView>
     </Screen>
   );

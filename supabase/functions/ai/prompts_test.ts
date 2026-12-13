@@ -107,3 +107,14 @@ Deno.test('assistant: a meal is only its description, and the reply gives no cal
   assert(!/"calories"/.test(sys));
   assert(/do not give calories or say they are set/i.test(sys));
 });
+
+Deno.test('saving_tips reads two months of category totals and budgets, and only suggests', () => {
+  const sys = buildMessages('saving_tips', {})[0].content;
+  for (const key of ['thisMonth', 'lastMonth', 'spentByCategory', 'budgets', 'text', 'category', 'limit', 'Overall']) {
+    assert(sys.includes(key), key);
+  }
+  assert(/still running/i.test(sys));
+  assert(/never say a budget or goal has been changed/i.test(sys));
+  assert(/not financial advice/i.test(sys));
+  assert(!/income/i.test(sys));
+});

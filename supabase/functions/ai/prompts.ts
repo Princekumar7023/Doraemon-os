@@ -83,9 +83,11 @@ const TASK_PROMPTS: Record<AiTask, string> = {
   ].join('\n'),
 
   saving_tips: [
-    'Task: give practical saving suggestions in Hinglish (Roman script) from the last 30 days of spending by category and income in the input.',
-    'Output: {"tips":[string]}',
-    'At most 5 tips, each one sentence, each tied to a category in the input with INR figures from the input. These are suggestions, not financial advice: no investment products or guaranteed returns.',
+    'Task: give practical saving suggestions in Hinglish (Roman script) from the input: thisMonth and lastMonth, each with spentByCategory (rupees per category), and budgets (the monthly limit per category; Overall is the whole month). thisMonth is still running, up to today.',
+    'Output: {"tips":[{"text":string,"category"?:string,"limit"?:number}]}',
+    'At most 5 tips. text: one short sentence about a category in the input, using only INR figures from the input.',
+    `category: the one the tip is about, from ${EXPENSE_CATEGORIES}, or Overall for the whole month. limit: only when suggesting a monthly budget for that category, in whole rupees. Leave both out for general advice.`,
+    'The app only shows your suggestions and the user decides: never say a budget or goal has been changed. These are suggestions, not financial advice: no investment products or guaranteed returns.',
   ].join('\n'),
 
   mail_digest: [
