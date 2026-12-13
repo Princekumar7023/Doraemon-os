@@ -394,14 +394,16 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 **Interfaces:** EAS profiles `preview` (`distribution: 'internal'`, `android.buildType: 'apk'`) and `development` (`developmentClient: true`, same distribution and build type); `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` set per profile in `eas.json` (public values only).
 
-- [ ] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
-- [ ] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
+- [x] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
+- [x] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
 - [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
   - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
   - Re-check notifications on the real APK, not only in Expo Go (from Task 11): the permission prompt, a task reminder with the app closed, the morning and water reminders, a reminder after restarting the phone, and how late battery saving makes them.
-- [ ] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
+- [x] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
 
 **APK 1 is Prince's start-using milestone (features 1-6 and 15's task, water and morning reminders). Tasks 13-15 follow it.**
+
+- **Done as built (Prince's run rules):** `npx jest --maxWorkers=4` (1083), typecheck, `npx expo-doctor` (20/20), `npx expo export --platform android` with `EXPO_NO_DOTENV=1` and the EAS build pass (build `d6c12d5e-a12d-4ebd-abbc-50b9ca832d12`, commit `e707463`). Only the `preview` profile exists (no `development` profile: it needs `expo-dev-client`). The Supabase values are not in `eas.json`; they come from the EAS `preview` environment. Version 1.0.0, `versionCode` 1, taken from `app.json` (`appVersionSource: local`), so **raise `versionCode` for each new APK**. The `expo-notifications` plugin adds the white robot icon (`scripts/make-notification-icon.mjs`) tinted gold. No permission was added: the library already declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`. Exact alarms are not declared, so Android may deliver a reminder late; if the phone check shows that, add `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM` and rebuild. The adaptive icon and native splash were already configured. EAS holds the signing keystore (Task 17 needs its SHA-1).
 
 ---
 
