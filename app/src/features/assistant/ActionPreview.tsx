@@ -41,7 +41,8 @@ import { MealBody, mealToSave, useMealEstimate } from './MealProposal';
 import { Choice, Field, GoldButton, Notice, PText, QuietButton, type Tone } from './ui';
 
 export type Proposal = { id: string; action: ProposedAction };
-export type ProposalStatus = 'open' | 'saved' | 'cancelled';
+/** 'saving' is a Confirm that has not been answered yet: the card is still open. */
+export type ProposalStatus = 'open' | 'saving' | 'saved' | 'cancelled';
 
 type Look = { icon: Icon; tone: Tone; tile: string; label: string };
 
@@ -157,7 +158,7 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(action));
   const meal = useMealEstimate(action.type === 'log_meal' ? action.description : null);
   const [editing, setEditing] = useState(false);
-  const [status, setStatus] = useState<ProposalStatus>('open');
+  const [status, setStatus] = useState<Exclude<ProposalStatus, 'saving'>>('open');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +175,7 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
     busy.current = true;
     setSaving(true);
     setError(null);
+    onStatus(proposal.id, 'saving');
     try {
       await applyAction(ready, proposal.id);
       void client.invalidateQueries({ queryKey: [TABLE_OF[action.type]] });
@@ -182,6 +184,7 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
       onStatus(proposal.id, 'saved');
     } catch (failure) {
       busy.current = false;
+      onStatus(proposal.id, 'open');
       setError(
         failure instanceof InvalidProposalError
           ? failure.message

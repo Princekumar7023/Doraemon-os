@@ -74,3 +74,36 @@ Deno.test('reading a meal is not left to chance', () => {
   assertEquals(temperatureFor('estimate_meal'), 0);
   assertEquals(temperatureFor('assistant'), undefined);
 });
+
+const assistantPrompt = () => buildMessages('assistant', {})[0].content;
+
+Deno.test('assistant only proposes: it never says something is already done', () => {
+  const sys = assistantPrompt();
+  assert(/never say or imply that something is done, saved, added or cleared/i.test(sys));
+  for (const phrase of ['kar diya', 'add ho gaya', 'save ho gaya', 'clear ho gaya']) {
+    assert(sys.includes(phrase), phrase);
+  }
+  assert(/pending tense/i.test(sys));
+  assert(sys.includes('Ye add kar doon? Neeche Confirm dabao.'));
+});
+
+Deno.test('assistant says it cannot clear, delete or change, and points to Nayi chat', () => {
+  const sys = assistantPrompt();
+  assert(/cannot clear the chat, delete anything or change saved items/i.test(sys));
+  assert(/one short line/i.test(sys));
+  assert(sys.includes('"Nayi chat"'));
+});
+
+Deno.test('assistant: food with no price is a meal; an expense needs an amount', () => {
+  const sys = assistantPrompt();
+  assert(/food or drink with no price is log_meal, not create_expense/i.test(sys));
+  assert(/create_expense needs a money amount/i.test(sys));
+  assert(/ask one short question/i.test(sys));
+});
+
+Deno.test('assistant: a meal is only its description, and the reply gives no calories', () => {
+  const sys = assistantPrompt();
+  assert(sys.includes('{"type":"log_meal","description":string}'));
+  assert(!/"calories"/.test(sys));
+  assert(/do not give calories or say they are set/i.test(sys));
+});

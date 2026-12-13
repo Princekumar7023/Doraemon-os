@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
+import { Alert, StyleSheet, type AlertButton } from 'react-native';
 
 import { applyAction, parseAssistantReply, validateActions } from '@/features/assistant/actions';
 import { buildContext, chatInput } from '@/features/assistant/context';
@@ -596,5 +597,157 @@ describe('a meal proposal', () => {
     expect(await screen.findByTestId('meal-estimate-error')).toHaveTextContent(/AI limit khatam/);
     expect(screen.getByTestId('proposal-confirm')).toBeDisabled();
     expect(mockDb.writes).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The header
+
+/** Expo's floating tools button (the gear): 52 dp wide, 16 dp in from the right edge. */
+const TOOLS_BUTTON_REACH = 52 + 16;
+
+describe('the header', () => {
+  const SUBTITLE = 'Sirf sujhav. Confirm ke bina kuch save nahi hota.';
+
+  it('stays clear of the floating gear, and wraps rather than cuts at large font sizes', async () => {
+    await proposeTask();
+    const header = StyleSheet.flatten(screen.getByTestId('assistant-header').props.style);
+    expect(header.paddingRight).toBeGreaterThanOrEqual(TOOLS_BUTTON_REACH);
+
+    const subtitle = screen.getByText(SUBTITLE);
+    expect(subtitle.props.numberOfLines).toBeUndefined();
+    expect(subtitle.props.maxFontSizeMultiplier).toBeUndefined();
+    // The title shares its row with two other things, so it stops growing before it breaks.
+    expect(screen.getByRole('header', { name: 'Assistant' }).props.maxFontSizeMultiplier).toBe(1.3);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Nayi chat
+
+const QUESTION = 'Khuli suggestions hat jayengi. Nayi chat shuru karein?';
+
+describe('Nayi chat', () => {
+  let alert: jest.SpyInstance;
+  let buttons: AlertButton[];
+
+  beforeEach(() => {
+    buttons = [];
+    alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, shown) => {
+      buttons = shown ?? [];
+    });
+  });
+  afterEach(() => alert.mockRestore());
+
+  const answer = async (label: string) => {
+    const button = buttons.find((item) => item.text === label);
+    expect(button).toBeDefined();
+    await act(async () => button!.onPress?.());
+  };
+
+  const expectEmptyChat = () => {
+    expect(screen.getByText('Kya karna hai aaj?')).toBeOnTheScreen();
+    expect(screen.getByTestId('orb-idle')).toBeOnTheScreen();
+    expect(screen.queryByTestId('proposal')).toBeNull();
+    expect(screen.queryByTestId('proposal-saved')).toBeNull();
+    expect(screen.queryByTestId('new-chat')).toBeNull();
+  };
+
+  it('is a labelled 48 dp button, shown only once there is a chat', async () => {
+    aiAnswers({ assistant: { reply: 'Theek hai.', actions: [] } });
+    await renderScreen();
+    expect(screen.queryByTestId('new-chat')).toBeNull();
+
+    await say('hello');
+    await screen.findByText('Theek hai.');
+    expect(screen.getByRole('button', { name: 'Nayi chat' })).toBe(screen.getByTestId('new-chat'));
+    const target = StyleSheet.flatten(screen.getByTestId('new-chat').props.style);
+    expect(target).toMatchObject({ width: 48, height: 48 });
+  });
+
+  it('clears a chat with nothing open straight away, and the next message starts afresh', async () => {
+    aiAnswers({ assistant: { reply: 'Theek hai.', actions: [] } });
+    await renderScreen();
+    await say('pehla');
+    await screen.findByText('Theek hai.');
+
+    await press('new-chat');
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.queryByText('pehla')).toBeNull();
+    expectEmptyChat();
+
+    await say('doosra');
+    await waitFor(() => expect(assistantCalls()).toHaveLength(2));
+    const [, input] = assistantCalls()[1] as [string, { messages: unknown[] }];
+    expect(input.messages).toEqual([{ role: 'user', content: 'doosra' }]);
+  });
+
+  it('asks before dropping an open proposal; Cancel keeps it, the other drops it unsaved', async () => {
+    await proposeTask();
+
+    await press('new-chat');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][1]).toBe(QUESTION);
+    await answer('Cancel');
+    expect(screen.getByTestId('proposal-confirm')).toBeOnTheScreen();
+
+    await press('new-chat');
+    await answer('Nayi chat');
+    expectEmptyChat();
+    expect(mockApply).not.toHaveBeenCalled();
+    expect(mockDb.writes).toEqual([]);
+  });
+
+  it('leaves what was already saved, and drops only what was still open', async () => {
+    aiAnswers({ assistant: { reply: 'Dono?', actions: [WATER, TASK] } });
+    await renderScreen();
+    await say('paani aur task');
+    await screen.findByText('Dono?');
+    await fireEvent.press(screen.getAllByTestId('proposal-confirm')[0]);
+    await screen.findByTestId('proposal-saved');
+    const writes = mockDb.writes.length;
+
+    await press('new-chat');
+    await answer('Nayi chat');
+    expectEmptyChat();
+    expect(mockApply).toHaveBeenCalledTimes(1);
+    expect(mockDb.writes).toHaveLength(writes);
+    expect(mockDb.rows.water_logs).toEqual([expect.objectContaining({ ml: 500 })]);
+    expect(mockDb.rows.tasks).toEqual([]);
+  });
+
+  it.each(['proposal-confirm', 'proposal-cancel'])('does not ask once the proposal is settled (%s)', async (button) => {
+    await proposeTask();
+    await press(button);
+    await screen.findByTestId(button === 'proposal-confirm' ? 'proposal-saved' : 'proposal-cancelled');
+    await press('new-chat');
+    expect(alert).not.toHaveBeenCalled();
+    expectEmptyChat();
+  });
+
+  it('waits while the assistant is still answering', async () => {
+    mockCallAi.mockImplementation(() => new Promise(() => {}));
+    await renderScreen();
+    await say('hello');
+    expect(screen.getByTestId('new-chat')).toBeDisabled();
+  });
+
+  it('waits while a save is running, so a failure is never hidden', async () => {
+    let fail!: () => void;
+    mockApply.mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => reject(NETWORK_ERROR);
+        }),
+    );
+    await proposeTask();
+    await press('proposal-confirm');
+    expect(screen.getByTestId('new-chat')).toBeDisabled();
+
+    await act(async () => fail());
+    expect(await screen.findByTestId('proposal-error')).toBeOnTheScreen();
+    expect(screen.getByTestId('new-chat')).toBeEnabled();
+    await press('new-chat');
+    expect(alert.mock.calls[0][1]).toBe(QUESTION);
   });
 });

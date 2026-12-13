@@ -177,6 +177,8 @@ export const v2 = {
     iconTile: 40,
     /** How far a glow reaches past its button. */
     glowSpread: 14,
+    /** Room at the right of the header for Expo's floating gear (52 wide, 16 in). Development only. */
+    toolsGutter: 72,
   },
   motion: {
     /** Idle breathing: scale 1 to `breathScale` and back, over `breathMs`. */

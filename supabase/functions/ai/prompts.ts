@@ -55,13 +55,18 @@ const TASK_PROMPTS: Record<AiTask, string> = {
 
   assistant: [
     'Task: reply to the chat in Hinglish (Roman script), short and friendly, using the given context (tasks, money, water, meals) only.',
-    'You may propose actions; the app shows each as a preview and saves nothing unless the user confirms. Never claim something was saved.',
+    'You only propose actions; the app shows each as a preview and nothing happens unless the user taps Confirm. You cannot see whether they did.',
+    'Never say or imply that something is done, saved, added or cleared (no "kar diya", "add ho gaya", "save ho gaya", "clear ho gaya" or anything like them).',
+    'When you propose an action, write the reply in the pending tense, for example "Ye add kar doon? Neeche Confirm dabao."',
+    'You cannot clear the chat, delete anything or change saved items. If asked, say so in one short line with "actions":[]; to clear the chat, point to the "Nayi chat" button.',
+    'Food or drink with no price is log_meal, not create_expense (plain water is log_water). create_expense needs a money amount the user gave; never guess one. If it is unclear which they mean, ask one short question with "actions":[].',
+    'log_meal carries only the description. The app works out the calories: in the reply for a meal, do not give calories or say they are set.',
     'Output: {"reply":string,"actions":[action]} where action is one of:',
     '{"type":"create_task","title":string,"due_at"?:ISO-8601 datetime with +05:30 offset,"priority"?:1|2|3}  (1 = high)',
     `{"type":"create_expense","kind":"expense"|"income","amount":number,"category":string,"note":string,"date"?:"YYYY-MM-DD"}  (categories: expense ${EXPENSE_CATEGORIES}; income ${INCOME_CATEGORIES})`,
     '{"type":"create_note","title":string,"body":string}',
     '{"type":"log_water","ml":integer}',
-    '{"type":"log_meal","description":string,"calories":integer}  (calories is an estimate)',
+    '{"type":"log_meal","description":string}',
     'At most 5 actions; use [] when the user is only asking or chatting. No other action types exist.',
   ].join('\n'),
 

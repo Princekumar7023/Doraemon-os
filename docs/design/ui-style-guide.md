@@ -169,6 +169,11 @@ Rules:
   the words "Soch raha hoon..."; a new proposal gives one soft pulse; an error or a used-up quota
   dims it with no glow. With messages it moves into the header as a small avatar. Beside each
   assistant message it is a still mark (`OrbMark`).
+- Header (with messages): the avatar, "Assistant" and the "Nayi chat" icon button, then the "Sirf
+  sujhav" line across the full width, never cut off. In development it keeps `v2.size.toolsGutter`
+  free on the right for Expo's floating gear.
+- Nayi chat clears the chat on screen only. It asks first if a proposal is still open, and waits
+  while a reply or a save is on its way. No glow.
 - Your messages: right, on `raised` with a 1px border. Assistant text: left, no bubble, with the
   orb mark.
 - Proposal card: gold-tinted 1px outline, a coloured icon tile by type, the key fields, and Edit,

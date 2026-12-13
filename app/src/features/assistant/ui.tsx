@@ -88,6 +88,24 @@ export function QuietButton({ label, onPress, disabled, icon: IconShape, testID,
   );
 }
 
+type IconActionProps = { icon: Icon; label: string; onPress: () => void; disabled?: boolean; testID?: string };
+
+/** An icon alone, on a 48 dp target. The label is what a screen reader says. */
+export function IconAction({ icon: IconShape, label, onPress, disabled, testID }: IconActionProps) {
+  return (
+    <Press
+      testID={testID}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      containerStyle={styles.iconTarget}
+      style={[styles.iconTarget, styles.iconFace]}>
+      <IconShape size={size.icon} color={disabled ? v2.color.edge : v2.color.text} />
+    </Press>
+  );
+}
+
 type ChoiceProps = { label: string; selected: boolean; onPress: () => void; disabled?: boolean; testID?: string };
 
 /** One choice among a few. Chosen is solid cream with dark text, so it reads without colour. */
@@ -168,6 +186,8 @@ const styles = StyleSheet.create({
   off: { backgroundColor: v2.color.raised, borderWidth: 1, borderColor: v2.color.border },
   quiet: { borderWidth: 1, borderColor: v2.color.edge },
   quietOff: { borderColor: v2.color.border },
+  iconTarget: { width: size.touch, height: size.touch },
+  iconFace: { borderRadius: v2.radius.pill, alignItems: 'center', justifyContent: 'center' },
   choice: {
     minHeight: size.touch,
     minWidth: size.touch,

@@ -4,11 +4,11 @@
  */
 import { uuid } from 'expo';
 import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { withTiming, ZoomIn, ZoomOut, type EntryAnimationsValues } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PaperPlaneRightIcon } from '@/components/ui/icons';
+import { NotePencilIcon, PaperPlaneRightIcon } from '@/components/ui/icons';
 import { Press } from '@/components/ui/Press';
 import { useMealLogs, useWaterLogs } from '@/features/health/queries';
 import { useTransactions } from '@/features/money/queries';
@@ -16,7 +16,7 @@ import { useTasks } from '@/features/tasks/queries';
 import { AiError, AiOfflineError, callAi } from '@/lib/ai';
 import { useToday } from '@/lib/useToday';
 import { useTextStyle } from '@/theme/fonts';
-import { motion, size, space, v2 } from '@/theme/theme';
+import { maxFontScale, motion, size, space, v2 } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { parseAssistantReply } from './actions';
@@ -24,12 +24,13 @@ import { ActionPreview, type Proposal, type ProposalStatus } from './ActionPrevi
 import { buildContext, chatInput, MESSAGE_MAX, type ChatTurn } from './context';
 import { Glow } from './Glow';
 import { Orb, OrbMark, type OrbState } from './Orb';
-import { Notice, PText, type NoticeTone } from './ui';
+import { IconAction, Notice, PText, type NoticeTone } from './ui';
 
 /** Example sentences: a tap puts one in the box, it does not send it. */
 export const SUGGESTIONS = ['200 ka chai', 'Kal 5 baje meeting', '500 ml paani', 'Note: doodh lana hai'];
 
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
+const DROP_OPEN = 'Khuli suggestions hat jayengi. Nayi chat shuru karein?';
 
 type Item =
   | { kind: 'user'; id: string; text: string }
@@ -83,12 +84,13 @@ export function AssistantScreen() {
   const hasText = text.trim() !== '';
   const canSend = hasText && !busy;
   const orbState: OrbState = busy ? 'thinking' : problem ? 'dim' : 'idle';
+  // Proposals neither saved nor cancelled.
+  const open = items
+    .flatMap((item) => (item.kind === 'assistant' ? item.proposals : []))
+    .filter((proposal) => !['saved', 'cancelled'].includes(statuses[proposal.id] ?? 'open'));
   // At most one button glows: Send while something is typed, else the first open Confirm.
-  const firstOpen = hasText
-    ? null
-    : items
-        .flatMap((item) => (item.kind === 'assistant' ? item.proposals : []))
-        .find((proposal) => (statuses[proposal.id] ?? 'open') === 'open')?.id;
+  const firstOpen = hasText ? null : open[0]?.id;
+  const saving = Object.values(statuses).includes('saving');
 
   const send = async () => {
     const words = text.trim();
@@ -131,6 +133,23 @@ export function AssistantScreen() {
   const onStatus = (id: string, status: ProposalStatus) =>
     setStatuses((current) => ({ ...current, [id]: status }));
 
+  // Only the chat on screen is forgotten. Nothing is saved, changed or deleted here.
+  const clear = () => {
+    setItems([]);
+    setStatuses({});
+    setProblem(null);
+    setPulseKey(0);
+  };
+
+  const newChat = () => {
+    if (running.current) return;
+    if (open.length === 0) return clear();
+    Alert.alert('Nayi chat', DROP_OPEN, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Nayi chat', onPress: clear },
+    ]);
+  };
+
   const chatting = items.length > 0 || busy;
 
   return (
@@ -138,17 +157,22 @@ export function AssistantScreen() {
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         {chatting && (
           <Animated.View
+            testID="assistant-header"
             entering={moving ? ZoomIn.springify().stiffness(motion.spring.standard.stiffness).damping(motion.spring.standard.damping) : undefined}
-            style={styles.header}>
-            <Orb state={orbState} size={v2.size.orbAvatar} pulseKey={pulseKey} />
-            <View style={styles.flex}>
-              <PText variant="heading" accessibilityRole="header">
+            // Expo Go and development builds float a gear over the top right; a release APK does not.
+            style={[styles.header, __DEV__ && styles.clearOfTools]}>
+            <View style={styles.headerRow}>
+              <Orb state={orbState} size={v2.size.orbAvatar} pulseKey={pulseKey} />
+              <PText variant="heading" accessibilityRole="header" maxFontSizeMultiplier={maxFontScale.display} style={styles.flex}>
                 Assistant
               </PText>
-              <PText variant="caption" tone="text2">
-                Sirf sujhav. Confirm ke bina kuch save nahi hota.
-              </PText>
+              {/* Not while a reply or a save is on its way: its outcome must have somewhere to show. */}
+              <IconAction testID="new-chat" icon={NotePencilIcon} label="Nayi chat" disabled={busy || saving} onPress={newChat} />
             </View>
+            {/* Its own line, so it has the header's whole width to wrap in. */}
+            <PText variant="caption" tone="text2">
+              Sirf sujhav. Confirm ke bina kuch save nahi hota.
+            </PText>
           </Animated.View>
         )}
 
@@ -292,14 +316,14 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   page: { flex: 1, backgroundColor: v2.color.base },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
+    gap: space.xs,
     paddingHorizontal: space.xl,
     paddingVertical: space.sm,
     borderBottomWidth: 1,
     borderBottomColor: v2.color.border,
   },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  clearOfTools: { paddingRight: v2.size.toolsGutter },
   emptyBox: { flexGrow: 1, justifyContent: 'center', paddingVertical: space.xxl },
   empty: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xl },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: space.md },

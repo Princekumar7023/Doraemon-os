@@ -17,6 +17,7 @@ export { HouseIcon } from 'phosphor-react-native/src/icons/House';
 export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 export { NewspaperIcon } from 'phosphor-react-native/src/icons/Newspaper';
 export { NoteIcon } from 'phosphor-react-native/src/icons/Note';
+export { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 export { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
 export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
