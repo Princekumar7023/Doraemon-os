@@ -149,6 +149,7 @@ function Bar({ day, height, today }: { day: string; height: number; today: boole
 const styles = StyleSheet.create({
   fromTop: { transform: [{ rotate: '-90deg' }] },
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  chart: { flexDirection: 'row', alignItems: 'flex-end' },
+  // Stops short of Home's "+", which floats over the bottom right: today's bar is never under it.
+  chart: { flexDirection: 'row', alignItems: 'flex-end', paddingRight: space.lg + size.fab - 2 * space.xl },
   column: { flex: 1, alignItems: 'center', gap: space.xs },
 });

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import * as Haptics from 'expo-haptics';
 import type { PropsWithChildren } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import HomeTab from '../app/(tabs)/index';
 import { NETWORK_ERROR, DENIED_ERROR } from '../test-utils/errors';
@@ -12,6 +12,7 @@ import { createFakeNotesTable } from '../test-utils/fake-notes-table';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
 import { glows } from '../test-utils/glows';
+import { size, space } from '@/theme/theme';
 
 const mockTasks = createFakeTasksTable();
 const mockMoney = createFakeTransactionsTable();
@@ -384,4 +385,13 @@ describe('loading, errors and offline', () => {
     await renderHome();
     expect(glows()).toHaveLength(1);
   });
+});
+
+it('keeps the spending chart out from under the "+", so today is never hidden', async () => {
+  await renderHome();
+  const chart = StyleSheet.flatten(screen.getByTestId('spend-chart').props.style);
+  // How far the "+" reaches in from the screen's right edge, against where the chart would end.
+  const fabReach = space.lg + size.fab;
+  const chartEnd = space.xl /* page */ + space.xl; /* tile */
+  expect(chart.paddingRight).toBeGreaterThanOrEqual(fabReach - chartEnd);
 });
