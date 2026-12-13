@@ -36,6 +36,8 @@ export function createFakeTransactionsTable() {
     calls: [] as Call[],
     /** Set to make every request fail, as it does when the phone is offline. */
     error: null as Failure | null,
+    /** Set to leave every request unanswered, as on a very slow network. */
+    hang: false,
     /** Set to lose the answer of the next write after the server has already applied it. */
     loseNextReply: false,
 
@@ -58,6 +60,7 @@ export function createFakeTransactionsTable() {
       table.rows = [];
       table.calls = [];
       table.error = null;
+      table.hang = false;
       table.loseNextReply = false;
       nextId = 0;
     },
@@ -161,7 +164,8 @@ export function createFakeTransactionsTable() {
           resolve: (value: ReturnType<typeof run>) => A,
           reject?: (reason: unknown) => B,
         ) {
-          return Promise.resolve().then(run).then(resolve, reject);
+          const answer = table.hang ? new Promise<never>(() => {}) : Promise.resolve().then(run);
+          return answer.then(resolve, reject);
         },
       };
       return query;

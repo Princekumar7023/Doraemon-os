@@ -43,6 +43,8 @@ export function createFakeMoneyTables() {
     writes: [] as { table: MoneyTable; op: 'upsert' | 'update'; payload: Row }[],
     /** Set to make every request fail. */
     error: null as Failure | null,
+    /** Set to leave every request unanswered, as on a very slow network. */
+    hang: false,
     /** Set to lose the answer of the next write after it has been applied. */
     loseNextReply: false,
 
@@ -63,6 +65,7 @@ export function createFakeMoneyTables() {
       db.rows.savings_goals = [];
       db.writes = [];
       db.error = null;
+      db.hang = false;
       db.loseNextReply = false;
       nextId = 0;
     },
@@ -140,7 +143,8 @@ export function createFakeMoneyTables() {
           return query;
         },
         then<A, B>(resolve: (value: ReturnType<typeof run>) => A, reject?: (reason: unknown) => B) {
-          return Promise.resolve().then(run).then(resolve, reject);
+          const answer = db.hang ? new Promise<never>(() => {}) : Promise.resolve().then(run);
+          return answer.then(resolve, reject);
         },
       };
       return query;

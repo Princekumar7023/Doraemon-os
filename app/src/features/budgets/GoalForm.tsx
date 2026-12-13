@@ -84,8 +84,11 @@ export function GoalForm({ goal, onClose }: { goal: Goal | null; onClose: () => 
     });
   };
 
-  const confirmRemove = () =>
-    Alert.alert('Goal hatayein?', `${goal!.name} aur usme jama ka hisaab hat jayega.`, [
+  // No `goal!` here: the React Compiler believes it, reads `goal.name` and `goal.id` while
+  // rendering, and a new goal (null) crashes.
+  const confirmRemove = () => {
+    if (!goal) return;
+    Alert.alert('Goal hatayein?', `${goal.name} aur usme jama ka hisaab hat jayega.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Hatao',
@@ -97,6 +100,7 @@ export function GoalForm({ goal, onClose }: { goal: Goal | null; onClose: () => 
           }),
       },
     ]);
+  };
 
   // A date already gone cannot be picked again, so the picker opens on today instead.
   const opensOn = date && date > today ? date : today;
