@@ -28,6 +28,12 @@ export function isDueToday(task: Pick<Task, 'due_at'>, today: string): boolean {
 const dueTime = (task: Task) => (task.due_at ? Date.parse(task.due_at) : Number.MAX_SAFE_INTEGER);
 
 /** Open before done, then high priority first, then earliest due date (no due date last). */
+/** Title or notes. */
+export function matchesTask(task: Pick<Task, 'title' | 'notes'>, q: string): boolean {
+  const query = q.trim().toLowerCase();
+  return task.title.toLowerCase().includes(query) || (task.notes ?? '').toLowerCase().includes(query);
+}
+
 export function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort(
     (a, b) =>

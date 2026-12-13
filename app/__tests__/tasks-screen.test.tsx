@@ -473,3 +473,59 @@ it('glows only on the one main button showing', async () => {
   await fireEvent.changeText(screen.getByTestId('task-title'), 'Doodh');
   expect(glows()).toHaveLength(1);
 });
+
+describe('repeating tasks and search', () => {
+  // 12 Dec 2026 is a Saturday; 9 PM IST is still to come.
+  const daily = () =>
+    mockTable.add({
+      id: 'gym',
+      title: 'Gym',
+      due_at: '2026-12-12T15:30:00.000Z',
+      ...({ repeat_rule: 'daily', repeat_anchor: '2026-12-12T15:30:00.000Z' } as object),
+    });
+
+  it('moves a ticked one to its next date instead of finishing it, and can undo that', async () => {
+    daily();
+    await renderScreen();
+    expect(screen.getByText(/Today, 9:00 PM · Roz/)).toBeOnTheScreen();
+
+    await press('toggle-gym');
+    expect(mockTable.rows[0]).toMatchObject({ due_at: '2026-12-13T15:30:00.000Z', done_at: null });
+    expect(screen.getByText('Ho gaya. Agli baar: Tomorrow, 9:00 PM')).toBeOnTheScreen();
+    // A second tap must not skip a day.
+    await press('toggle-gym');
+    expect(mockTable.writes()).toHaveLength(1);
+
+    await press('undo-repeat');
+    await waitFor(() => expect(mockTable.rows[0].due_at).toBe('2026-12-12T15:30:00.000Z'));
+  });
+
+  it('searches titles and notes', async () => {
+    mockTable.add({ id: 'a', title: 'Bank', notes: 'passbook le jana' });
+    mockTable.add({ id: 'b', title: 'Milk' });
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('task-search'), 'PASSBOOK');
+    expect(screen.getByText('Bank')).toBeOnTheScreen();
+    expect(screen.queryByText('Milk')).toBeNull();
+  });
+
+  it('saves a repeat, a style and notes from the form', async () => {
+    await renderScreen();
+    await press('add-task');
+    await type('Rent');
+    await press('due-date');
+    await pick(new Date(2027, 0, 31, 12, 0));
+    await press('repeat-monthly');
+    await press('style-banner');
+    await fireEvent.changeText(screen.getByTestId('task-notes'), 'UPI se');
+    await press('save-task');
+
+    await waitFor(() => expect(mockTable.rows).toHaveLength(1));
+    expect(mockTable.rows[0]).toMatchObject({
+      repeat_rule: 'monthly',
+      repeat_anchor: '2027-01-30T18:30:00.000Z',
+      remind_style: 'banner',
+      notes: 'UPI se',
+    });
+  });
+});

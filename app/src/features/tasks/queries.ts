@@ -1,15 +1,21 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { TRASH_KEY } from '@/features/trash/key';
+import { nextAfterDone } from '@/lib/repeat';
 import { supabase } from '@/lib/supabase';
+import { todayIST } from '@/lib/dates';
 import { useToday } from '@/lib/useToday';
 
 import { filterTasks, type Task, type TaskFilter } from './logic';
 
-export type NewTask = { title: string; due_at: string | null; priority: Task['priority'] };
+/** The last four are sent only when they say something. */
+export type NewTask = { title: string; due_at: string | null; priority: Task['priority'] } & Partial<
+  Pick<Task, 'notes' | 'repeat_rule' | 'repeat_anchor' | 'remind_style'>
+>;
 export type TaskEdit = NewTask & { id: string };
 
 const KEY = ['tasks'] as const;
-const COLUMNS = 'id, title, notes, due_at, priority, done_at';
+const COLUMNS = 'id, title, notes, due_at, priority, done_at, repeat_rule, repeat_anchor, remind_style';
 
 // One queue for all task writes, so quick taps reach the server in the order they were made.
 const WRITE = { mutationKey: KEY, scope: { id: 'tasks' } };
@@ -51,10 +57,10 @@ export function useCreateTask() {
   const client = useQueryClient();
   return useMutation({
     ...WRITE,
-    mutationFn: async ({ title, due_at, priority }: NewTask) => {
+    mutationFn: async ({ title, ...rest }: NewTask) => {
       const { data, error } = await supabase
         .from('tasks')
-        .insert({ title: title.trim(), due_at, priority })
+        .insert({ title: title.trim(), ...rest })
         .select(COLUMNS)
         .single();
       if (error) throw error;
@@ -71,10 +77,10 @@ export function useUpdateTask() {
   const client = useQueryClient();
   return useMutation({
     ...WRITE,
-    mutationFn: async ({ id, title, due_at, priority }: TaskEdit) => {
+    mutationFn: async ({ id, title, ...rest }: TaskEdit) => {
       const { data, error } = await supabase
         .from('tasks')
-        .update({ title: title.trim(), due_at, priority })
+        .update({ title: title.trim(), ...rest })
         .eq('id', id)
         .is('deleted_at', null)
         .select(COLUMNS)
@@ -89,30 +95,62 @@ export function useUpdateTask() {
   });
 }
 
-async function updateTask(id: string, patch: { done_at: string | null } | { deleted_at: string }) {
+type TaskPatch = { done_at: string | null } | { due_at: string } | { deleted_at: string };
+
+async function updateTask(id: string, patch: TaskPatch) {
   // Asking for the row back makes "nothing was updated" an error instead of a silent success.
   const { error } = await supabase.from('tasks').update(patch).eq('id', id).select('id').single();
   if (error) throw error;
 }
 
-export function useToggleTask() {
+/**
+ * What ticking a task changes. A repeating one is never marked done: it moves to its next date, so
+ * it comes back.
+ */
+export function tickPatch(task: Task, today: string): { done_at: string | null } | { due_at: string } {
+  if (!task.done_at && task.due_at) {
+    const next = nextAfterDone(task.due_at, task.repeat_anchor ?? null, task.repeat_rule ?? 'none', today);
+    if (next) return { due_at: next };
+  }
+  return { done_at: task.done_at ? null : new Date().toISOString() };
+}
+
+/** A change to one task's dates, shown at once and put back if the save fails. */
+function useTaskPatch<V>(taskOf: (variables: V) => Task, patchOf: (variables: V) => TaskPatch) {
   const client = useQueryClient();
-  const next = (task: Task) => (task.done_at ? null : new Date().toISOString());
   return useMutation({
     ...WRITE,
-    mutationFn: (task: Task) => updateTask(task.id, { done_at: next(task) }),
-    onMutate: async (task) => {
+    mutationFn: (variables: V) => updateTask(taskOf(variables).id, patchOf(variables)),
+    onMutate: async (variables: V) => {
       await client.cancelQueries({ queryKey: KEY });
-      const done_at = next(task);
-      edit(client, (tasks) => tasks.map((t) => (t.id === task.id ? { ...t, done_at } : t)));
+      const { id } = taskOf(variables);
+      const patch = patchOf(variables);
+      edit(client, (tasks) => tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)));
     },
-    onError: (_error, task) =>
-      edit(client, (tasks) => tasks.map((t) => (t.id === task.id ? task : t))),
+    onError: (_error, variables) => {
+      const task = taskOf(variables);
+      edit(client, (tasks) => tasks.map((t) => (t.id === task.id ? task : t)));
+    },
     onSettled: () => reloadWhenIdle(client),
   });
 }
 
-/** Soft delete: the row stays in the database with `deleted_at` set. */
+export function useToggleTask() {
+  return useTaskPatch(
+    (task: Task) => task,
+    (task) => tickPatch(task, todayIST()),
+  );
+}
+
+/** Puts a repeating task back on the date it had: the "undo" of ticking it. */
+export function usePutBackTask() {
+  return useTaskPatch(
+    (task: Task) => task,
+    (task) => ({ due_at: task.due_at! }),
+  );
+}
+
+/** Soft delete: the row stays in the database, and in Recently Deleted, with `deleted_at` set. */
 export function useDeleteTask() {
   const client = useQueryClient();
   return useMutation({
@@ -124,6 +162,9 @@ export function useDeleteTask() {
     },
     onError: (_error, task) =>
       edit(client, (tasks) => [...tasks.filter((t) => t.id !== task.id), task]),
-    onSettled: () => reloadWhenIdle(client),
+    onSettled: () => {
+      reloadWhenIdle(client);
+      void client.invalidateQueries({ queryKey: [TRASH_KEY] });
+    },
   });
 }

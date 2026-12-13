@@ -1,29 +1,36 @@
+import { useEffect, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
-import { Banner } from '@/components/ui/Banner';
+import { Banner, Toast } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
 import { CheckIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
 import type { Mood } from '@/components/ui/Mascot';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { TrashScreen } from '@/features/trash/TrashScreen';
 import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
+import { REPEAT_LABELS } from '@/lib/repeat';
 import { color, radius, size, space, stroke } from '@/theme/theme';
 
-import { formatDue, PRIORITY_LABELS, type Task, type TaskFilter } from './logic';
-import { useDeleteTask, useTasks, useToggleTask } from './queries';
+import { formatDue, matchesTask, PRIORITY_LABELS, type Task, type TaskFilter } from './logic';
+import { tickPatch, useDeleteTask, usePutBackTask, useTasks, useToggleTask } from './queries';
 
 const FILTERS: { value: TaskFilter; label: string; empty: string; mascot: Mood }[] = [
   { value: 'today', label: 'Today', empty: 'Aaj ka koi kaam baaki nahi.', mascot: 'happy' },
   { value: 'all', label: 'All', empty: 'Abhi koi task nahi hai.', mascot: 'sleepy' },
   { value: 'done', label: 'Done', empty: 'Abhi kuch done nahi hua.', mascot: 'thinking' },
 ];
+
+/** How long "undo" stays after a repeating task is ticked. */
+const UNDO_MS = 6000;
 
 type Props = {
   filter: TaskFilter;
@@ -36,20 +43,42 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
   const today = useToday();
   const tasks = useTasks(filter);
   const toggle = useToggleTask();
+  const putBack = usePutBackTask();
   const remove = useDeleteTask();
   const entering = useEntering(tasks.data !== undefined);
+  const [search, setSearch] = useState('');
+  const [trash, setTrash] = useState(false);
+  // The repeating task just ticked, as it was, and the date it moved to.
+  const [moved, setMoved] = useState<{ task: Task; next: string } | null>(null);
+  const shown = tasks.data?.filter((task) => matchesTask(task, search));
+
+  useEffect(() => {
+    if (!moved) return;
+    const timer = setTimeout(() => setMoved(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [moved]);
 
   // Each new change clears the message left by an earlier failed one.
   const toggleTask = (task: Task) => {
+    // A second tap while "undo" shows would skip a date.
+    if (moved?.task.id === task.id) return;
     remove.reset();
+    putBack.reset();
+    const patch = tickPatch(task, today);
     toggle.mutate(task);
+    if ('due_at' in patch) setMoved({ task, next: patch.due_at });
+  };
+  const undo = () => {
+    // The task as it was before the tick carries the date to go back to.
+    if (moved) putBack.mutate(moved.task);
+    setMoved(null);
   };
   const deleteTask = (task: Task) => {
     toggle.reset();
     remove.mutate(task);
   };
   const confirmDelete = (task: Task) =>
-    Alert.alert('Delete task?', task.title, [
+    Alert.alert('Delete task?', `${task.title}\n30 din tak Recently Deleted mein rahega.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => deleteTask(task) },
     ]);
@@ -70,10 +99,28 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
         ))}
       </View>
 
-      {(toggle.isError || remove.isError) && (
+      <View style={styles.search}>
+        <View style={styles.fill}>
+          <Input
+            testID="task-search"
+            accessibilityLabel="Search tasks"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search"
+          />
+        </View>
+        <IconButton
+          testID="open-trash"
+          icon={TrashIcon}
+          label="Recently Deleted"
+          onPress={() => setTrash(true)}
+        />
+      </View>
+
+      {(toggle.isError || remove.isError || putBack.isError) && (
         <Banner>
           {failureText(
-            toggle.error ?? remove.error,
+            toggle.error ?? remove.error ?? putBack.error,
             'Change save nahi hua.',
             'Change save nahi hua. Internet check karo.',
           )}
@@ -87,7 +134,8 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
 
       {tasks.data ? (
         <FlatList
-          data={tasks.data}
+          data={shown}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(task) => task.id}
           refreshControl={
             <RefreshControl
@@ -97,7 +145,13 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
               progressBackgroundColor={color.raised}
             />
           }
-          ListEmptyComponent={<EmptyState mascot={current.mascot} title={current.empty} />}
+          ListEmptyComponent={
+            search.trim() ? (
+              <EmptyState mascot="thinking" title="Koi kaam match nahi hua." />
+            ) : (
+              <EmptyState mascot={current.mascot} title={current.empty} />
+            )
+          }
           renderItem={({ item, index }) => (
             <Enter index={index} entering={entering}>
               <TaskRow
@@ -131,6 +185,17 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
         </View>
       )}
 
+      {moved && (
+        <View style={styles.moved}>
+          <View style={styles.fill}>
+            <Toast>{`Ho gaya. Agli baar: ${formatDue(moved.next, today)}`}</Toast>
+          </View>
+          <Button testID="undo-repeat" variant="ghost" label="Wapas lo" onPress={undo} />
+        </View>
+      )}
+
+      {trash && <TrashScreen onClose={() => setTrash(false)} />}
+
       <View style={styles.footer}>
         <Button testID="add-task" label="Add task" icon={PlusIcon} onPress={onAdd} />
       </View>
@@ -148,7 +213,8 @@ type RowProps = {
 
 function TaskRow({ task, today, onToggle, onEdit, onDelete }: RowProps) {
   const done = task.done_at !== null;
-  const due = task.due_at ? ` · ${formatDue(task.due_at, today)}` : '';
+  const repeat = task.repeat_rule && task.repeat_rule !== 'none' ? ` · ${REPEAT_LABELS[task.repeat_rule]}` : '';
+  const due = task.due_at ? ` · ${formatDue(task.due_at, today)}${repeat}` : '';
 
   return (
     <Row
@@ -194,6 +260,20 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.xl,
     paddingVertical: space.sm,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingBottom: space.sm,
+  },
+  moved: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
   },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md },
   check: {
