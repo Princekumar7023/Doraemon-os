@@ -2,7 +2,10 @@
  * The one icon set: Phosphor, regular weight. Add new icons here, imported one by one so that
  * the whole library does not end up in the app.
  */
+export { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
 export { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
+export { ForkKnifeIcon } from 'phosphor-react-native/src/icons/ForkKnife';
+export { PaperPlaneRightIcon } from 'phosphor-react-native/src/icons/PaperPlaneRight';
 export { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 export { ChatIcon } from 'phosphor-react-native/src/icons/Chat';
 export { CheckIcon } from 'phosphor-react-native/src/icons/Check';

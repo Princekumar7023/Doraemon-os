@@ -1,0 +1,360 @@
+/**
+ * The Assistant chat (pilot of the new look). The AI only proposes; each proposal is a card that
+ * saves after Confirm. The chat lives on the phone for this session only and is never stored.
+ */
+import { uuid } from 'expo';
+import { useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { withTiming, ZoomIn, ZoomOut, type EntryAnimationsValues } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PaperPlaneRightIcon } from '@/components/ui/icons';
+import { Press } from '@/components/ui/Press';
+import { useMealLogs, useWaterLogs } from '@/features/health/queries';
+import { useTransactions } from '@/features/money/queries';
+import { useTasks } from '@/features/tasks/queries';
+import { AiError, AiOfflineError, callAi } from '@/lib/ai';
+import { useToday } from '@/lib/useToday';
+import { useTextStyle } from '@/theme/fonts';
+import { motion, size, space, v2 } from '@/theme/theme';
+import { useMotion } from '@/theme/useMotion';
+
+import { parseAssistantReply } from './actions';
+import { ActionPreview, type Proposal, type ProposalStatus } from './ActionPreview';
+import { buildContext, chatInput, MESSAGE_MAX, type ChatTurn } from './context';
+import { Glow } from './Glow';
+import { Orb, OrbMark, type OrbState } from './Orb';
+import { Notice, PText, type NoticeTone } from './ui';
+
+/** Example sentences: a tap puts one in the box, it does not send it. */
+export const SUGGESTIONS = ['200 ka chai', 'Kal 5 baje meeting', '500 ml paani', 'Note: doodh lana hai'];
+
+const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
+
+type Item =
+  | { kind: 'user'; id: string; text: string }
+  | { kind: 'assistant'; id: string; text: string; proposals: Proposal[] };
+
+type Problem = { text: string; tone: NoticeTone };
+
+const RISE = v2.motion.rise;
+const RISE_MS = v2.motion.riseMs;
+
+/** Messages arrive with a short fade and an 8px rise. */
+function rise(_values: EntryAnimationsValues) {
+  'worklet';
+  return {
+    initialValues: { opacity: 0, transform: [{ translateY: RISE }] },
+    animations: {
+      opacity: withTiming(1, { duration: RISE_MS }),
+      transform: [{ translateY: withTiming(0, { duration: RISE_MS }) }],
+    },
+  };
+}
+
+/** What the model sees of the chat so far. */
+function turns(items: Item[]): ChatTurn[] {
+  return items.map((item) =>
+    item.kind === 'user'
+      ? { role: 'user', content: item.text }
+      : { role: 'assistant', content: item.text || '(sujhav diye)' },
+  );
+}
+
+export function AssistantScreen() {
+  const insets = useSafeAreaInsets();
+  const moving = useMotion();
+  const today = useToday();
+  const tasks = useTasks('all');
+  const transactions = useTransactions();
+  const water = useWaterLogs(today);
+  const meals = useMealLogs(today);
+
+  const [items, setItems] = useState<Item[]>([]);
+  const [statuses, setStatuses] = useState<Record<string, ProposalStatus>>({});
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [pulseKey, setPulseKey] = useState(0);
+  // Set before React re-renders, so a second tap on Send is ignored.
+  const running = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const hasText = text.trim() !== '';
+  const canSend = hasText && !busy;
+  const orbState: OrbState = busy ? 'thinking' : problem ? 'dim' : 'idle';
+  // At most one button glows: Send while something is typed, else the first open Confirm.
+  const firstOpen = hasText
+    ? null
+    : items
+        .flatMap((item) => (item.kind === 'assistant' ? item.proposals : []))
+        .find((proposal) => (statuses[proposal.id] ?? 'open') === 'open')?.id;
+
+  const send = async () => {
+    const words = text.trim();
+    if (!words || running.current) return;
+    running.current = true;
+    const mine: Item = { kind: 'user', id: uuid.v4(), text: words };
+    const history = [...turns(items), { role: 'user' as const, content: words }];
+    setItems((current) => [...current, mine]);
+    setText('');
+    setBusy(true);
+    setProblem(null);
+    try {
+      const context = buildContext({
+        tasks: tasks.data ?? [],
+        transactions: transactions.data ?? [],
+        water: water.data ?? [],
+        meals: meals.data ?? [],
+        today,
+      });
+      const answer = await callAi('assistant', chatInput(history, context, today), (raw) =>
+        parseAssistantReply(raw, today),
+      );
+      const proposals = answer.actions.map((action) => ({ id: uuid.v4(), action }));
+      setItems((current) => [...current, { kind: 'assistant', id: uuid.v4(), text: answer.reply, proposals }]);
+      if (proposals.length) setPulseKey((key) => key + 1);
+    } catch (error) {
+      // Nothing was answered: the message comes back into the box, so nothing typed is lost.
+      setItems((current) => current.filter((item) => item.id !== mine.id));
+      setText((current) => (current === '' ? words : current));
+      setProblem({
+        text: error instanceof AiError ? error.message : UNEXPECTED,
+        tone: error instanceof AiOfflineError ? 'offline' : 'error',
+      });
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+
+  const onStatus = (id: string, status: ProposalStatus) =>
+    setStatuses((current) => ({ ...current, [id]: status }));
+
+  const chatting = items.length > 0 || busy;
+
+  return (
+    <View style={[styles.page, { paddingTop: insets.top }]}>
+      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+        {chatting && (
+          <Animated.View
+            entering={moving ? ZoomIn.springify().stiffness(motion.spring.standard.stiffness).damping(motion.spring.standard.damping) : undefined}
+            style={styles.header}>
+            <Orb state={orbState} size={v2.size.orbAvatar} pulseKey={pulseKey} />
+            <View style={styles.flex}>
+              <PText variant="heading" accessibilityRole="header">
+                Assistant
+              </PText>
+              <PText variant="caption" tone="text2">
+                Sirf sujhav. Confirm ke bina kuch save nahi hota.
+              </PText>
+            </View>
+          </Animated.View>
+        )}
+
+        <ScrollView
+          ref={scroll}
+          style={styles.flex}
+          contentContainerStyle={chatting ? styles.chat : styles.emptyBox}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: moving })}>
+          {!chatting && (
+            <Animated.View exiting={moving ? ZoomOut.duration(motion.fadeMs) : undefined} style={styles.empty}>
+              <Orb state={orbState} size={v2.size.orb} />
+              <PText variant="title" accessibilityRole="header" style={styles.center}>
+                Kya karna hai aaj?
+              </PText>
+              <PText tone="text2" style={styles.center}>
+                Likho, main sujhav dunga. Aap Confirm karoge tabhi save hoga.
+              </PText>
+              <View style={styles.chips}>
+                {SUGGESTIONS.map((example, index) => (
+                  <Press
+                    key={example}
+                    testID={`suggestion-${index}`}
+                    accessibilityLabel={`Likho: ${example}`}
+                    accessibilityHint="Box mein bharta hai, bhejta nahi"
+                    onPress={() => setText(example)}
+                    style={styles.chip}>
+                    <PText variant="label">{example}</PText>
+                  </Press>
+                ))}
+              </View>
+            </Animated.View>
+          )}
+
+          {items.map((item) => (
+            <Animated.View key={item.id} entering={moving ? rise : undefined}>
+              {item.kind === 'user' ? (
+                <View style={styles.user}>
+                  <PText>{item.text}</PText>
+                </View>
+              ) : (
+                <View style={styles.assistant}>
+                  {item.text !== '' && (
+                    <View style={styles.reply}>
+                      <OrbMark />
+                      <PText style={styles.flex}>{item.text}</PText>
+                    </View>
+                  )}
+                  {item.proposals.map((proposal) => (
+                    <ActionPreview
+                      key={proposal.id}
+                      proposal={proposal}
+                      today={today}
+                      glow={proposal.id === firstOpen}
+                      onStatus={onStatus}
+                    />
+                  ))}
+                </View>
+              )}
+            </Animated.View>
+          ))}
+
+          {busy && (
+            <Animated.View entering={moving ? rise : undefined} style={styles.reply}>
+              <OrbMark />
+              <PText tone="text2" accessibilityLiveRegion="polite">
+                Soch raha hoon...
+              </PText>
+            </Animated.View>
+          )}
+        </ScrollView>
+
+        {problem && (
+          <View style={styles.problem}>
+            <Notice testID="chat-error" tone={problem.tone}>
+              {problem.text}
+            </Notice>
+          </View>
+        )}
+
+        <Composer text={text} onChangeText={setText} canSend={canSend} glow={hasText && !busy} onSend={() => void send()} />
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+type ComposerProps = {
+  text: string;
+  onChangeText: (text: string) => void;
+  canSend: boolean;
+  glow: boolean;
+  onSend: () => void;
+};
+
+/** The floating pill above the tab bar. Send is a gold circle, glowing only when there is text. */
+function Composer({ text, onChangeText, canSend, glow, onSend }: ComposerProps) {
+  const font = useTextStyle('body');
+  return (
+    <View style={styles.composer}>
+      <View style={styles.pill}>
+        <TextInput
+          testID="chat-input"
+          accessibilityLabel="Assistant ko likho"
+          value={text}
+          onChangeText={onChangeText}
+          multiline
+          maxLength={MESSAGE_MAX}
+          placeholder="Likho... jaise 200 ka chai"
+          placeholderTextColor={v2.color.text2}
+          selectionColor={v2.color.gold}
+          cursorColor={v2.color.gold}
+          keyboardAppearance="dark"
+          style={[font, styles.input]}
+        />
+        <Press
+          testID="chat-send"
+          accessibilityLabel="Bhejo"
+          accessibilityState={{ disabled: !canSend }}
+          disabled={!canSend}
+          onPress={onSend}
+          style={styles.sendSeat}>
+          {glow && canSend && <Glow spread={v2.size.glowSpread / 2} />}
+          {/* Two faces, never one that changes fill: Android can drop the corners of that. */}
+          {canSend ? (
+            <View style={[styles.send, styles.sendOn]}>
+              <PaperPlaneRightIcon size={size.icon} color={v2.color.onGold} weight="fill" />
+            </View>
+          ) : (
+            <View style={[styles.send, styles.sendOff]}>
+              <PaperPlaneRightIcon size={size.icon} color={v2.color.text2} />
+            </View>
+          )}
+        </Press>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  page: { flex: 1, backgroundColor: v2.color.base },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: v2.color.border,
+  },
+  emptyBox: { flexGrow: 1, justifyContent: 'center', paddingVertical: space.xxl },
+  empty: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xl },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: space.md },
+  chip: {
+    minHeight: size.touch,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: v2.radius.pill,
+    borderWidth: 1,
+    borderColor: v2.color.border,
+    backgroundColor: v2.color.raised,
+  },
+  chat: { gap: space.lg, paddingHorizontal: space.lg, paddingVertical: space.lg },
+  user: {
+    alignSelf: 'flex-end',
+    maxWidth: '85%',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: v2.radius.card,
+    borderBottomRightRadius: space.sm,
+    borderWidth: 1,
+    borderColor: v2.color.border,
+    backgroundColor: v2.color.raised,
+  },
+  assistant: { gap: space.md },
+  reply: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  problem: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  composer: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.md },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.sm,
+    paddingLeft: space.xl,
+    paddingRight: space.xs,
+    paddingVertical: space.xs,
+    borderRadius: v2.radius.input,
+    borderWidth: 1,
+    borderColor: v2.color.edge,
+    backgroundColor: v2.color.raised,
+  },
+  input: {
+    flex: 1,
+    minHeight: size.touch,
+    maxHeight: size.multilineMax,
+    color: v2.color.text,
+    paddingVertical: space.md,
+  },
+  sendSeat: { justifyContent: 'center' },
+  send: {
+    width: v2.size.send,
+    height: v2.size.send,
+    borderRadius: v2.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendOn: { backgroundColor: v2.color.gold },
+  sendOff: { backgroundColor: v2.color.surface },
+});

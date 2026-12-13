@@ -94,6 +94,22 @@ it('can open every tab', async () => {
   }
 });
 
+it('shows the robot face on the Assistant tab, dark-backed when selected', async () => {
+  storeExpiredSession();
+  await renderRouter('./app');
+  await waitFor(() => expect(screen.getByTestId('tab-Home')).toBeOnTheScreen());
+
+  const tab = screen.getByTestId('tab-Assistant');
+  expect(tab.props.accessibilityLabel).toBe('Assistant');
+  expect(within(tab).getByTestId('assistant-face')).toBeOnTheScreen();
+  expect(within(tab).queryByTestId('assistant-face-backing')).toBeNull();
+
+  await press('tab-Assistant');
+  expect(within(screen.getByTestId('tab-Assistant')).getByTestId('assistant-face-backing')).toBeOnTheScreen();
+  // The other tabs keep their line icons.
+  expect(within(screen.getByTestId('tab-Home')).queryByTestId('assistant-face')).toBeNull();
+});
+
 it('lists the More screens and opens each one', async () => {
   storeExpiredSession();
   await renderRouter('./app', { initialUrl: '/more' });

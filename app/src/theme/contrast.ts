@@ -1,4 +1,4 @@
-import { color, dayTint, tile } from './theme';
+import { color, dayTint, tile, v2 } from './theme';
 
 /** WCAG relative luminance of a #RRGGBB colour. */
 function luminance(hex: string): number {
@@ -76,4 +76,40 @@ export const CONTRAST_PAIRS: Pair[] = [
   ),
   ...pairs({ edgeOnTop: color.edgeOnTop }, { top: color.top, higher: color.higher }, MIN.edge),
   ...pairs({ 'selected chip': color.text, 'main button': color.yellow }, surfaces, MIN.edge),
+];
+
+const v2Surfaces = { 'v2 base': v2.color.base, 'v2 surface': v2.color.surface, 'v2 raised': v2.color.raised };
+
+/** The pilot look (Assistant screen only). Measured the same way, against its own surfaces. */
+export const V2_CONTRAST_PAIRS: Pair[] = [
+  // Body text, and the gold and category colours used as text or icons.
+  ...pairs(
+    {
+      'v2 text': v2.color.text,
+      'v2 text2': v2.color.text2,
+      'v2 gold': v2.color.gold,
+      'v2 blue': v2.color.blue,
+      'v2 pink': v2.color.pink,
+      'v2 green': v2.color.green,
+      'v2 yellow': v2.color.yellow,
+    },
+    v2Surfaces,
+    MIN.body,
+  ),
+  // Text on the gold button and the send circle, and on a chosen (cream) choice.
+  ...pairs({ 'v2 onGold': v2.color.onGold }, { 'v2 gold': v2.color.gold, 'v2 chosen': v2.color.text }, MIN.body),
+  // The tab face's dark backing on the yellow pill (an edge, so 3:1).
+  ...pairs({ 'tab face backing': color.onYellow }, { yellow: color.yellow }, MIN.edge),
+  // Text and icons on the category tiles of a proposal.
+  ...pairs({ 'v2 text': v2.color.text, 'v2 text2': v2.color.text2 }, { 'blue tile': tile.blue, 'pink tile': tile.pink, 'green tile': tile.green, 'yellow tile': tile.yellow }, MIN.body),
+  ...pairs({ 'v2 blue': v2.color.blue }, { 'blue tile': tile.blue }, MIN.body),
+  ...pairs({ 'v2 pink': v2.color.pink }, { 'pink tile': tile.pink }, MIN.body),
+  ...pairs({ 'v2 green': v2.color.green }, { 'green tile': tile.green }, MIN.body),
+  ...pairs({ 'v2 yellow': v2.color.yellow }, { 'yellow tile': tile.yellow }, MIN.body),
+  // Control edges: the input pill and quiet buttons, the gold button, the card's gold outline.
+  ...pairs(
+    { 'v2 edge': v2.color.edge, 'v2 gold button': v2.color.gold, 'v2 gold border': v2.color.goldBorder },
+    v2Surfaces,
+    MIN.edge,
+  ),
 ];

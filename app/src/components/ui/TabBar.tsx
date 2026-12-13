@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,16 +34,58 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         };
         return (
-          <Tab key={route.key} title={title} icon={ICONS[route.name] ?? HouseIcon} focused={focused} onPress={press} />
+          <Tab
+            key={route.key}
+            title={title}
+            icon={ICONS[route.name] ?? HouseIcon}
+            face={route.name === 'assistant'}
+            focused={focused}
+            onPress={press}
+          />
         );
       })}
     </View>
   );
 }
 
-type TabProps = { title: string; icon: Icon; focused: boolean; onPress: () => void };
+/**
+ * The robot's face for the Assistant tab, cropped from assets/mascot/icon.png. The require sits
+ * directly in its own `try`, so a missing picture leaves the line icon instead of breaking the build.
+ */
+function faceSource(): ImageSourcePropType | null {
+  try {
+    return require('../../../assets/mascot/tab-face.png');
+  } catch {
+    return null;
+  }
+}
+const FACE = faceSource();
 
-function Tab({ title, icon: IconShape, focused, onPress }: TabProps) {
+/** On the yellow pill the face sits on a dark backing, so its cream and yellow stay clear. */
+function Face({ focused }: { focused: boolean }) {
+  const image = (
+    <Image
+      testID="assistant-face"
+      source={FACE!}
+      accessible={false}
+      importantForAccessibility="no"
+      fadeDuration={0}
+      resizeMode="contain"
+      style={styles.face}
+    />
+  );
+  return focused ? (
+    <View testID="assistant-face-backing" style={styles.faceBacking}>
+      {image}
+    </View>
+  ) : (
+    <View style={styles.faceDim}>{image}</View>
+  );
+}
+
+type TabProps = { title: string; icon: Icon; focused: boolean; onPress: () => void; face?: boolean };
+
+function Tab({ title, icon: IconShape, focused, onPress, face }: TabProps) {
   const moving = useMotion();
   const shown = useSharedValue(focused ? 1 : 0);
 
@@ -67,7 +109,11 @@ function Tab({ title, icon: IconShape, focused, onPress }: TabProps) {
       style={styles.tab}>
       <View style={styles.iconBox}>
         <Animated.View style={[styles.pill, pill]} />
-        <IconShape size={size.icon} color={focused ? color.onYellow : color.text2} weight={focused ? 'bold' : 'regular'} />
+        {face && FACE ? (
+          <Face focused={focused} />
+        ) : (
+          <IconShape size={size.icon} color={focused ? color.onYellow : color.text2} weight={focused ? 'bold' : 'regular'} />
+        )}
       </View>
       <AppText
         variant="caption"
@@ -85,4 +131,13 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: size.touch, alignItems: 'center', gap: space.xs },
   iconBox: { ...size.tabPill, alignItems: 'center', justifyContent: 'center' },
   pill: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, backgroundColor: color.yellow },
+  face: { width: size.tabFace.width, height: size.tabFace.height },
+  faceBacking: {
+    paddingHorizontal: space.xs,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: color.onYellow,
+  },
+  // Dimmed like the line icons beside it.
+  faceDim: { opacity: 0.6 },
 });

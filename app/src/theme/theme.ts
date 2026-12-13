@@ -70,6 +70,8 @@ export const size = {
   /** Extra room at the bottom of a list so its last row can be scrolled clear of the "+". */
   fabClearance: 96,
   tabPill: { width: 60, height: 32 },
+  /** The robot's face on the Assistant tab: the cropped picture's shape (155 x 96). */
+  tabFace: { width: 39, height: 24 },
 } as const;
 
 export const stroke = { divider: 1, control: 2 } as const;
@@ -128,6 +130,71 @@ export const motion = {
     /** How far the waiting robot floats, and how long each half takes. */
     bob: 4,
     bobMs: 1200,
+  },
+} as const;
+
+/**
+ * The new direction, as a pilot: near-black, matte, one warm gold accent. Only the Assistant screen
+ * uses it; every other screen keeps the look above until the UI v2 task makes this global.
+ * Rules: "New direction (pilot)" in docs/design/ui-style-guide.md. Pairs are in contrast.ts.
+ */
+export const v2 = {
+  color: {
+    base: '#07080C', // the page
+    surface: '#101218', // cards
+    raised: '#161923', // the input pill, the user's messages, banners
+    /** 1px decoration around cards and messages: never the only edge of a control. */
+    border: '#262B38',
+    /** The outline of a control (input pill, quiet buttons): 3:1 on every v2 surface. */
+    edge: '#666C80',
+    /** The proposal card's gold-tinted outline. */
+    goldBorder: '#8A6A2A',
+    text: '#F5F1E8',
+    text2: '#A8ADBD',
+    gold: '#F5B83D',
+    onGold: '#14110A',
+    /** What the orb is drawn with. */
+    orbDeep: '#2A1E08',
+    orbHighlight: '#FFE7B0',
+    /** Categories keep their colours: blue tasks, pink money, green health and income, yellow notes. */
+    blue: color.blue,
+    pink: color.pink,
+    green: color.green,
+    yellow: color.yellow,
+  },
+  /** The soft gold glow: only behind the orb and the one main button that is showing. */
+  glow: 'rgba(245,184,61,0.25)',
+  glowOpacity: 0.25,
+  radius: { card: 24, input: 28, button: 18, pill: 999 },
+  size: {
+    orb: 160,
+    /** The orb once the chat has messages, in the header. */
+    orbAvatar: 40,
+    /** Beside each of the assistant's messages. */
+    orbMini: 28,
+    send: 48,
+    /** The coloured square at the top of a proposal. */
+    iconTile: 40,
+    /** How far a glow reaches past its button. */
+    glowSpread: 14,
+  },
+  motion: {
+    /** Idle breathing: scale 1 to `breathScale` and back, over `breathMs`. */
+    breathMs: 4000,
+    breathScale: 1.04,
+    /** A blink now and then, and how long it takes. */
+    blinkEveryMs: 5200,
+    blinkMs: 140,
+    /** Thinking: one turn of the highlight, and how far the eyes look aside. */
+    turnMs: 2400,
+    look: 6,
+    /** Proposal ready: one soft pulse. */
+    pulseScale: 1.08,
+    /** Messages: a short rise and fade. */
+    rise: 8,
+    riseMs: 200,
+    /** How long the gold check shows before the card folds into "Saved". */
+    savedHoldMs: 900,
   },
 } as const;
 

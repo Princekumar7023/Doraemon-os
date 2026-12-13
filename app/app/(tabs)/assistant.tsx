@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { AssistantScreen } from '@/features/assistant/AssistantScreen';
 
-export default function AssistantScreen() {
-  return <Placeholder title="Assistant" mascot="thinking" tab />;
-}
+export default AssistantScreen;

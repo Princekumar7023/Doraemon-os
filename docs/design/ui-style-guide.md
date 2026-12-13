@@ -106,7 +106,8 @@ Most tests run with motion off, so anything animated also needs a case in
 
 `happy` (something done), `thinking` (AI working), `sleepy` (late, or offline), `celebrating`
 (goal hit). Only on empty states, first launch, the assistant avatar and celebrations. One per
-screen, never in the tab bar. A missing picture renders nothing.
+screen, never in the tab bar (except the Assistant tab's face, see the pilot section). A missing
+picture renders nothing.
 
 Original robot only. No Doraemon artwork.
 
@@ -126,9 +127,71 @@ screen for the session or the fonts.
 Short, human Hinglish for empty states and errors: "Aaj kuch kharch nahi hua." "Net nahi hai, jo
 likha woh safe hai." Only promise what the code really does. No exclamation-mark cheering.
 
+## New direction (pilot)
+
+The Assistant screen is the pilot of a new look. **Only that screen uses it.** Every other screen,
+and the tab bar, keep the look above until the planned UI v2 task makes this one global. The tokens
+are a separate set, `v2` in `app/src/theme/theme.ts`; the screen's building blocks are in
+`app/src/features/assistant/ui.tsx`. A test keeps `v2` inside `features/assistant/`.
+
+Near-black, matte, one warm gold accent.
+
+| Token        | Value                    | Use                                                  |
+| ------------ | ------------------------ | ---------------------------------------------------- |
+| `base`       | `#07080C`                | the page                                             |
+| `surface`    | `#101218`                | cards                                                |
+| `raised`     | `#161923`                | the input pill, your messages, notices               |
+| `border`     | `#262B38`                | 1px decoration only                                  |
+| `edge`       | `#666C80`                | outline of a control (input pill, quiet buttons)     |
+| `goldBorder` | `#8A6A2A`                | the proposal card's outline                          |
+| `text`       | `#F5F1E8`                | text                                                 |
+| `text2`      | `#A8ADBD`                | secondary text                                       |
+| `gold`       | `#F5B83D`                | the one accent: main button, send, orb, focus        |
+| `onGold`     | `#14110A`                | text and icons on gold                               |
+| glow         | gold at 25%              | only behind the orb and the one main button showing  |
+
+`edge` is the brief's `border` made lighter, because a control outline must reach 3:1 on every v2
+surface (the brief allowed raising contrast, never lowering it).
+
+Categories keep their colours: blue tasks, pink money, green health and income, yellow notes, each
+on its existing tile colour.
+
+Radii: cards 24, input pill 28, buttons 18. Fonts unchanged: Rozha One for display, Hind for body.
+
+Rules:
+
+- Glow only on two things: the orb, and one button at a time (Send while there is text, otherwise
+  the Confirm of the first open proposal). Never more than the orb and one button.
+- Glow and the orb's gradient are plain SVG (`Glow.tsx`, `Orb.tsx`), the only gradients allowed in
+  the app. No blur, glass, shadows or elevation. No emoji; Phosphor icons only.
+- The orb (`Orb.tsx`): idle breathes (scale 1 to 1.04 over about 4 s) with a soft glow pulse and a
+  blink now and then; thinking looks aside with a slowly turning light and a brighter glow, beside
+  the words "Soch raha hoon..."; a new proposal gives one soft pulse; an error or a used-up quota
+  dims it with no glow. With messages it moves into the header as a small avatar. Beside each
+  assistant message it is a still mark (`OrbMark`).
+- Your messages: right, on `raised` with a 1px border. Assistant text: left, no bubble, with the
+  orb mark.
+- Proposal card: gold-tinted 1px outline, a coloured icon tile by type, the key fields, and Edit,
+  Cancel, Confirm. Confirm is the single gold button. It says it is an AI suggestion that saves
+  only on Confirm. Saved: a gold check springs in, then the card folds into a quiet "Saved" line.
+  Cancelled: the card dims and says nothing was saved.
+- Input: a floating pill above the tab bar; the send circle is gold (with glow) only when there is
+  text. No mic.
+- Motion: messages fade in with an 8px rise over about 200 ms; springs from `motion.spring`; a light
+  haptic on Confirm. Reduce motion: a still orb, no pulses, instant changes. The orb stops whenever
+  its screen is not in front. Everything runs on the UI thread with Reanimated.
+- The floor still holds: text 4.5:1 and large text 3:1 (the `v2` pairs in `contrast.ts`, tested),
+  control edges 3:1, touch targets 48, large font sizes, labels on icon-only controls, and colour
+  is never the only signal.
+
+The Assistant tab's icon is the robot's face (`assets/mascot/tab-face.png`, cropped from
+`icon.png`), the one exception to "never in the tab bar". Selected, it sits on a dark backing on the
+yellow pill; unselected it is dimmed like the line icons.
+
 ## Banned
 
-- Gradients, glassmorphism, blur, neon, glows, shadows, purple-to-blue.
+- Gradients, glassmorphism, blur, neon, glows, shadows, purple-to-blue. (The pilot's orb and one
+  glowing button are the only exception; see above.)
 - A card around everything.
 - Inter or Space Grotesk.
 - Emoji as icons, or a second icon set.

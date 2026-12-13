@@ -2,6 +2,8 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { BigNumber } from '@/components/ui/BigNumber';
+import { SavedMark } from '@/features/assistant/ActionPreview';
+import { Orb } from '@/features/assistant/Orb';
 import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
 import { formatINR } from '@/lib/dates';
@@ -109,5 +111,28 @@ describe('the first Screen after launch', () => {
     await countUp();
     await screen.rerender(page(false));
     expect(screen.getByText('body')).toBeVisible();
+  });
+});
+
+describe('the Assistant orb with motion on', () => {
+  it.each(['idle', 'thinking', 'dim'] as const)('draws %s, in front and behind other screens', async (state) => {
+    mockFocused = true;
+    await render(<Orb state={state} size={160} pulseKey={1} />);
+    expect(screen.getByTestId(`orb-${state}`)).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(10_000));
+
+    // Another tab in front: everything stops, and the orb is still drawn.
+    mockFocused = false;
+    await screen.rerender(<Orb state={state} size={160} pulseKey={2} />);
+    expect(screen.getByTestId(`orb-${state}`)).toBeOnTheScreen();
+    await screen.unmount();
+  });
+
+  it('a saved proposal shows the gold check, then folds into its line', async () => {
+    await render(<SavedMark text="Saved: 500 ml paani" moving />);
+    expect(screen.getByTestId('proposal-saved')).toBeOnTheScreen();
+    expect(screen.queryByText('Saved: 500 ml paani')).toBeNull();
+    await act(() => jest.advanceTimersByTime(2000));
+    expect(screen.getByText('Saved: 500 ml paani')).toBeVisible();
   });
 });
