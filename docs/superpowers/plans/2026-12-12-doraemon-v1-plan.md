@@ -12,6 +12,18 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-doraemon-v1-design.md`. V2 context: `docs/superpowers/specs/2026-12-11-nexus-life-os-design.md`.
 
+## Remaining order (set 2026-12-13)
+
+This order replaces any order suggested by task numbers: they are labels only.
+
+- **(a) AI bundle:** briefing and learning card (Task 15), the two assistant fixes (Task 15: "Note: ..." must create a note, not a task; typing "New chat" must not claim a new chat started), web search with Tavily (no task section yet; its key is a Supabase secret, never in the app).
+- **(b) Notes, Tasks, Habits and Focus pack:** habits and focus (Task 14); the Notes and Tasks additions have no task section yet.
+- **(c) Money pack** (no task section yet): bills and due reminders, accounts, tags, split, merchants, category sparkline.
+- **(d) Integrations:** News (Task 16), Gmail and Calendar (Task 17).
+- **(e) Final checks, APK 2, tag `v1.0`** (Task 18, plus the APK re-checks left open in Task 12 Step 3).
+- **(f) Bug and UI/UX pass,** including a semantic colour pass.
+- **(g) Polish.**
+
 ## Global Constraints
 
 - App name `Doraemon`; Android package `app.doraemon.personal`; scheme `doraemon`; Android only; sideloaded APK via EAS internal build.
@@ -379,7 +391,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [x] **Step 2: Implement** with `expo-notifications` local scheduling and an Android notification channel named `reminders`.
 - [x] **Step 3: Verify:** `npm test` → PASS.
 - [x] **Step 4: Commit** `feat(notifications): task, briefing and water reminders`
-- [ ] **Phone check** (Prince).
+- [x] **Phone check** (Prince). Passed on 2026-12-13, except the re-checks on the real APK (Task 12 Step 3), which stay open until the final APK.
 
 - **Done as built:** `npx jest --maxWorkers=4` (1075), typecheck, `npx expo-doctor` (20/20), the Android bundle and `npx supabase test db` (67, local) pass. No new table, dependency, Edge Function or `app.json` change. Not yet seen on a device. **Deploy first:** migration `20261213000001_reminder_settings.sql` adds four switches to `user_settings` (`npx supabase db push`); until then Settings cannot load them and nothing is scheduled. Instead of each task hook calling the scheduler, `ReminderSync` (root layout) watches the cached task list and settings and reconciles Android's pending reminders, so every way a task changes is covered, including the Assistant's Confirm and a rolled-back change. The 60 soonest tasks are scheduled. A reminder Android is late with is left to arrive. Sign-out removes them all. The app asks for permission once after sign-in; later only from Settings. All switches start on. Without the exact-alarm permission Android may deliver late. Extra files: `notifications/{prefs.ts,ReminderSync.tsx}`, `components/ui/ToggleRow.tsx`, `__mocks__/expo-notifications.ts`, `__tests__/reminder-sync.test.tsx`, `supabase/tests/04_reminder_settings.test.sql`. Also fixed: Home's "+" covered today's spending bar; the chart now stops short of its column (bottom space could not fix it, as the chart's height on screen is set by what is above it).
 - **For later tasks:** Task 13 calls `notifyBudget` and changes the "Budget alerts" line in Settings; Task 15 removes "Briefing card abhi aana baaki hai" from Settings; Task 12 adds the `expo-notifications` plugin with a white notification icon (without one Android shows a plain square), and if reminders are late on the APK, decides on the `USE_EXACT_ALARM` permission.
@@ -399,10 +411,11 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
   - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
   - Re-check notifications on the real APK, not only in Expo Go (from Task 11): the permission prompt, a task reminder with the app closed, the morning and water reminders, a reminder after restarting the phone, and how late battery saving makes them.
+  - Open until the final APK (APK 2).
 - [x] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
 - **Late reminders (found on APK 1, fixed in versionCode 2):** no exact-alarm permission was declared, so `expo-notifications` 58.1.11 used the inexact `setAndAllowWhileIdle`. `app.json` now declares `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM`, every reminder uses `delivery: 'alarmClock'` (`setAlarmClock`; the status bar shows an alarm icon while one is pending), each run of the app sets pending alarms again (a force stop drops them but not the library's saved list), the channel is `reminders-v2` with vibration, and Settings has a 1-minute test reminder. **Before any Play Store release:** remove `USE_EXACT_ALARM` (Play allows it only for alarm and calendar apps), ask for `SCHEDULE_EXACT_ALARM` in the app, and keep `alarmClock` only where it is justified.
 
-**APK 1 is Prince's start-using milestone (features 1-6 and 15's task, water and morning reminders). Tasks 13-15 follow it.**
+**APK 1 is Prince's start-using milestone (features 1-6 and 15's task, water and morning reminders).** What follows it is in "Remaining order" above.
 
 - **Done as built (Prince's run rules):** `npx jest --maxWorkers=4` (1083), typecheck, `npx expo-doctor` (20/20), `npx expo export --platform android` with `EXPO_NO_DOTENV=1` and the EAS build pass (build `d6c12d5e-a12d-4ebd-abbc-50b9ca832d12`, commit `e707463`). Only the `preview` profile exists (no `development` profile: it needs `expo-dev-client`). The Supabase values are not in `eas.json`; they come from the EAS `preview` environment. Version 1.0.0, `versionCode` 1, taken from `app.json` (`appVersionSource: local`), so **raise `versionCode` for each new APK**. The `expo-notifications` plugin adds the white robot icon (`scripts/make-notification-icon.mjs`) tinted gold. No permission was added: the library already declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`. Exact alarms are not declared, so Android may deliver a reminder late; if the phone check shows that, add `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM` and rebuild. The adaptive icon and native splash were already configured. EAS holds the signing keystore (Task 17 needs its SHA-1).
 
@@ -420,7 +433,8 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [x] **Step 2: Implement** budgets per category with progress bars, a savings goal card, an "Get suggestions" button, and `notifyBudget` from Task 11 when crossing thresholds.
 - [x] **Step 3: Verify:** `npm test` → PASS; a budget of 100 on Food crossed by a 90 expense shows one warning notification.
 - [x] **Step 4: Commit** `feat(budgets): limits, savings goal and AI saving suggestions`
-- [ ] **Phone check** (Prince).
+- [x] **Phone check** (Prince). Money insights and budgets passed on 2026-12-13.
+- [x] **Fixes after the phone check,** passed by Prince on 2026-12-13: the new savings goal crash (`fe8d8b8`), saving tips that say something new (`0c45f03`), the danger red for "over budget" (`e9d2be8`).
 
 - **Done as built (Prince's run rules added to the above):** Money has a month switcher, a spend ring with budget share and safe-to-spend, a hide-amounts setting kept on the phone, and Transactions, Categories (donut and a ring per category, in place of the progress bars) and Trends tabs. "Budget aur bachat" holds the whole-month and category budgets, one savings goal and "AI suggestion". Home's money card says "x% of budget used". Alerts come from `BudgetSync` (root layout), which watches the cached entries and budgets, so `dueAlerts` and `checkBudgets` replace `shouldNotify` and the Money add flow is unchanged. `validateTips` returns `{text, category?, limit?}`; the AI is sent this and last month's category totals and the budgets (no income, no notes), and a suggested limit is saved only after a preview and Confirm. Past months are measured against today's budgets. Migration `20261213000002_budgets_goal.sql` (budget soft delete and `Overall`, goal date, one live goal) and the changed `saving_tips` prompt both need deploying. `npx jest --maxWorkers=4` (1241), `deno test`, typecheck, `npx expo-doctor`, the Android bundle and `npx supabase test db` (85, local) pass. No new dependency. Not yet seen on a device.
 
