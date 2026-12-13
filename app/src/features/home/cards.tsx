@@ -9,6 +9,7 @@ import {
   CaretRightIcon,
   CheckCircleIcon,
   DropIcon,
+  FlameIcon,
   LockSimpleIcon,
   NoteIcon,
   WalletIcon,
@@ -22,6 +23,13 @@ import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
 import { useGoals, useMealLogs, useWaterLogs } from '@/features/health/queries';
+import { Celebration } from '@/features/habits/Celebration';
+import { habitIcon } from '@/features/habits/icons';
+import { activeStats, daySummary, situationOf } from '@/features/habits/logic';
+import { pickLine } from '@/features/habits/motivation';
+import { HabitChip } from '@/features/habits/parts';
+import { useHabitLogs, useHabits } from '@/features/habits/queries';
+import { useTicking } from '@/features/habits/useTicking';
 import { monthTotals } from '@/features/money/logic';
 import { useTransactions } from '@/features/money/queries';
 import { cut, noteName } from '@/features/notes/logic';
@@ -118,6 +126,105 @@ export function TodayTasksCard({ today, robot = true }: CardProps & { robot?: bo
       ))}
       {open.length > TASKS_SHOWN && (
         <AppText variant="label" tone="text2">{`+${open.length - TASKS_SHOWN} aur`}</AppText>
+      )}
+    </Tile>
+  );
+}
+
+export function HabitsCard({ today, robot = true }: CardProps & { robot?: boolean }) {
+  const router = useRouter();
+  const scale = useChartScale();
+  const habits = useHabits();
+  const logs = useHabitLogs();
+  const ticking = useTicking(today);
+
+  if (!habits.data || !logs.data) {
+    const error = habits.error ?? logs.error;
+    if (!error) return <CardLoading testID="home-habits-loading" />;
+    return (
+      <CardFailed
+        testID="home-habits"
+        icon={FlameIcon}
+        tone="purple"
+        title="Habits"
+        failed="Habits load nahi hue."
+        error={error}
+        onRetry={() => {
+          void habits.refetch();
+          void logs.refetch();
+        }}
+      />
+    );
+  }
+
+  const stats = activeStats(habits.data, logs.data, today);
+  const { total, done, bestCurrent } = daySummary(stats);
+  const stale = habits.error ?? logs.error;
+  return (
+    <Tile
+      tone="purple"
+      testID="home-habits"
+      onPress={() => router.push('/more/habits')}
+      // Outside the button, so that each habit can be ticked on its own.
+      detail={
+        stats.length > 0 ? (
+          <View style={styles.chips}>
+            {stats.map((one) => (
+              <HabitChip
+                key={one.habit.id}
+                testID={`home-tick-${one.habit.id}`}
+                icon={habitIcon(one.habit.icon)}
+                name={one.habit.name}
+                done={one.doneToday}
+                onPress={() => ticking.toggle(one, stats)}
+              />
+            ))}
+          </View>
+        ) : undefined
+      }>
+      <CardHeader icon={FlameIcon} tone="purple" title="Habits" />
+      {stale && <Stale error={stale} />}
+      {total === 0 ? (
+        <View style={styles.empty}>
+          {robot && <Mascot mood="happy" size={size.mascotCard} />}
+          <AppText style={styles.fill}>Pehli habit banao</AppText>
+        </View>
+      ) : (
+        <>
+          <View style={styles.summary}>
+            <View
+              style={styles.streak}
+              accessible
+              accessibilityLabel={`${bestCurrent} din ka streak`}>
+              <FlameIcon size={size.icon} color={color.gold} weight="fill" />
+              <AppText variant="amount">{`${bestCurrent} din`}</AppText>
+            </View>
+            <View>
+              <Ring
+                testID="home-habit-ring"
+                share={ringShare(done, total)}
+                tone="purple"
+                diameter={size.ring.small * scale}
+                thickness={size.ringStroke.small}
+                label={`Aaj ${total} mein se ${done} habits ho gayi`}>
+                <AppText
+                  variant="caption"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  maxFontSizeMultiplier={maxFontScale.chart}>
+                  {`${done}/${total}`}
+                </AppText>
+              </Ring>
+              <Celebration run={ticking.burst} />
+            </View>
+          </View>
+          <AppText testID="home-motivation" variant="label">
+            {pickLine(situationOf(stats, today), today)}
+          </AppText>
+        </>
+      )}
+      {ticking.error && (
+        <AppText variant="caption">Tick save nahi hua. Internet check karo.</AppText>
       )}
     </Tile>
   );
@@ -436,6 +543,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  streak: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   summary: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   empty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   item: { paddingTop: space.sm },

@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 
 import HomeTab from '../app/(tabs)/index';
 import { NETWORK_ERROR, DENIED_ERROR } from '../test-utils/errors';
+import { createFakeHabitTables } from '../test-utils/fake-habit-tables';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 import { createFakeMoneyTables } from '../test-utils/fake-money-tables';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
@@ -20,6 +21,7 @@ const mockTasks = createFakeTasksTable();
 const mockMoney = createFakeTransactionsTable();
 const mockNotes = createFakeNotesTable();
 const mockHealth = createFakeHealthTables();
+const mockHabits = createFakeHabitTables();
 const mockBudgets = createFakeMoneyTables();
 /** Tables that never answer, to hold a card in its loading state. */
 const mockHanging = new Set<string>();
@@ -38,6 +40,7 @@ jest.mock('@/lib/supabase', () => ({
       if (name === 'transactions') return mockMoney.from(name);
       if (name === 'notes') return mockNotes.from(name);
       if (name === 'budgets') return mockBudgets.from(name);
+      if (name === 'habits' || name === 'habit_logs') return mockHabits.from(name);
       return mockHealth.from(name);
     },
   },
@@ -76,6 +79,7 @@ beforeEach(() => {
   mockMoney.reset();
   mockNotes.reset();
   mockHealth.reset();
+  mockHabits.reset();
   mockBudgets.reset();
   mockHanging.clear();
   jest.useFakeTimers({ now: NOW });
@@ -148,6 +152,8 @@ describe('the Today card', () => {
   });
 
   it('has the robot and one calm line when there is nothing to do', async () => {
+    // With no habit yet, the habits card would be the one with the robot; unreadable, it is not.
+    mockHabits.error = NETWORK_ERROR;
     await renderHome();
     const tasks = card('home-tasks');
     expect(tasks.getByText('Aaj koi kaam nahi.')).toBeOnTheScreen();
@@ -442,5 +448,31 @@ describe("the money card's budget line", () => {
     mockBudgets.budget('Food', 4000);
     await renderHome();
     expect(screen.queryByText(/of budget used/)).toBeNull();
+  });
+});
+
+describe('the habits tile', () => {
+  it('asks for a first habit, with the only robot on the page', async () => {
+    await renderHome();
+    expect(card('home-habits').getByText('Pehli habit banao')).toBeOnTheScreen();
+    expect(screen.queryByTestId('home-habit-ring')).toBeNull();
+    expect(card('home-tasks').queryByTestId(/^mascot-/)).toBeNull();
+    expect(screen.queryAllByTestId(/^mascot-/)).toHaveLength(1);
+  });
+
+  it('ticks a habit from its chip and keeps the count', async () => {
+    mockHabits.addHabit({ id: 'water', name: 'Paani', icon: 'water' });
+    mockHabits.addHabit({ id: 'read', name: 'Padhai' });
+    mockHabits.addHabit({ id: 'old', name: 'Purani', archived_at: '2026-12-01T00:00:00Z' });
+    mockHabits.tick('water', '2026-12-11', '2026-12-12');
+    await renderHome();
+    expect(screen.getByLabelText('2 din ka streak')).toBeOnTheScreen();
+    expect(label('home-habit-ring')).toBe('Aaj 2 mein se 0 habits ho gayi');
+    expect(screen.queryByTestId('home-tick-old')).toBeNull();
+
+    await press('home-tick-water');
+    await waitFor(() => expect(label('home-habit-ring')).toBe('Aaj 2 mein se 1 habits ho gayi'));
+    expect(screen.getByTestId('home-tick-water').props.accessibilityState.checked).toBe(true);
+    expect(mockHabits.logs.at(-1)).toMatchObject({ habit_id: 'water', day: TODAY, deleted_at: null });
   });
 });

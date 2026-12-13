@@ -6,17 +6,18 @@ import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
 import { BriefingCard } from '@/features/daily/BriefingCard';
 import { LearnCard } from '@/features/daily/LearnCard';
+import { useHabits } from '@/features/habits/queries';
 import { QuickCapture } from '@/features/notes/QuickCapture';
 import { useClock, useToday } from '@/lib/useToday';
 import { dayPartIST } from '@/theme/dayPart';
 import { color, size, space } from '@/theme/theme';
 
-import { NotesCard, TodaySpendCard, TodayTasksCard, WaterCaloriesCard } from './cards';
+import { HabitsCard, NotesCard, TodaySpendCard, TodayTasksCard, WaterCaloriesCard } from './cards';
 import { greeting, longDate } from './logic';
 import { TileEnter } from './TileEnter';
 
 /** What pulling down reloads. */
-const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes'];
+const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes', 'habits', 'habit_logs'];
 
 const readDayPart = () => dayPartIST();
 
@@ -27,6 +28,9 @@ export function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // One robot on a screen: the briefing has it when it cannot load.
   const [briefingRobot, setBriefingRobot] = useState(false);
+  // Else the habits card, while there is no habit yet; else the tasks card.
+  const habits = useHabits().data;
+  const habitsRobot = habits !== undefined && !habits.some((habit) => !habit.archived_at);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -60,18 +64,21 @@ export function HomeScreen() {
           <BriefingCard today={today} onRobot={setBriefingRobot} />
         </TileEnter>
         <TileEnter index={1}>
-          <TodayTasksCard today={today} robot={!briefingRobot} />
+          <TodayTasksCard today={today} robot={!briefingRobot && !habitsRobot} />
         </TileEnter>
         <TileEnter index={2}>
-          <TodaySpendCard today={today} />
+          <HabitsCard today={today} robot={!briefingRobot} />
         </TileEnter>
         <TileEnter index={3}>
-          <WaterCaloriesCard today={today} />
+          <TodaySpendCard today={today} />
         </TileEnter>
         <TileEnter index={4}>
-          <NotesCard />
+          <WaterCaloriesCard today={today} />
         </TileEnter>
         <TileEnter index={5}>
+          <NotesCard />
+        </TileEnter>
+        <TileEnter index={6}>
           <LearnCard />
         </TileEnter>
       </ScrollView>

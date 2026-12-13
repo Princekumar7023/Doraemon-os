@@ -13,6 +13,7 @@ import { setHideAmounts } from '@/lib/privacy';
 
 import HomeTab from '../app/(tabs)/index';
 import { createFakeDailyDb } from '../test-utils/fake-daily-db';
+import { createFakeHabitTables } from '../test-utils/fake-habit-tables';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 import { createFakeMoneyTables } from '../test-utils/fake-money-tables';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
@@ -25,6 +26,7 @@ const mockTasks = createFakeTasksTable();
 const mockMoney = createFakeTransactionsTable();
 const mockNotes = createFakeNotesTable();
 const mockHealth = createFakeHealthTables();
+const mockHabits = createFakeHabitTables();
 const mockBudgets = createFakeMoneyTables();
 const mockDaily = createFakeDailyDb();
 /** `user_settings` is asked for goals (health) and for interests (the learning card). */
@@ -49,6 +51,7 @@ jest.mock('@/lib/supabase', () => ({
           },
         };
       }
+      if (name === 'habits' || name === 'habit_logs') return mockHabits.from(name);
       return mockHealth.from(name);
     },
   },
@@ -88,6 +91,7 @@ beforeEach(() => {
   mockMoney.reset();
   mockNotes.reset();
   mockHealth.reset();
+  mockHabits.reset();
   mockBudgets.reset();
   mockDaily.reset();
   mockCallAi.mockReset();

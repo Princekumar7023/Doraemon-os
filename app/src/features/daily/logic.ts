@@ -96,9 +96,11 @@ type Facts = {
   budgetUsed: number | null;
   today: string;
   part: DayPart;
+  /** Counts only: a habit's name is never sent. Null when unknown. */
+  habits?: { total: number; leftToday: number; bestStreak: number } | null;
 };
 
-export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part }: Facts) {
+export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part, habits }: Facts) {
   const home = homeTasks(tasks, today);
   const named = home.open.filter((entry) => !looksJunk(entry.task.title));
   const unnamed = home.open.length - named.length;
@@ -132,14 +134,16 @@ export function briefingInput({ tasks, transactions, water, meals, goals, budget
     },
     water: { drunkMl: sumToday(water, (row) => row.ml, today), goalMl: goals.water_goal_ml },
     calories: { eaten: sumToday(meals, (row) => row.calories, today), goal: goals.calorie_goal },
+    ...(habits && habits.total > 0 && { habits }),
   };
 }
 
 export type BriefingInput = ReturnType<typeof briefingInput>;
 
 /** Nothing to say anything about: no AI call is spent on it. */
-export function isQuiet({ tasks, money, water, calories }: BriefingInput): boolean {
+export function isQuiet({ tasks, money, water, calories, habits }: BriefingInput): boolean {
   return (
+    !habits &&
     tasks.today.length + tasks.overdue.length + tasks.doneToday + (tasks.unnamed ?? 0) === 0 &&
     money.yesterdaySpent === 0 &&
     money.monthSpent === 0 &&

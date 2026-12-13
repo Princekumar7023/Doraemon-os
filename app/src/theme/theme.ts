@@ -40,6 +40,10 @@ export const color = {
   yellow: '#FFD257',
   /** The day's learning card, and one of the chart colours. */
   teal: '#5CC8D0',
+  /** Habits, and only habits. The streak flame stays gold. */
+  purple: '#C3A6F5',
+  /** A heatmap day outside a run of three: dimmer, still 3:1 on the page and dark enough for its number. */
+  purpleDim: '#8E76C4',
 
   /** The bars of the spending chart that are not today's: quieter pink, still 3:1 on its tile. */
   pinkDim: '#9C5A74',
@@ -52,6 +56,7 @@ export const tile = {
   green: '#0F291F',
   yellow: '#2E2610',
   teal: '#0C2A2E',
+  purple: '#221A3A',
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
@@ -71,7 +76,7 @@ export const chart = {
    * The donut's slices and the category rings, in this order; neighbours are far apart in hue.
    * Never gold, yellow or the danger red: those say a budget is nearly or already over.
    */
-  palette: [color.pink, color.blue, color.green, '#C3A6F5', '#E8906F', color.teal],
+  palette: [color.pink, color.blue, color.green, color.purple, '#E8906F', color.teal],
   /** The surface showing between two slices. */
   sliceGap: 3,
 } as const;
@@ -143,6 +148,11 @@ export const size = {
   send: 48,
   /** The coloured square at the top of a proposal. */
   iconTile: 40,
+  /** The habit screens: a streak or calendar dot, the round tick, the hero's flame, the burst. */
+  dot: 8,
+  tick: 32,
+  flame: 40,
+  burst: 72,
   /** Room at the right of the header for Expo's floating gear (52 wide, 16 in). Development only. */
   toolsGutter: 72,
 } as const;
@@ -195,6 +205,8 @@ export const motion = {
   pressDelayMs: 80,
   stagger: { stepMs: 40, max: 6 },
   countUpMs: 600,
+  /** The burst when the day's last habit is ticked. */
+  celebrateMs: 1000,
   pulseMs: 800,
   pulseLow: 0.55,
   toastMs: 2500,
@@ -221,10 +233,10 @@ export const motion = {
     savedHoldMs: 900,
   },
   /**
-   * Home's tiles arriving, one a beat after another. With six tiles the last one is done at
-   * 5 x stepMs + enterMs, which stays within 300 ms.
+   * Home's tiles arriving, one a beat after another. With seven tiles the last one is done at
+   * 6 x stepMs + enterMs, which stays within 300 ms.
    */
-  home: { stepMs: 24, enterMs: 180, rise: 12 },
+  home: { stepMs: 20, enterMs: 180, rise: 12 },
   /** The briefing and learning cards. */
   daily: {
     /** The briefing's lines fade in one after another, this far apart. */
@@ -250,5 +262,5 @@ export const motion = {
   },
 } as const;
 
-export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green';
+export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple';
 export type TileTone = keyof typeof tile;

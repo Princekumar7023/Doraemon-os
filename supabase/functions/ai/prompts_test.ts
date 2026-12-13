@@ -58,14 +58,14 @@ Deno.test('user-facing tasks ask for Hinglish', () => {
   }
 });
 
-Deno.test('the briefing talks about the day, not in lists of numbers, and not about habits', () => {
+Deno.test('the briefing talks about the day, not in lists of numbers, and only counts habits', () => {
   const sys = buildMessages('briefing', {})[0].content;
   assert(sys.includes('never a list or a report'));
   assert(sys.includes('At most one number'));
   assert(sys.includes('exactly one clear sentence'));
   assert(sys.includes('Never repeat a task title word for word'));
   assert(/random typing/.test(sys));
-  assert(sys.includes('no habits'));
+  assert(sys.includes('never a habit by name'));
 });
 
 Deno.test('unknown task throws', () => {

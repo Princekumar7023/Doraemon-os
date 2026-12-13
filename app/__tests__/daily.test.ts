@@ -151,6 +151,17 @@ describe('what the briefing is told', () => {
     const later = briefingInput({ ...nothing, goals, budgetUsed: null, tasks: [task('x', '2026-12-30T05:00:00Z')] });
     expect(isQuiet(later)).toBe(true);
   });
+
+  it('sends habits as counts, and only when there are any', () => {
+    const base = { ...nothing, goals, budgetUsed: null };
+    const habits = { total: 3, leftToday: 2, bestStreak: 5 };
+    const input = briefingInput({ ...base, habits });
+    expect(input.habits).toEqual(habits);
+    expect(isQuiet(input)).toBe(false);
+    const none = briefingInput({ ...base, habits: { total: 0, leftToday: 0, bestStreak: 0 } });
+    expect(none.habits).toBeUndefined();
+    expect(isQuiet(none)).toBe(true);
+  });
 });
 
 describe('words on the daily cards', () => {

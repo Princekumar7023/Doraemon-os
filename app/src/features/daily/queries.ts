@@ -4,6 +4,8 @@ import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
 import { useGoals, useMealLogs, useWaterLogs } from '@/features/health/queries';
+import { activeStats, daySummary } from '@/features/habits/logic';
+import { useHabitLogs, useHabits } from '@/features/habits/queries';
 import { homeTasks } from '@/features/home/logic';
 import { monthTotals, totals } from '@/features/money/logic';
 import { useTransactions } from '@/features/money/queries';
@@ -77,6 +79,8 @@ export function useDayFacts(today: string, part: DayPart) {
   const meals = useMealLogs(today);
   const goals = useGoals();
   const budgets = useBudgets();
+  const habits = useHabits();
+  const logs = useHabitLogs();
 
   const retry = () => {
     for (const query of [tasks, transactions, water, meals, goals, budgets]) {
@@ -88,7 +92,9 @@ export function useDayFacts(today: string, part: DayPart) {
   // Goals and budgets only colour the picture: without them the defaults and no budget stand in.
   const goal = goals.data ?? (goals.isError ? DEFAULT_GOALS : undefined);
   const budgetsRead = budgets.data !== undefined || budgets.isError;
-  if (!tasks.data || !transactions.data || !water.data || !meals.data || !goal || !budgetsRead) {
+  // Habits are an extra: a failure to read them must not cost the briefing.
+  const habitsRead = Boolean(habits.data && logs.data) || habits.isError || logs.isError;
+  if (!tasks.data || !transactions.data || !water.data || !meals.data || !goal || !budgetsRead || !habitsRead) {
     return { input: null, figures: null, error: lost?.error ?? null, retry };
   }
 
@@ -102,6 +108,8 @@ export function useDayFacts(today: string, part: DayPart) {
     drunk: sumToday(water.data, (row) => row.ml, today),
     waterGoal: goal.water_goal_ml,
   };
+  const summary =
+    habits.data && logs.data ? daySummary(activeStats(habits.data, logs.data, today)) : null;
   const input = briefingInput({
     tasks: tasks.data,
     transactions: transactions.data,
@@ -111,6 +119,7 @@ export function useDayFacts(today: string, part: DayPart) {
     budgetUsed: percentUsed(month, limitOf(budgets.data, OVERALL)),
     today,
     part,
+    habits: summary && { total: summary.total, leftToday: summary.left, bestStreak: summary.bestCurrent },
   });
   return { input, figures, error: null, retry };
 }

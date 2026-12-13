@@ -13,6 +13,7 @@
  */
 import * as Notifications from 'expo-notifications';
 
+import type { Habit } from '@/features/habits/logic';
 import type { Note } from '@/features/notes/logic';
 import type { Task } from '@/features/tasks/logic';
 import { istDayRange, todayIST } from '@/lib/dates';
@@ -34,6 +35,7 @@ export const WATER_HOURS = { start: 9, end: 21, every: 2 } as const;
 /** Some phones allow an app 500 alarms; the soonest ones are the ones that matter. */
 export const MAX_TASK_REMINDERS = 60;
 export const MAX_NOTE_REMINDERS = 30;
+export const MAX_HABIT_REMINDERS = 30;
 /** How many coming occurrences of one repeating item are set, so that they ring unopened. */
 export const OCCURRENCES = 7;
 /** A locked note's words are never shown, so its reminder says only this. */
@@ -45,7 +47,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const BRIEFING_ID = 'briefing';
 
-type Kind = 'task' | 'note' | 'water' | 'briefing' | 'test';
+type Kind = 'task' | 'note' | 'habit' | 'water' | 'briefing' | 'test';
 type Pending = Notifications.NotificationRequest;
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -338,6 +340,36 @@ const cancelWaterReminders = () =>
   inOrder(async () => {
     for (const { identifier } of await pendingOf('water')) await cancel(identifier);
   });
+
+/**
+ * One daily reminder for each habit in use that has a time. `habits` is every habit that is not
+ * deleted; an archived one, or one whose time was cleared, loses its reminder.
+ */
+export function syncHabitReminders(habits: Habit[]): Promise<void> {
+  return inOrder(async () => {
+    const wanted = new Map(
+      habits
+        .flatMap((habit) => {
+          const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(habit.remind_time ?? '');
+          if (!time || habit.archived_at) return [];
+          const istTime = { hour: Number(time[1]), minute: Number(time[2]) };
+          return [[`habit-${habit.id}` as string, { title: habit.name, istTime }] as const];
+        })
+        .slice(0, MAX_HABIT_REMINDERS),
+    );
+
+    const pending = await pendingOf('habit');
+    for (const { identifier } of pending) {
+      if (!wanted.has(identifier)) await cancel(identifier);
+    }
+
+    if (wanted.size === 0 || !(await hasNotificationPermission())) return;
+    await ensureChannel();
+    for (const [id, { title, istTime }] of wanted) {
+      await putDaily(id, title, 'habit', istTime, pending);
+    }
+  });
+}
 
 /** The two repeating reminders, as the settings say. */
 export async function applyDailyReminders(

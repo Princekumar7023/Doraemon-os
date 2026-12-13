@@ -243,13 +243,15 @@ describe('the banned list (docs/design/ui-style-guide.md)', () => {
     ).toEqual([]);
   });
 
-  it('glows only behind the orb and a main button', () => {
+  it('glows only behind the orb, a main button and a reached milestone', () => {
     expect(
       offenders(/<Glow\b/, [
         'src/features/assistant/Orb.tsx',
         'src/components/ui/Button.tsx',
         // Its Send circle is that screen's main button while something is typed.
         'src/features/assistant/AssistantScreen.tsx',
+        // A streak badge, once it is earned.
+        'src/features/habits/HabitDetail.tsx',
       ]),
     ).toEqual([]);
   });

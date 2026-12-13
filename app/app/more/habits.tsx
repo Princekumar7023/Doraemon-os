@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { HabitsScreen } from '@/features/habits/HabitsScreen';
 
-export default function HabitsScreen() {
-  return <Placeholder title="Habits" />;
-}
+export default HabitsScreen;

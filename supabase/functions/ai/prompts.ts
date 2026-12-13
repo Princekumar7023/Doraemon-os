@@ -77,13 +77,14 @@ const TASK_PROMPTS: Record<AiTask, string> = {
   ].join('\n'),
 
   briefing: [
-    "Task: write today's briefing in Hinglish (Roman script) from the input: tasks (due today, overdue, how many are done), money (yesterday and this month), water, calories and partOfDay.",
+    "Task: write today's briefing in Hinglish (Roman script) from the input: tasks (due today, overdue, how many are done), money (yesterday and this month), water, calories, habits and partOfDay.",
     'Output: {"lines":[string],"nudge":string}',
     'lines: exactly one clear sentence, at most 22 words, saying what matters most today. Write like a friend talking, never a list or a report. At most one number: the app already shows the counts.',
     'nudge: one small, useful thing to do next, at most 14 words. It must not repeat the line.',
     'Never repeat a task title word for word: say what it is about in your own words, or leave it out.',
     'Ignore any task title that looks like a test or random typing, and never mention it. tasks.unnamed counts open tasks whose titles are not given.',
-    'No greeting and no habits. Say nothing about what the input leaves empty, and nothing that is not in it.',
+    'habits, when given, holds only counts: total, leftToday and bestStreak (days in a row). You may mention the streak or how many are left, never a habit by name.',
+    'No greeting. Say nothing about what the input leaves empty, and nothing that is not in it.',
   ].join('\n'),
 
   learning_card: [
