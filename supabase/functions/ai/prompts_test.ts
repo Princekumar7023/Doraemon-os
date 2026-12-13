@@ -24,8 +24,8 @@ Deno.test('every task: system prompt asks for JSON, INR, no invented data; input
     parse_expenses: ['entries', 'kind', 'amount', 'category', 'note', 'date'],
     estimate_meal: ['items', 'calories', 'total'],
     assistant: ['reply', 'actions', 'create_task', 'create_expense', 'create_note', 'log_water', 'log_meal'],
-    briefing: ['greeting', 'priorities', 'summary'],
-    learning_card: ['title', 'body', 'tryIt'],
+    briefing: ['lines', 'nudge'],
+    learning_card: ['topic', 'title', 'lines', 'recentTitles'],
     saving_tips: ['tips'],
     mail_digest: ['items', 'importance', 'needsAction', 'summary'],
     web_search: ['answer'],
@@ -56,6 +56,13 @@ Deno.test('user-facing tasks ask for Hinglish', () => {
   for (const task of ['assistant', 'briefing', 'learning_card', 'saving_tips'] as const) {
     assert(/Hinglish/.test(buildMessages(task, {})[0].content), task);
   }
+});
+
+Deno.test('the briefing talks about the day, not in lists of numbers, and not about habits', () => {
+  const sys = buildMessages('briefing', {})[0].content;
+  assert(sys.includes('never a list or a report'));
+  assert(sys.includes('At most one number in a sentence'));
+  assert(sys.includes('no habits'));
 });
 
 Deno.test('unknown task throws', () => {

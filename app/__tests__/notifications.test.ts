@@ -253,7 +253,7 @@ describe('the morning briefing', () => {
     expect(fake.ids()).toEqual(['briefing']);
     expect(daily('briefing')).toEqual(onPhone('08:00'));
     expect(fake.scheduled.get('briefing')!.content.title).toBe(BRIEFING_TEXT);
-    expect(BRIEFING_TEXT).toBe('Good morning — your briefing is ready');
+    expect(BRIEFING_TEXT).toBe('Aaj ki briefing dekh lo');
     expect(fake.count('schedule')).toBe(1);
 
     await scheduleMorningBriefing('06:45');

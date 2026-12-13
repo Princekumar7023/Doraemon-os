@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -257,4 +258,15 @@ it('does nothing while the session is still being read', async () => {
   mockStatus = 'loading';
   await start();
   expect(fake.calls).toEqual([]);
+});
+
+it('a tap on the briefing reminder opens Home, where the briefing is', async () => {
+  const navigate = jest.spyOn(router, 'navigate').mockImplementation(() => {});
+  await start();
+
+  await act(async () => fake.tap('water'));
+  expect(navigate).not.toHaveBeenCalled();
+  await act(async () => fake.tap('briefing'));
+  expect(navigate).toHaveBeenCalledWith('/');
+  navigate.mockRestore();
 });

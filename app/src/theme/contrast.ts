@@ -21,6 +21,7 @@ export type Pair = { name: string; fg: string; bg: string; min: number };
 
 const surfaces = { base: color.base, surface: color.surface, raised: color.raised };
 const categories = { blue: color.blue, pink: color.pink, green: color.green, yellow: color.yellow };
+const accents = { ...categories, teal: color.teal };
 const words = { text: color.text, text2: color.text2 };
 const tiles = Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value]));
 
@@ -36,7 +37,7 @@ const pairs = (
 /** Every text/background, icon/background and edge/surface combination the app is allowed to use. */
 export const CONTRAST_PAIRS: Pair[] = [
   // Cream, secondary text, gold and the category colours, as words or icons on any surface.
-  ...pairs({ ...words, gold: color.gold, ...categories }, surfaces, MIN.body),
+  ...pairs({ ...words, gold: color.gold, ...accents }, surfaces, MIN.body),
   // Cream and secondary text on the category tiles and the day-arc tints.
   ...pairs(
     words,
@@ -54,6 +55,10 @@ export const CONTRAST_PAIRS: Pair[] = [
   ...pairs({ pink: color.pink }, { 'pink tile': tile.pink }, MIN.body),
   ...pairs({ green: color.green }, { 'green tile': tile.green }, MIN.body),
   ...pairs({ yellow: color.yellow }, { 'yellow tile': tile.yellow }, MIN.body),
+  // The learning card's topic icon.
+  ...pairs({ teal: color.teal }, { 'teal tile': tile.teal }, MIN.body),
+  // The briefing's water chip: a blue ring, drop and figure on the health tile.
+  ...pairs({ blue: color.blue }, { 'green tile': tile.green }, MIN.body),
   ...Object.entries(dayTint).flatMap(([name, { accent, background }]) =>
     pairs({ accent }, { [`${name} tint`]: background }, MIN.body),
   ),

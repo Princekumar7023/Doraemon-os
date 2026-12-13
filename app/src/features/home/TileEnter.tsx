@@ -1,4 +1,5 @@
 import { use, useEffect, useState, type PropsWithChildren } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -15,7 +16,12 @@ import { useMotion } from '@/theme/useMotion';
  * there. Under the splash it is never faded out, so that the page it lifts off is complete: the
  * tile only rises, once the splash has gone.
  */
-export function TileEnter({ index, children }: PropsWithChildren<{ index: number }>) {
+export function TileEnter({
+  index,
+  step = motion.home.stepMs,
+  style: place,
+  children,
+}: PropsWithChildren<{ index: number; step?: number; style?: StyleProp<ViewStyle> }>) {
   const moving = useMotion();
   const launching = use(LaunchingContext);
   // Decided once, when the tile is created.
@@ -27,14 +33,14 @@ export function TileEnter({ index, children }: PropsWithChildren<{ index: number
     if (!moving) progress.set(1);
     else if (!launching) {
       const arrive = withTiming(1, { duration: motion.home.enterMs });
-      progress.set(withDelay(index * motion.home.stepMs, arrive));
+      progress.set(withDelay(index * step, arrive));
     }
-  }, [index, launching, moving, progress]);
+  }, [index, step, launching, moving, progress]);
 
   const style = useAnimatedStyle(() => ({
     opacity: atLaunch ? 1 : progress.get(),
     transform: [{ translateY: (1 - progress.get()) * motion.home.rise }],
   }));
 
-  return <Animated.View style={style}>{children}</Animated.View>;
+  return <Animated.View style={[place, style]}>{children}</Animated.View>;
 }

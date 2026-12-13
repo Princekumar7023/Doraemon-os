@@ -345,7 +345,9 @@ describe('loading, errors and offline', () => {
   it.each(CARDS)('%s shows a loading shape, not zeros, while it waits', async (testID, table) => {
     mockHanging.add(table);
     await renderHome({ settle: false });
-    await waitFor(() => expect(screen.queryAllByTestId(/-loading$/)).toHaveLength(1));
+    // Only that card waits (the briefing and learning cards, which need it too, apart).
+    const cards = /^home-(tasks|money|health|notes)-loading$/;
+    await waitFor(() => expect(screen.queryAllByTestId(cards)).toHaveLength(1));
     expect(screen.getByTestId(`${testID}-loading`)).toBeOnTheScreen();
     expect(screen.queryByTestId(testID)).toBeNull();
   });

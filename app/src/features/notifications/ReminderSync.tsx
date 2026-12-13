@@ -6,6 +6,7 @@
  * It draws nothing. While the tasks or the settings are not loaded it leaves the reminders alone,
  * so opening the app offline does not remove them.
  */
+import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useTasks } from '@/features/tasks/queries';
@@ -17,6 +18,7 @@ import {
   applyDailyReminders,
   cancelAllReminders,
   inBackground,
+  onBriefingTap,
   showWhileOpen,
   syncTaskReminders,
 } from './schedule';
@@ -38,6 +40,8 @@ function Following() {
   const wake = useWake();
 
   useEffect(showWhileOpen, []);
+  // The briefing is Home's first card.
+  useEffect(() => onBriefingTap(() => router.navigate('/')), []);
 
   const wantsAny = Boolean(
     prefs &&

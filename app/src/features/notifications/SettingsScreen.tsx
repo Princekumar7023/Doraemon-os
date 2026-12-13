@@ -143,7 +143,7 @@ function Reminders({ userId }: { userId: string }) {
       <ToggleRow
         testID="reminder-briefing"
         label="Morning briefing"
-        hint="Roz neeche wale time par. Briefing card abhi aana baaki hai."
+        hint="Roz neeche wale time par. Tap karo to Home par briefing khulti hai."
         value={values.briefing_reminder}
         onChange={toggle('briefing_reminder')}
       />

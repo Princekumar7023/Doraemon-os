@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { LearnScreen } from '@/features/daily/LearnScreen';
 
-export default function LearnScreen() {
-  return <Placeholder title="Learn" />;
-}
+export default LearnScreen;

@@ -9,7 +9,9 @@ import { Screen } from '@/components/ui/Screen';
 import { Ring, SpendBars } from '@/features/home/charts';
 import { Donut } from '@/features/money/Donut';
 import { TileEnter } from '@/features/home/TileEnter';
+import { Shimmer } from '@/features/daily/parts';
 import { formatINR } from '@/lib/dates';
+import { motion } from '@/theme/theme';
 
 // The other tests run with motion off. These run it on, the way a phone does.
 jest.mock('@/theme/useMotion', () => ({ useMotion: () => true }));
@@ -222,5 +224,29 @@ describe('Money charts with motion on', () => {
     expect(screen.getByTestId('donut-cover', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('slice-Food', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('slice-Rent', { includeHiddenElements: true })).toBeTruthy();
+  });
+});
+
+describe('the briefing and learning cards with motion on', () => {
+  it('shows a shimmer that is not a spinner, and lines that end up in place', async () => {
+    const card = () => (
+      <>
+        <Shimmer testID="x-loading" />
+        <TileEnter index={2} step={motion.daily.lineStepMs} style={{ flexGrow: 1 }}>
+          <Text>ek line</Text>
+        </TileEnter>
+      </>
+    );
+    await render(card());
+    await countUp();
+    // The stock mock reads the style only as it renders.
+    await screen.rerender(card());
+    await screen.rerender(card());
+    expect(screen.getByTestId('x-loading')).toBeOnTheScreen();
+    expect(screen.getByText('ek line')).toBeVisible();
+  });
+
+  it('has Home’s six tiles all in within 300 ms', () => {
+    expect(5 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
   });
 });

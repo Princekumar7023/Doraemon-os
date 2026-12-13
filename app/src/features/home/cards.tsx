@@ -1,4 +1,4 @@
-/** Home's four cards. Each loads, fails and retries on its own, so one cannot take down another. */
+/** Home's category cards. Each loads, fails and retries on its own, so one cannot take down another. */
 import { useRouter } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -42,7 +42,7 @@ const PREVIEW = 100;
 
 type CardProps = { today: string };
 
-export function TodayTasksCard({ today }: CardProps) {
+export function TodayTasksCard({ today, robot = true }: CardProps & { robot?: boolean }) {
   const router = useRouter();
   const scale = useChartScale();
   const list = useTasks('all');
@@ -96,7 +96,7 @@ export function TodayTasksCard({ today }: CardProps) {
 
       {open.length === 0 && (
         <View style={styles.empty}>
-          <Mascot mood={total > 0 ? 'celebrating' : 'happy'} size={size.mascotCard} />
+          {robot && <Mascot mood={total > 0 ? 'celebrating' : 'happy'} size={size.mascotCard} />}
           <AppText style={styles.fill}>
             {total > 0 ? 'Aaj ke sab kaam ho gaye.' : 'Aaj koi kaam nahi.'}
           </AppText>

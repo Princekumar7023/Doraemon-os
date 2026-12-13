@@ -4,6 +4,8 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
+import { BriefingCard } from '@/features/daily/BriefingCard';
+import { LearnCard } from '@/features/daily/LearnCard';
 import { QuickCapture } from '@/features/notes/QuickCapture';
 import { useClock, useToday } from '@/lib/useToday';
 import { dayPartIST } from '@/theme/dayPart';
@@ -23,6 +25,8 @@ export function HomeScreen() {
   const part = useClock(readDayPart);
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  // One robot on a screen: the briefing has it when it cannot load.
+  const [briefingRobot, setBriefingRobot] = useState(false);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -53,16 +57,22 @@ export function HomeScreen() {
           </AppText>
         </View>
         <TileEnter index={0}>
-          <TodayTasksCard today={today} />
+          <BriefingCard today={today} onRobot={setBriefingRobot} />
         </TileEnter>
         <TileEnter index={1}>
-          <TodaySpendCard today={today} />
+          <TodayTasksCard today={today} robot={!briefingRobot} />
         </TileEnter>
         <TileEnter index={2}>
-          <WaterCaloriesCard today={today} />
+          <TodaySpendCard today={today} />
         </TileEnter>
         <TileEnter index={3}>
+          <WaterCaloriesCard today={today} />
+        </TileEnter>
+        <TileEnter index={4}>
           <NotesCard />
+        </TileEnter>
+        <TileEnter index={5}>
+          <LearnCard />
         </TileEnter>
       </ScrollView>
       <QuickCapture />

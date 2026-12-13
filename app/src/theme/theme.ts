@@ -38,6 +38,8 @@ export const color = {
   pink: '#FF93B7',
   green: '#74DDA9',
   yellow: '#FFD257',
+  /** The day's learning card, and one of the chart colours. */
+  teal: '#5CC8D0',
 
   /** The bars of the spending chart that are not today's: quieter pink, still 3:1 on its tile. */
   pinkDim: '#9C5A74',
@@ -49,6 +51,7 @@ export const tile = {
   pink: '#33172A',
   green: '#0F291F',
   yellow: '#2E2610',
+  teal: '#0C2A2E',
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
@@ -56,7 +59,8 @@ export const dayTint = {
   subah: { background: tile.pink, accent: color.pink },
   dopahar: { background: tile.blue, accent: color.blue },
   shaam: { background: tile.yellow, accent: color.yellow },
-  raat: { background: color.surface, accent: color.text2 },
+  // Not `surface`: the briefing's icon tile sits on a card of that colour.
+  raat: { background: color.raised, accent: color.text2 },
 } as const;
 
 /** Charts on Home and Money. */
@@ -67,7 +71,7 @@ export const chart = {
    * The donut's slices and the category rings, in this order; neighbours are far apart in hue.
    * Never gold, yellow or the danger red: those say a budget is nearly or already over.
    */
-  palette: [color.pink, color.blue, color.green, '#C3A6F5', '#E8906F', '#5CC8D0'],
+  palette: [color.pink, color.blue, color.green, '#C3A6F5', '#E8906F', color.teal],
   /** The surface showing between two slices. */
   sliceGap: 3,
 } as const;
@@ -96,8 +100,13 @@ export const size = {
   /** The thickness of a progress bar. */
   bar: 12,
   /** A goal ring on Home, and the small one for today's tasks. */
-  ring: { large: 124, small: 56 },
-  ringStroke: { large: 10, small: 6 },
+  ring: { large: 124, small: 56, mini: 48 },
+  ringStroke: { large: 10, small: 6, mini: 5 },
+  /** The narrowest a briefing chip may be before the row wraps. */
+  briefChip: 88,
+  /** The learning card's picture of its topic. */
+  topicTile: 64,
+  topicIcon: 36,
   /** The Money screen's big spend ring and category donut. */
   spendRing: { diameter: 216, stroke: 16 },
   donut: { diameter: 200, stroke: 28 },
@@ -210,10 +219,20 @@ export const motion = {
     savedHoldMs: 900,
   },
   /**
-   * Home's tiles arriving, one a beat after another. With four tiles the last one is done at
-   * 3 x stepMs + enterMs, which stays within 300 ms.
+   * Home's tiles arriving, one a beat after another. With six tiles the last one is done at
+   * 5 x stepMs + enterMs, which stays within 300 ms.
    */
-  home: { stepMs: 40, enterMs: 180, rise: 12 },
+  home: { stepMs: 24, enterMs: 180, rise: 12 },
+  /** The briefing and learning cards. */
+  daily: {
+    /** The briefing's lines fade in one after another, this far apart. */
+    lineStepMs: 140,
+    /** "Aur ek": how far the old card leaves and the new one arrives from, and how long it takes. */
+    swap: 48,
+    swapMs: 260,
+    /** One turn of the refresh icon. */
+    spinMs: 500,
+  },
   /** Opening the app. */
   launch: {
     /** Past this, the splash is handed to its copy in the app, which adds the name. */

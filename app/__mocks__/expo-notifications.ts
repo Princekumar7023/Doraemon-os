@@ -21,6 +21,13 @@ export const __notifications = {
   /** Names of calls that fail. */
   failing: new Set<string>(),
   handler: null as unknown,
+  /** Who is listening for taps. */
+  taps: new Set<(response: unknown) => void>(),
+  /** A tap on a reminder of this kind. */
+  tap(kind: string) {
+    const response = { notification: { request: { content: { data: { kind } } } } };
+    __notifications.taps.forEach((listener) => listener(response));
+  },
 
   grant() {
     __notifications.permission = { granted: true, canAskAgain: true };
@@ -41,6 +48,7 @@ export const __notifications = {
     __notifications.calls = [];
     __notifications.failing.clear();
     __notifications.handler = null;
+    __notifications.taps.clear();
   },
 };
 
@@ -56,6 +64,11 @@ export const SchedulableTriggerInputTypes = { DATE: 'date', DAILY: 'daily' };
 
 export function setNotificationHandler(handler: unknown) {
   __notifications.handler = handler;
+}
+
+export function addNotificationResponseReceivedListener(listener: (response: unknown) => void) {
+  __notifications.taps.add(listener);
+  return { remove: () => void __notifications.taps.delete(listener) };
 }
 
 export async function setNotificationChannelAsync(id: string, channel: Record<string, unknown>) {

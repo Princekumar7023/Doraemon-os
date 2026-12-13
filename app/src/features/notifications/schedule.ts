@@ -18,7 +18,8 @@ import { istDayRange, todayIST } from '@/lib/dates';
 import { CHANNEL_ID, ensureChannel, hasNotificationPermission } from './permissions';
 import { loadReminderPrefs, type ReminderPrefs } from './prefs';
 
-export const BRIEFING_TEXT = 'Good morning — your briefing is ready';
+// Says no more than is true: the briefing is written when the app is opened.
+export const BRIEFING_TEXT = 'Aaj ki briefing dekh lo';
 export const WATER_TEXT = 'Paani peene ka time';
 export const WATER_HOURS = { start: 9, end: 21, every: 2 } as const;
 /** Some phones allow an app 500 alarms; the soonest tasks are the ones that matter. */
@@ -313,6 +314,19 @@ export function showWhileOpen(): void {
     });
   } catch (error) {
     warn(error);
+  }
+}
+
+/** Calls `open` when the briefing reminder is tapped. Returns what stops listening. */
+export function onBriefingTap(open: () => void): () => void {
+  try {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      if (response.notification.request.content.data?.kind === 'briefing') open();
+    });
+    return () => subscription.remove();
+  } catch (error) {
+    warn(error);
+    return () => {};
   }
 }
 
