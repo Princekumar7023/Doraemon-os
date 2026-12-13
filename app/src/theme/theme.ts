@@ -35,6 +35,9 @@ export const color = {
   pink: '#FF93B7',
   green: '#74DDA9',
   yellow: '#FFD257',
+
+  /** The bars of the spending chart that are not today's: quieter pink, still 3:1 on its tile. */
+  pinkDim: '#9C5A74',
 } as const;
 
 /** The dark tile of each category. */
@@ -51,6 +54,12 @@ export const dayTint = {
   dopahar: { background: tile.blue, accent: color.blue },
   shaam: { background: tile.yellow, accent: color.yellow },
   raat: { background: color.surface, accent: color.text2 },
+} as const;
+
+/** Charts on Home. */
+export const chart = {
+  /** The unfilled part of a ring: the ring's own colour, faint. Decoration only. */
+  trackOpacity: 0.22,
 } as const;
 
 /** The soft gold glow: only behind the orb and the one main button showing. */
@@ -76,6 +85,13 @@ export const size = {
   checkbox: 26,
   /** The thickness of a progress bar. */
   bar: 12,
+  /** A goal ring on Home, and the small one for today's tasks. */
+  ring: { large: 124, small: 56 },
+  ringStroke: { large: 10, small: 6 },
+  /** The seven-day spending chart. */
+  spendChart: { height: 72, bar: 18, barMin: 4, barRadius: 4, baseline: 2 },
+  /** The robot on a Home card. */
+  mascotCard: 72,
   /** The round "+" button. */
   fab: 56,
   /** A text box with several lines, before it starts to scroll. */
@@ -135,7 +151,7 @@ export const type = {
 } as const;
 
 /** The phone's font-size setting is honoured; only the already large display sizes are capped. */
-export const maxFontScale = { display: 1.3, tab: 1.2 } as const;
+export const maxFontScale = { display: 1.3, tab: 1.2, chart: 1.4 } as const;
 
 export const motion = {
   /** Off under Jest, so that everything is where it ends up at once. */
@@ -147,6 +163,8 @@ export const motion = {
   fadeMs: 180,
   slide: 24,
   pressScale: 0.97,
+  /** How long a finger rests on a tile before it counts as a press and not a scroll. */
+  pressDelayMs: 80,
   stagger: { stepMs: 40, max: 6 },
   countUpMs: 600,
   pulseMs: 800,
@@ -174,6 +192,11 @@ export const motion = {
     /** How long the gold check shows before the card folds into "Saved". */
     savedHoldMs: 900,
   },
+  /**
+   * Home's tiles arriving, one a beat after another. With four tiles the last one is done at
+   * 3 x stepMs + enterMs, which stays within 300 ms.
+   */
+  home: { stepMs: 40, enterMs: 180, rise: 12 },
   /** Opening the app. */
   launch: {
     /** Past this, the splash is handed to its copy in the app, which adds the name. */

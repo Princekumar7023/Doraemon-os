@@ -1,0 +1,81 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/ui/AppText';
+import { Screen } from '@/components/ui/Screen';
+import { QuickCapture } from '@/features/notes/QuickCapture';
+import { useClock, useToday } from '@/lib/useToday';
+import { dayPartIST } from '@/theme/dayPart';
+import { color, size, space } from '@/theme/theme';
+
+import { NotesCard, TodaySpendCard, TodayTasksCard, WaterCaloriesCard } from './cards';
+import { greeting, longDate } from './logic';
+import { TileEnter } from './TileEnter';
+
+/** What pulling down reloads. */
+const SHOWN = ['tasks', 'transactions', 'water_logs', 'meal_logs', 'user_settings', 'notes'];
+
+const readDayPart = () => dayPartIST();
+
+export function HomeScreen() {
+  const today = useToday();
+  const part = useClock(readDayPart);
+  const client = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    // A failed reload is shown by its own card, so there is nothing to catch here.
+    await Promise.all(SHOWN.map((key) => client.refetchQueries({ queryKey: [key], type: 'active' })));
+    setRefreshing(false);
+  };
+
+  return (
+    <Screen>
+      <ScrollView
+        testID="home-scroll"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            colors={[color.gold]}
+            progressBackgroundColor={color.raised}
+          />
+        }>
+        <View>
+          <AppText variant="title" accessibilityRole="header">
+            {greeting(part)}
+          </AppText>
+          <AppText variant="label" tone="text2">
+            {longDate(today)}
+          </AppText>
+        </View>
+        <TileEnter index={0}>
+          <TodayTasksCard today={today} />
+        </TileEnter>
+        <TileEnter index={1}>
+          <TodaySpendCard today={today} />
+        </TileEnter>
+        <TileEnter index={2}>
+          <WaterCaloriesCard today={today} />
+        </TileEnter>
+        <TileEnter index={3}>
+          <NotesCard />
+        </TileEnter>
+      </ScrollView>
+      <QuickCapture />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    // The last tile can be scrolled clear of the "+".
+    paddingBottom: size.fabClearance,
+    gap: space.md,
+  },
+});

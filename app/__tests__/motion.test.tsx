@@ -6,6 +6,8 @@ import { SavedMark } from '@/features/assistant/ActionPreview';
 import { Orb } from '@/features/assistant/Orb';
 import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
+import { Ring, SpendBars } from '@/features/home/charts';
+import { TileEnter } from '@/features/home/TileEnter';
 import { formatINR } from '@/lib/dates';
 
 // The other tests run with motion off. These run it on, the way a phone does.
@@ -66,6 +68,61 @@ describe('BigNumber with motion on', () => {
     await screen.rerender(<BigNumber value={120.5} format={formatINR} />);
     await countUp();
     expect(screen.getByText('₹120.50')).toBeOnTheScreen();
+  });
+});
+
+describe('a number that counts up once', () => {
+  it('counts to its first figure, then shows later ones as they are', async () => {
+    await render(<BigNumber once value={2570} format={formatINR} />);
+    expect(screen.queryByText('₹2,570')).toBeNull();
+    await countUp();
+    expect(screen.getByText('₹2,570')).toBeOnTheScreen();
+
+    await screen.rerender(<BigNumber once value={3000} format={formatINR} />);
+    expect(screen.getByText('₹3,000')).toBeOnTheScreen();
+  });
+});
+
+describe('Home with motion on', () => {
+  const tile = (launching: boolean) => (
+    <LaunchingContext value={launching}>
+      <TileEnter index={3}>
+        <Text>card</Text>
+      </TileEnter>
+    </LaunchingContext>
+  );
+
+  it('never fades a tile out under the splash, during the launch or after it', async () => {
+    await render(tile(true));
+    expect(screen.getByText('card')).toBeVisible();
+    await screen.rerender(tile(false));
+    await countUp();
+    await screen.rerender(tile(false));
+    expect(screen.getByText('card')).toBeVisible();
+  });
+
+  it('brings a tile in at any other time', async () => {
+    await render(tile(false));
+    await countUp();
+    // The stock mock reads the style only as it renders.
+    await screen.rerender(tile(false));
+    await screen.rerender(tile(false));
+    expect(screen.getByText('card')).toBeVisible();
+  });
+
+  it('draws a filling ring and filling bars', async () => {
+    await render(
+      <>
+        <Ring testID="ring" share={0.5} tone="green" diameter={100} thickness={10} label="Paani">
+          <Text>figure</Text>
+        </Ring>
+        <SpendBars days={['2026-12-12', '2026-12-13']} amounts={[10, 20]} today="2026-12-13" />
+      </>,
+    );
+    await countUp();
+    expect(screen.getByTestId('ring-arc', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('spend-fill-2026-12-13', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByLabelText('Aaj, 13 Dec: ₹20')).toBeOnTheScreen();
   });
 });
 

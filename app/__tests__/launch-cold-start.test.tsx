@@ -78,8 +78,11 @@ it('shows Home, fully visible, as the splash lifts', async () => {
 
   expect(hide).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('launch-screen')).toBeNull();
-  expect(screen.getByRole('header', { name: 'Home' })).toBeVisible();
-  expect(screen.getByText('Home abhi ban raha hai.')).toBeVisible();
+  expect(screen.getByRole('header', { name: /^(Good (morning|afternoon|evening)|Namaste)$/ })).toBeVisible();
+  // The cards too, whatever they have to say with the network down: none waits to be faded in.
+  for (const name of ['tasks', 'money', 'health', 'notes']) {
+    expect(screen.getByTestId(new RegExp(`^home-${name}(-loading|-error)?$`))).toBeVisible();
+  }
 });
 
 it('shows sign-in, fully visible, when there is no session', async () => {

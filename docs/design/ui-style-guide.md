@@ -38,12 +38,15 @@ Categories keep their colours, each with a dark tile:
 | `green`  | green  | health, income | `#0F291F` |
 | `yellow` | yellow | notes          | `#2E2610` |
 
+`pinkDim` (`#9C5A74`) is only for the spending chart's bars that are not today's, on the pink tile.
+`edge` does not reach 3:1 on the green or yellow tile, so a button never sits on a coloured tile.
+
 Category colour says what something is about. It is not a second accent: buttons, focus and
 selection stay gold or cream. Big numbers take their category colour. Small text on a tile stays
 `text` or `text2`.
 
-The Home day-arc tile (not built yet) follows the hour in India (`dayPartIST()` and `dayTint`):
-subah 5-11, dopahar 11-16, shaam 16-19, raat 19-5.
+Home's greeting follows the hour in India (`dayPartIST()`): subah 5-11, dopahar 11-16, shaam
+16-19, raat 19-5. The day-arc tile (`dayTint`) is not built.
 
 Radii: cards and tiles 24, the Assistant's input pill 28, buttons 18, inputs 16, pill for chips and
 the tab indicator. Spacing comes from `space`. Touch targets are at least `size.touch` (48).
@@ -83,13 +86,14 @@ with the phone's font size turned up.
 | `Glow`                 | used by the main button and the orb; not on its own                 |
 | `IconButton`           | icon only; `label` is required                                      |
 | `Press`                | any other tappable thing                                            |
-| `Tile`                 | a dark tappable block in a category's colour                        |
+| `Tile`                 | a dark tappable block in a category's colour; `detail` for parts    |
+|                        | a screen reader must be able to stop on                             |
 | `Row`                  | a list line with a thin divider                                     |
 | `Input`, `Chip`        | fields and choices; a chosen chip is solid cream                    |
 | `EmptyState`           | empty and could-not-load states, with an optional mascot and action |
 | `Banner`, `Toast`      | errors, warnings, offline; a short success word                     |
 | `Skeleton`             | loading                                                             |
-| `BigNumber`            | a total that counts to its new value                                |
+| `BigNumber`            | a total that counts to its new value (`once`: only the first time)  |
 | `ProgressBar`          | how far along a goal is, with the figure written beside it          |
 | `Enter`, `useEntering` | staggered entrance for the first rows of a list                     |
 | `TabBar`               | the five tabs                                                       |
@@ -121,7 +125,7 @@ money carries `-` or `+`, selection has a filled shape, errors have an icon and 
 - Screen arrival: short fade and a 24px slide.
 - Lists: a small stagger on the first 6 rows only. Never animate every row of a long list.
 - Every pressable gives feedback: it squishes a little. The main button also gives a light haptic.
-  Tiles squish and tighten their corners.
+  Tiles squish and tighten their corners, with a light haptic on the press.
 - A `Row` takes a flat `raised` tint while pressed. No Android ripple anywhere: Android 12 draws it
   with a speckled sparkle.
 - Animate on the UI thread with Reanimated. `BigNumber` is the one exception (it redraws one text).
@@ -136,6 +140,19 @@ Two rules learned on a real Android build:
 
 Most tests run with motion off, so anything animated also needs a case in
 `app/__tests__/motion.test.tsx`.
+
+## Home
+
+- Greeting and date, then four tiles: today's tasks (blue), spending (pink), water and calories
+  (green), notes (yellow). The "+" is quick capture, and the only glow.
+- Each card loads, fails and retries on its own. Loading is a still shape (nothing on Home loops);
+  a failed card is on `surface` with a retry; a failed reload keeps the figures and says they are old.
+- One robot, on the Today card, only when nothing is left to do.
+- Overdue is the word "Overdue" with an icon. Today's bar is brighter and labelled "Aaj".
+- Rings (`features/home/charts.tsx`): the figure in the middle, the name under it, full at 100% or
+  more. They grow with the font size up to 1.4 and wrap to one above the other.
+- Motion: tiles fade and rise, done within 300 ms (`features/home/TileEnter.tsx`); numbers count,
+  rings and bars fill, once. Under the splash a tile only rises. Reduce motion: all of it in place.
 
 ## The Assistant
 

@@ -53,6 +53,8 @@ export const CONTRAST_PAIRS: Pair[] = [
   ...Object.entries(dayTint).flatMap(([name, { accent, background }]) =>
     pairs({ accent }, { [`${name} tint`]: background }, MIN.body),
   ),
+  // The quieter bars of the spending chart, on the money tile.
+  ...pairs({ 'dim pink': color.pinkDim }, { 'pink tile': tile.pink }, MIN.edge),
   // Words and icons on the main button, the send circle and the selected tab; on a chosen chip.
   ...pairs({ onGold: color.onGold }, { gold: color.gold }, MIN.body),
   ...pairs({ base: color.base }, { 'selected chip': color.text }, MIN.body),

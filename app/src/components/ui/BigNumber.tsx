@@ -14,23 +14,29 @@ type Props = {
   tone?: TextTone;
   variant?: TextVariant;
   style?: StyleProp<TextStyle>;
+  /** Count up only the first time; later figures appear as they are. */
+  once?: boolean;
+  maxFontSizeMultiplier?: number;
 };
 
 /**
  * A large number that counts to its new value. The count runs on the JavaScript side (only this
  * text redraws); it is skipped under reduce-motion and in tests.
  */
-export function BigNumber({ value, format, tone, variant = 'hero', style }: Props) {
+export function BigNumber({ value, format, tone, variant = 'hero', style, once, maxFontSizeMultiplier }: Props) {
   const moving = useMotion();
   const target = value ?? Number.NaN;
   // The figure the count has reached. It stays put while the value is unknown, so it is always a
   // real number to count on from.
   const [shown, setShown] = useState(0);
   const last = useRef(0);
+  // Set when a `once` number has had its count.
+  const [counted, setCounted] = useState(false);
+  const still = Boolean(once) && counted;
 
   useEffect(() => {
     const from = last.current;
-    if (!moving || !Number.isFinite(target) || from === target) return;
+    if (!moving || still || !Number.isFinite(target) || from === target) return;
     let frame = 0;
     const started = Date.now();
     const step = () => {
@@ -41,12 +47,13 @@ export function BigNumber({ value, format, tone, variant = 'hero', style }: Prop
       // A whole figure counts in whole steps, so that paise do not flicker past on the way.
       setShown(Number.isInteger(target) ? Math.round(at) : at);
       if (t < 1) frame = requestAnimationFrame(step);
+      else if (once) setCounted(true);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [moving, target]);
+  }, [moving, once, still, target]);
 
-  const counting = moving && Number.isFinite(target);
+  const counting = moving && !still && Number.isFinite(target);
 
   return (
     <AppText
@@ -54,6 +61,7 @@ export function BigNumber({ value, format, tone, variant = 'hero', style }: Prop
       tone={tone}
       numberOfLines={1}
       adjustsFontSizeToFit
+      {...(maxFontSizeMultiplier !== undefined && { maxFontSizeMultiplier })}
       // Screen readers get the real figure, not one that is still counting.
       accessibilityLabel={format(target)}
       style={style}>
