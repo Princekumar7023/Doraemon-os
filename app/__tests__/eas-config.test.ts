@@ -46,6 +46,19 @@ describe('the preview build', () => {
   });
 });
 
+describe('reminders on time', () => {
+  // Without one of these, Android 12 and later delivers every reminder when it likes.
+  // USE_EXACT_ALARM is Android 13 and later; SCHEDULE_EXACT_ALARM covers 12.
+  it('may set exact alarms without asking', () => {
+    expect(expo().android.permissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.SCHEDULE_EXACT_ALARM',
+        'android.permission.USE_EXACT_ALARM',
+      ]),
+    );
+  });
+});
+
 describe('notification icon', () => {
   it('is tinted with the accent colour', () => {
     expect(notifications().color).toBe(color.gold);

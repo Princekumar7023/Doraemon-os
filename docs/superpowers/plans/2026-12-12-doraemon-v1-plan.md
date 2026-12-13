@@ -400,6 +400,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
   - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
   - Re-check notifications on the real APK, not only in Expo Go (from Task 11): the permission prompt, a task reminder with the app closed, the morning and water reminders, a reminder after restarting the phone, and how late battery saving makes them.
 - [x] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
+- **Late reminders (found on APK 1, fixed in versionCode 2):** no exact-alarm permission was declared, so `expo-notifications` 58.1.11 used the inexact `setAndAllowWhileIdle`. `app.json` now declares `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM`, every reminder uses `delivery: 'alarmClock'` (`setAlarmClock`; the status bar shows an alarm icon while one is pending), each run of the app sets pending alarms again (a force stop drops them but not the library's saved list), the channel is `reminders-v2` with vibration, and Settings has a 1-minute test reminder. **Before any Play Store release:** remove `USE_EXACT_ALARM` (Play allows it only for alarm and calendar apps), ask for `SCHEDULE_EXACT_ALARM` in the app, and keep `alarmClock` only where it is justified.
 
 **APK 1 is Prince's start-using milestone (features 1-6 and 15's task, water and morning reminders). Tasks 13-15 follow it.**
 

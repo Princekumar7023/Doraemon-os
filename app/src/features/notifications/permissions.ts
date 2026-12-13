@@ -7,7 +7,9 @@ import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-export const CHANNEL_ID = 'reminders';
+export const CHANNEL_ID = 'reminders-v2';
+/** APK 1's channel, which did not vibrate. */
+const OLD_CHANNEL_ID = 'reminders';
 /** Set once the app has asked on its own, so that it never does again. */
 const ASKED_KEY = 'notifications.asked';
 
@@ -16,12 +18,19 @@ export type PermissionState = 'granted' | 'ask' | 'blocked';
 
 const listeners = new Set<() => void>();
 
-/** Creating it again changes nothing. Android 13 shows no permission question without a channel. */
+/**
+ * Creating it again changes nothing. Android 13 shows no permission question without a channel.
+ * Android also never lets a channel's vibration be changed afterwards, hence a new id rather than
+ * an edit. No `sound` is given, which leaves the phone's default.
+ */
 export async function ensureChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Reminders',
     importance: Notifications.AndroidImportance.HIGH,
+    enableVibrate: true,
   });
+  // Only tidies the phone's settings screen, so a failure must not cost the reminder.
+  await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => {});
 }
 
 async function readState(): Promise<PermissionState | null> {

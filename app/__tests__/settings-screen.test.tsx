@@ -260,6 +260,49 @@ describe('reminders', () => {
     expect(screen.getByTestId('notifications-off')).toBeOnTheScreen();
   });
 
+  describe('the test button', () => {
+    it('sets a reminder one minute ahead and says what to do', async () => {
+      await renderScreen();
+      const before = Date.now();
+      await press('test-reminder');
+
+      await waitFor(() => expect(screen.getByTestId('test-reminder-status')).toHaveTextContent(/1 minute/));
+      expect(fake.ids()).toEqual(['test-reminder']);
+      const at = new Date(fake.scheduled.get('test-reminder')!.trigger!.date!).getTime();
+      expect(at).toBeGreaterThanOrEqual(before + 60_000);
+      expect(at).toBeLessThanOrEqual(Date.now() + 60_000);
+    });
+
+    it('asks for permission first, and sets it once allowed', async () => {
+      fake.reset();
+      fake.askable(true);
+      await renderScreen();
+      await press('test-reminder');
+
+      await waitFor(() => expect(fake.ids()).toEqual(['test-reminder']));
+      expect(fake.count('requestPermissions')).toBe(1);
+    });
+
+    it('says it could not when permission is refused', async () => {
+      fake.reset();
+      await renderScreen();
+      await press('test-reminder');
+
+      await waitFor(() => expect(screen.getByTestId('test-reminder-status')).toHaveTextContent(/permission/i));
+      expect(fake.ids()).toEqual([]);
+    });
+
+    it('says so when Android refuses the reminder', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      await renderScreen();
+      fake.failing.add('schedule');
+      await press('test-reminder');
+
+      await waitFor(() => expect(screen.getByTestId('test-reminder-status')).toHaveTextContent(/nahi laga/));
+      expect(fake.ids()).toEqual([]);
+    });
+  });
+
   it('offers a retry when the reminder settings cannot load, and keeps sign-out', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockDb.error = NETWORK_ERROR;

@@ -19,6 +19,7 @@ import { space } from '@/theme/theme';
 
 import { ensureNotificationPermission, usePermissionState } from './permissions';
 import { useReminderPrefs, useSaveReminderPrefs, type ReminderPrefs } from './prefs';
+import { scheduleTestReminder } from './schedule';
 
 export function SettingsScreen() {
   const { session, signOut } = useAuth();
@@ -190,10 +191,61 @@ function Reminders({ userId }: { userId: string }) {
           )}
         </Banner>
       )}
+      <TestReminder />
+
       <AppText variant="caption" tone="text2">
-        Times India (IST) ke hain. Battery bachane ke liye phone reminder thoda late kar sakta hai.
+        Times India (IST) ke hain. Reminder late aaye to phone ki settings mein Doraemon ki battery
+        “Unrestricted” karo.
       </AppText>
     </View>
+  );
+}
+
+const TEST_RESULT = {
+  set: '1 minute mein test reminder aayega. App band karke dekho.',
+  denied: 'Notification permission band hai, isliye test reminder nahi laga.',
+  failed: 'Test reminder nahi laga. Phir try karo.',
+} as const;
+
+/** A reminder a minute ahead, to check the phone without making a task. */
+function TestReminder() {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<keyof typeof TEST_RESULT | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await ensureNotificationPermission();
+      setResult((await scheduleTestReminder()) ? 'set' : 'denied');
+    } catch (error) {
+      console.warn(`[doraemon] test reminder failed: ${String((error as Error)?.message ?? error)}`);
+      setResult('failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Button
+        testID="test-reminder"
+        variant="ghost"
+        label="Test reminder (1 minute)"
+        busy={busy}
+        onPress={() => void run()}
+      />
+      {result === 'set' && (
+        <AppText testID="test-reminder-status" variant="caption" accessibilityLiveRegion="polite">
+          {TEST_RESULT.set}
+        </AppText>
+      )}
+      {result !== null && result !== 'set' && (
+        <Banner testID="test-reminder-status" flush>
+          {TEST_RESULT[result]}
+        </Banner>
+      )}
+    </>
   );
 }
 

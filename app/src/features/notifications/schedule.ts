@@ -5,6 +5,10 @@
  * replaces and can never duplicate. Each one carries `{ kind, at }`, which is how an unchanged one
  * is recognised and left alone. All work runs one job at a time, so that two passes cannot
  * interleave. Times are India's; the words are the task title as typed, or fixed text.
+ *
+ * The list of pending reminders is the library's own saved copy, not Android's alarms: a phone that
+ * force-stops the app drops the alarms and keeps the list. So the first pass of each run sets the
+ * unchanged ones again, and only later passes leave them alone.
  */
 import * as Notifications from 'expo-notifications';
 
@@ -19,12 +23,16 @@ export const WATER_TEXT = 'Paani peene ka time';
 export const WATER_HOURS = { start: 9, end: 21, every: 2 } as const;
 /** Some phones allow an app 500 alarms; the soonest tasks are the ones that matter. */
 export const MAX_TASK_REMINDERS = 60;
+export const TEST_TEXT = 'Test reminder: ek minute poora hua';
+const TEST_DELAY_MS = 60_000;
+const TEST_ID = 'test-reminder';
 /** When a task that has a date but no time is announced. */
 const DATE_ONLY_HOUR = 9;
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const BRIEFING_ID = 'briefing';
 
-type Kind = 'task' | 'water' | 'briefing';
+type Kind = 'task' | 'water' | 'briefing' | 'test';
 type Pending = Notifications.NotificationRequest;
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -36,9 +44,13 @@ function inOrder<T>(job: () => Promise<T>): Promise<T> {
 
 const two = (n: number) => String(n).padStart(2, '0');
 
+/** Logged in installed apps too (adb logcat): a missed reminder leaves no other trace. */
 function warn(error: unknown) {
-  if (__DEV__) console.warn(`[doraemon] reminder failed: ${String((error as Error)?.message ?? error)}`);
+  console.warn(`[doraemon] reminder failed: ${String((error as Error)?.message ?? error)}`);
 }
+
+/** Set in Android's alarms since this run of the app started. */
+const armed = new Set<string>();
 
 const pendingOf = async (kind: Kind) =>
   (await Notifications.getAllScheduledNotificationsAsync()).filter(
@@ -58,8 +70,11 @@ async function put(identifier: string, title: string, kind: Kind, at: string, ti
   await Notifications.scheduleNotificationAsync({
     identifier,
     content: { title, data: { kind, at } },
-    trigger: { ...time, channelId: CHANNEL_ID },
+    // An alarm-clock alarm is the one kind that battery saving does not put off. Without the
+    // exact-alarm permission (app.json) the library quietly falls back to a late one.
+    trigger: { ...time, channelId: CHANNEL_ID, delivery: 'alarmClock' },
   });
+  armed.add(identifier);
 }
 
 /** The instant a task is announced, past or not; null if it never is. */
@@ -84,6 +99,20 @@ export function scheduleTaskReminder(task: Task): Promise<void> {
     if (!(await hasNotificationPermission())) return;
     await ensureChannel();
     await putTask(task, at);
+  });
+}
+
+/** One minute from now, set the way a task reminder is. False without permission. */
+export function scheduleTestReminder(): Promise<boolean> {
+  return inOrder(async () => {
+    if (!(await hasNotificationPermission())) return false;
+    await ensureChannel();
+    const date = new Date(Date.now() + TEST_DELAY_MS);
+    await put(TEST_ID, TEST_TEXT, 'test', date.toISOString(), {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date,
+    });
+    return true;
   });
 }
 
@@ -130,7 +159,8 @@ export function syncTaskReminders(tasks: Task[], enabled: boolean): Promise<void
     const byId = new Map(pending.map((request) => [request.identifier, request]));
     let failure: unknown;
     for (const { task, at } of wanted.values()) {
-      if (isSame(byId.get(task.id), task.title, new Date(at).toISOString())) continue;
+      const iso = new Date(at).toISOString();
+      if (armed.has(task.id) && isSame(byId.get(task.id), task.title, iso)) continue;
       // One that Android refuses must not cost the others.
       await putTask(task, at).catch((error) => {
         failure ??= error;
@@ -147,6 +177,13 @@ function phoneClock(hour: number, minute: number): { hour: number; minute: numbe
   return { hour: at.getHours(), minute: at.getMinutes() };
 }
 
+/** Whether India's clock read this time less than an hour ago, today or last night. */
+function dueInLastHour({ hour, minute }: { hour: number; minute: number }): boolean {
+  const today = Date.parse(istDayRange(todayIST()).from) + hour * HOUR_MS + minute * 60_000;
+  const since = (Date.now() - today + DAY_MS) % DAY_MS;
+  return since < HOUR_MS;
+}
+
 async function putDaily(
   id: string,
   title: string,
@@ -156,8 +193,10 @@ async function putDaily(
 ) {
   const { hour, minute } = phoneClock(istTime.hour, istTime.minute);
   const at = `${two(hour)}:${two(minute)}`;
-  // Left alone when unchanged: replacing it would drop one that Android is late with.
-  if (isSame(pending.find((request) => request.identifier === id), title, at)) return;
+  // Left alone when unchanged: replacing it would drop one that Android is late with. After a
+  // restart that holds only for one just due.
+  const unchanged = isSame(pending.find((request) => request.identifier === id), title, at);
+  if (unchanged && (armed.has(id) || dueInLastHour(istTime))) return;
   await put(id, title, kind, at, {
     type: Notifications.SchedulableTriggerInputTypes.DAILY,
     hour,

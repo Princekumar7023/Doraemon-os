@@ -5,7 +5,7 @@
  * that are not about notifications never see one.
  */
 type Content = { title?: string | null; body?: string | null; data?: Record<string, unknown> };
-type Trigger = { type?: string; date?: Date | number; hour?: number; minute?: number; channelId?: string } | null;
+type Trigger = { type?: string; date?: Date | number; hour?: number; minute?: number; channelId?: string; delivery?: string } | null;
 export type FakeRequest = { identifier: string; content: Content; trigger: Trigger };
 
 export const __notifications = {
@@ -61,6 +61,11 @@ export function setNotificationHandler(handler: unknown) {
 export async function setNotificationChannelAsync(id: string, channel: Record<string, unknown>) {
   await native('setChannel');
   __notifications.channels.set(id, channel);
+}
+
+export async function deleteNotificationChannelAsync(id: string) {
+  await native('deleteChannel');
+  __notifications.channels.delete(id);
 }
 
 export async function getPermissionsAsync() {

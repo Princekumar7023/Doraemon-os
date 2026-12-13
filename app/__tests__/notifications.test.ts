@@ -13,12 +13,15 @@ import {
   BRIEFING_TEXT,
   cancelAllReminders,
   cancelTaskReminder,
+  inBackground,
   MAX_TASK_REMINDERS,
   notifyBudget,
   scheduleMorningBriefing,
   scheduleTaskReminder,
+  scheduleTestReminder,
   scheduleWaterReminders,
   syncTaskReminders,
+  TEST_TEXT,
   WATER_TEXT,
 } from '@/features/notifications/schedule';
 import type { Task } from '@/features/tasks/logic';
@@ -79,8 +82,8 @@ describe('task reminders', () => {
     const { content, trigger } = fake.scheduled.get('task-1')!;
     expect(content.title).toBe('Dentist');
     expect(content.body).toBeUndefined();
-    expect(trigger).toMatchObject({ type: 'date', channelId: 'reminders' });
-    expect(fake.channels.has('reminders')).toBe(true);
+    expect(trigger).toMatchObject({ type: 'date', channelId: 'reminders-v2' });
+    expect(fake.channels.has('reminders-v2')).toBe(true);
   });
 
   it('fires at 09:00 IST for a date without a time (00:00 IST)', async () => {
@@ -208,7 +211,7 @@ describe('water reminders', () => {
     expect(daily('water-09')).toEqual(onPhone('09:00'));
     expect(daily('water-21')).toEqual(onPhone('21:00'));
     expect(fake.scheduled.get('water-09')!.content).toMatchObject({ title: WATER_TEXT });
-    expect(fake.scheduled.get('water-09')!.trigger).toMatchObject({ type: 'daily', channelId: 'reminders' });
+    expect(fake.scheduled.get('water-09')!.trigger).toMatchObject({ type: 'daily', channelId: 'reminders-v2' });
     // Unchanged reminders are left alone, so one Android is late with is not thrown away.
     expect(fake.count('schedule')).toBe(7);
   });
@@ -294,7 +297,7 @@ describe('budget alerts', () => {
     await notifyBudget('Food', status);
     expect(fake.shown).toHaveLength(1);
     expect(fake.shown[0]).toMatchObject({ identifier: 'budget-Food', content: { title } });
-    expect(fake.shown[0].trigger).toEqual({ channelId: 'reminders' });
+    expect(fake.shown[0].trigger).toEqual({ channelId: 'reminders-v2' });
   });
 
   it('stays quiet when switched off, or when the setting cannot be read', async () => {
@@ -354,6 +357,77 @@ describe('permission', () => {
     await askPermissionOnce();
     expect(fake.count('requestPermissions')).toBe(1);
   });
+});
+
+describe('arriving on time', () => {
+  it('asks Android for an alarm-clock alarm, which battery saving does not put off', async () => {
+    await scheduleTaskReminder(task());
+    await scheduleMorningBriefing('08:00');
+    await scheduleWaterReminders(9, 9, 1);
+    await scheduleTestReminder();
+
+    expect(fake.ids()).toHaveLength(4);
+    for (const { trigger } of fake.scheduled.values()) expect(trigger!.delivery).toBe('alarmClock');
+  });
+
+  it('rings and vibrates, on a new channel as Android never changes an old one', async () => {
+    fake.channels.set('reminders', { name: 'Reminders' });
+    await scheduleTaskReminder(task());
+
+    expect([...fake.channels.keys()]).toEqual(['reminders-v2']);
+    const channel = fake.channels.get('reminders-v2')!;
+    expect(channel).toMatchObject({ importance: 6, enableVibrate: true });
+    // No sound of its own: Android then uses the phone's default.
+    expect(channel).not.toHaveProperty('sound');
+  });
+});
+
+describe('the test reminder', () => {
+  it('fires a minute from now, the same way a task reminder does', async () => {
+    expect(await scheduleTestReminder()).toBe(true);
+    expect(fake.ids()).toEqual(['test-reminder']);
+    expect(fireAt('test-reminder')).toBe('2026-12-13T04:31:00.000Z');
+    const { content, trigger } = fake.scheduled.get('test-reminder')!;
+    expect(content.title).toBe(TEST_TEXT);
+    expect(trigger).toMatchObject({ type: 'date', channelId: 'reminders-v2' });
+  });
+
+  it('is one however often it is asked for, and the other passes leave it alone', async () => {
+    await scheduleTestReminder();
+    jest.setSystemTime(new Date('2026-12-13T04:30:30Z'));
+    await scheduleTestReminder();
+    await syncTaskReminders([], true);
+    await applyDailyReminders({ briefing_reminder: false, briefing_time: '08:00', water_reminders: false });
+
+    expect(fake.ids()).toEqual(['test-reminder']);
+    expect(fireAt('test-reminder')).toBe('2026-12-13T04:31:30.000Z');
+  });
+
+  it('says so when permission is missing', async () => {
+    fake.reset();
+    expect(await scheduleTestReminder()).toBe(false);
+    expect(fake.ids()).toEqual([]);
+  });
+
+  it('passes on a refusal from Android', async () => {
+    fake.failing.add('schedule');
+    await expect(scheduleTestReminder()).rejects.toThrow('schedule failed');
+  });
+});
+
+it('notes a failed background job in an installed app too', async () => {
+  const log = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const dev = globalThis as unknown as { __DEV__: boolean };
+  dev.__DEV__ = false;
+  try {
+    inBackground(async () => {
+      throw new Error('refused');
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('refused'));
+  } finally {
+    dev.__DEV__ = true;
+  }
 });
 
 it('removes everything on cancel all', async () => {
