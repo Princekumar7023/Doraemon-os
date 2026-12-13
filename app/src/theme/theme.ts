@@ -90,6 +90,8 @@ export const size = {
   tabPill: { width: 60, height: 32 },
   /** The robot's face on the Assistant tab: the cropped picture's shape (155 x 96). */
   tabFace: { width: 39, height: 24 },
+  /** The whole head, shown while that tab is not selected (160 x 107). */
+  tabFaceIdle: { width: 36, height: 24 },
   /** The Assistant's orb, in the middle of an empty chat. */
   orb: 160,
   /** The orb once the chat has messages, in the header. */

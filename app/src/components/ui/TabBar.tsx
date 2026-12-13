@@ -49,29 +49,35 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 }
 
 /**
- * The robot's face for the Assistant tab, cropped from assets/mascot/icon.png. The require sits
- * directly in its own `try`, so a missing picture leaves the line icon instead of breaking the build.
+ * The robot's face for the Assistant tab: a close crop for the selected tab (from
+ * assets/mascot/icon.png) and, unselected, the whole head (from happy.png), because the crop's flat
+ * bottom edge would show on the bar. Each require sits directly in its own `try`, so a missing
+ * picture leaves the line icon instead of breaking the build.
  */
-function faceSource(): ImageSourcePropType | null {
+function faceSources(): Record<'selected' | 'idle', ImageSourcePropType> | null {
+  let selected: ImageSourcePropType | null = null;
+  let idle: ImageSourcePropType | null = null;
   try {
-    return require('../../../assets/mascot/tab-face.png');
-  } catch {
-    return null;
-  }
+    selected = require('../../../assets/mascot/tab-face.png');
+  } catch {}
+  try {
+    idle = require('../../../assets/mascot/tab-face-idle.png');
+  } catch {}
+  return selected && idle ? { selected, idle } : null;
 }
-const FACE = faceSource();
+const FACE = faceSources();
 
 /** On the gold pill the face sits on a dark backing, so its cream and yellow stay clear. */
 function Face({ focused }: { focused: boolean }) {
   const image = (
     <Image
       testID="assistant-face"
-      source={FACE!}
+      source={focused ? FACE!.selected : FACE!.idle}
       accessible={false}
       importantForAccessibility="no"
       fadeDuration={0}
       resizeMode="contain"
-      style={styles.face}
+      style={focused ? styles.face : styles.faceIdle}
     />
   );
   return focused ? (
@@ -138,6 +144,7 @@ const styles = StyleSheet.create({
   iconBox: { ...size.tabPill, alignItems: 'center', justifyContent: 'center' },
   pill: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, backgroundColor: color.gold },
   face: { width: size.tabFace.width, height: size.tabFace.height },
+  faceIdle: { width: size.tabFaceIdle.width, height: size.tabFaceIdle.height },
   faceBacking: {
     paddingHorizontal: space.xs,
     paddingVertical: 2,

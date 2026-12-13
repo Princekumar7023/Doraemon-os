@@ -102,11 +102,15 @@ it('shows the robot face on the Assistant tab, dark-backed when selected', async
 
   const tab = screen.getByTestId('tab-Assistant');
   expect(tab.props.accessibilityLabel).toBe('Assistant');
-  expect(within(tab).getByTestId('assistant-face')).toBeOnTheScreen();
   expect(within(tab).queryByTestId('assistant-face-backing')).toBeNull();
+  // Unselected it is the whole head; the selected crop's flat bottom edge would show on the bar.
+  const picture = () =>
+    JSON.stringify(within(screen.getByTestId('tab-Assistant')).getByTestId('assistant-face').props.source);
+  expect(picture()).toContain('tab-face-idle.png');
 
   await press('tab-Assistant');
   expect(within(screen.getByTestId('tab-Assistant')).getByTestId('assistant-face-backing')).toBeOnTheScreen();
+  expect(picture()).toContain('tab-face.png');
   // The other tabs keep their line icons.
   expect(within(screen.getByTestId('tab-Home')).queryByTestId('assistant-face')).toBeNull();
 });

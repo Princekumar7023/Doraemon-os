@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 import { CONTRAST_PAIRS, contrastRatio, MIN } from '@/theme/contrast';
 import { dayPartIST } from '@/theme/dayPart';
@@ -117,6 +118,51 @@ describe('theme', () => {
     ['00:30', 'raat'],
   ])('at %s in India it is %s', (time, part) => {
     expect(dayPartIST(new Date(`2026-12-12T${time}:00+05:30`))).toBe(part);
+  });
+});
+
+/** The alpha values of an 8-bit RGBA PNG, row by row. */
+function alphaRows(path: string): number[][] {
+  const file = readFileSync(join(appRoot, path));
+  const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
+  expect([file[24], file[25], file[28]]).toEqual([8, 6, 0]);
+  const parts: Buffer[] = [];
+  for (let at = 8; at < file.length; at += 12 + file.readUInt32BE(at)) {
+    if (file.toString('latin1', at + 4, at + 8) === 'IDAT') {
+      parts.push(file.subarray(at + 8, at + 8 + file.readUInt32BE(at)));
+    }
+  }
+  const data = inflateSync(Buffer.concat(parts));
+  const stride = width * 4;
+  const rows: number[][] = [];
+  let above: number[] = new Array(stride).fill(0);
+  for (let y = 0; y < height; y += 1) {
+    const filter = data[y * (stride + 1)];
+    const row: number[] = [];
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= 4 ? row[x - 4] : 0;
+      const up = above[x];
+      const corner = x >= 4 ? above[x - 4] : 0;
+      const guess = left + up - corner;
+      const near = [left, up, corner].sort((a, b) => Math.abs(guess - a) - Math.abs(guess - b));
+      // Paeth takes the neighbour nearest the guess, preferring left, then up.
+      const paeth = [left, up, corner].find((v) => Math.abs(guess - v) === Math.abs(guess - near[0]))!;
+      const add = [0, left, up, (left + up) >> 1, paeth][filter];
+      row.push((data[y * (stride + 1) + 1 + x] + add) & 255);
+    }
+    above = row;
+    rows.push(row.filter((_, x) => x % 4 === 3));
+  }
+  return rows;
+}
+
+describe('the unselected Assistant tab picture', () => {
+  it('is cut off on no side: every edge of it is clear', () => {
+    const rows = alphaRows('assets/mascot/tab-face-idle.png');
+    const edges = [...rows[0], ...rows[rows.length - 1], ...rows.map((r) => r[0]), ...rows.map((r) => r[r.length - 1])];
+    expect(Math.max(...edges)).toBe(0);
+    // And it is not simply empty.
+    expect(Math.max(...rows[Math.floor(rows.length / 2)])).toBe(255);
   });
 });
 

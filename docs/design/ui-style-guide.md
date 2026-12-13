@@ -105,9 +105,10 @@ A matte `surface` bar with a 1px line above it. Home, Tasks, Money, Assistant, M
 The selected tab has a gold pill behind a dark bold icon; the others are dimmed (`text2`). Labels are
 always shown.
 
-The Assistant tab's icon is the robot's face (`assets/mascot/tab-face.png`, cropped from
-`icon.png`). Selected, it sits on a dark backing on the gold pill; unselected it is dimmed like the
-line icons.
+The Assistant tab's icon is the robot's face. Selected, it is `assets/mascot/tab-face.png` (cropped
+from `icon.png`) on a dark backing on the gold pill. Unselected, it is the whole head
+(`tab-face-idle.png`, from `happy.png`), dimmed like the line icons: the crop's flat bottom edge must
+not sit bare on the bar.
 
 ## Every screen has these states
 
