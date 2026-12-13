@@ -143,7 +143,7 @@ describe('on the screen', () => {
     expect(screen.queryByText('Web par dekh raha hoon...')).toBeNull();
     expect(screen.queryByTestId('proposal')).toBeNull();
 
-    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const chip = web.getByRole('link', { name: 'Source kholo: cricbuzz.com' });
     await fireEvent.press(chip);
     expect(openUrl).toHaveBeenCalledWith('https://www.cricbuzz.com/a');
