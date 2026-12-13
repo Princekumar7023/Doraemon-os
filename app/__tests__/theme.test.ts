@@ -42,11 +42,19 @@ describe('contrast', () => {
   it('measures text and control edges on every surface', () => {
     const measured = new Set(CONTRAST_PAIRS.map((pair) => `${pair.fg} ${pair.bg}`));
     const surfaces = [color.base, color.surface, color.raised];
-    const texts = [color.text, color.text2, color.gold, color.blue, color.pink, color.green, color.yellow];
+    const texts = [color.text, color.text2, color.gold, color.danger, color.blue, color.pink, color.green, color.yellow];
     const missing = surfaces.flatMap((bg) =>
       [...texts, color.edge].filter((fg) => !measured.has(`${fg} ${bg}`)).map((fg) => `${fg} ${bg}`),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('measures the danger red on every surface and category tile, as words', () => {
+    const red = CONTRAST_PAIRS.filter((pair) => pair.fg === color.danger);
+    expect(red.map((pair) => pair.bg).sort()).toEqual(
+      [color.base, color.surface, color.raised, ...Object.values(tile)].sort(),
+    );
+    for (const pair of red) expect(pair.min).toBe(MIN.body);
   });
 
   it('covers every colour, tile and tint in the theme', () => {
@@ -92,8 +100,11 @@ describe('the chart palette', () => {
     });
   });
 
-  it('never looks like the gold that says "over"', () => {
-    for (const value of palette) expect(distance(value, color.gold)).toBeGreaterThan(30);
+  it('never looks like the gold that warns or the red that says "over"', () => {
+    for (const value of palette) {
+      expect(distance(value, color.gold)).toBeGreaterThan(30);
+      expect(distance(value, color.danger)).toBeGreaterThan(30);
+    }
   });
 });
 

@@ -26,6 +26,9 @@ export const color = {
   gold: '#F5B83D',
   onGold: '#14110A',
 
+  /** Over budget, and only that. Always with the word "over", never colour alone. */
+  danger: '#FF5A4F',
+
   /** What the orb is drawn with. */
   orbDeep: '#2A1E08',
   orbHighlight: '#FFE7B0',
@@ -62,7 +65,7 @@ export const chart = {
   trackOpacity: 0.22,
   /**
    * The donut's slices and the category rings, in this order; neighbours are far apart in hue.
-   * Never gold or yellow: gold is what says a budget is over.
+   * Never gold, yellow or the danger red: those say a budget is nearly or already over.
    */
   palette: [color.pink, color.blue, color.green, '#C3A6F5', '#E8906F', '#5CC8D0'],
   /** The surface showing between two slices. */

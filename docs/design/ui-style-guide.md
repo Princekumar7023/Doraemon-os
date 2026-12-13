@@ -26,6 +26,7 @@ Style with `StyleSheet` and these tokens, not Tailwind classes.
 | `text2`      | `#A8ADBD` | secondary text, unselected icons                                   |
 | `gold`       | `#F5B83D` | the one accent: main button, send, selected tab, focus, the orb    |
 | `onGold`     | `#14110A` | text and icons on gold                                             |
+| `danger`     | `#FF5A4F` | over budget only, always with the word "over"                      |
 
 `border` is never the only edge of a control; `edge` is, because it reaches 3:1 on every surface.
 
@@ -159,7 +160,8 @@ Most tests run with motion off, so anything animated also needs a case in
 
 - Month switcher, then the big ring (the month's spend, "x% of budget used"), then Income, Budget
   and "Safe to spend ₹/din" in whole rupees. Everything below follows the chosen month.
-- Over budget: the ring turns gold (the theme has no red) and the words say "over" as well.
+- Over budget: the ring, warning icon and words turn `danger` red, and the words say "over". The
+  80% and "Budget poora" warnings stay gold.
 - Donut and per-category rings take `chart.palette`, in order. Every slice is also listed with its
   name, percent and amount.
 - Hide amounts: every amount goes through `useAmounts()` (`lib/privacy.ts`), which shows "₹ ••••"

@@ -22,6 +22,7 @@ export type Pair = { name: string; fg: string; bg: string; min: number };
 const surfaces = { base: color.base, surface: color.surface, raised: color.raised };
 const categories = { blue: color.blue, pink: color.pink, green: color.green, yellow: color.yellow };
 const words = { text: color.text, text2: color.text2 };
+const tiles = Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value]));
 
 const pairs = (
   fgs: Record<string, string>,
@@ -40,11 +41,14 @@ export const CONTRAST_PAIRS: Pair[] = [
   ...pairs(
     words,
     {
-      ...Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value])),
+      ...tiles,
       ...Object.fromEntries(Object.entries(dayTint).map(([name, tint]) => [`${name} tint`, tint.background])),
     },
     MIN.body,
   ),
+  // "Over budget": the word, the icon and the ring, on any surface or category tile. Held to the
+  // figure for words, which covers the 3:1 the icon and ring need.
+  ...pairs({ danger: color.danger }, { ...surfaces, ...tiles }, MIN.body),
   // A category's colour on its own tile.
   ...pairs({ blue: color.blue }, { 'blue tile': tile.blue }, MIN.body),
   ...pairs({ pink: color.pink }, { 'pink tile': tile.pink }, MIN.body),

@@ -155,8 +155,8 @@ function CategoryRow({ category, spent, limit, known, colour }: RowProps) {
           {amounts}
         </AppText>
         <View style={styles.status}>
-          {word && <WarningCircleIcon size={size.iconSmall} color={color.gold} weight="fill" />}
-          <AppText variant="caption" tone={word ? 'text' : 'text2'} style={styles.shrink}>
+          {word && <WarningCircleIcon size={size.iconSmall} color={over ? color.danger : color.gold} weight="fill" />}
+          <AppText variant="caption" tone={over ? 'danger' : word ? 'text' : 'text2'} style={styles.shrink}>
             {status}
           </AppText>
         </View>
@@ -166,8 +166,8 @@ function CategoryRow({ category, spent, limit, known, colour }: RowProps) {
           testID={`category-ring-${category}`}
           share={ringShare(spent, limit)}
           tone="pink"
-          // Over budget turns the ring to the warning gold; the words say "over" too.
-          paint={over ? color.gold : colour}
+          // Over budget turns the ring red; the words say "over" too.
+          paint={over ? color.danger : colour}
           diameter={size.ring.small}
           thickness={size.ringStroke.small}
           label={`${category}: ${status}`}

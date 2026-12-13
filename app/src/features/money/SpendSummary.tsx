@@ -71,8 +71,8 @@ export function SpendSummary({ month, today, spent, income, limit, budgetKnown }
         testID="spend-ring"
         share={ringShare(spent, limit)}
         tone="pink"
-        // Gold is the app's warning colour; the words below and in the label say the same.
-        paint={over ? color.gold : color.pink}
+        // Red for over budget; the words below and in the label say the same.
+        paint={over ? color.danger : color.pink}
         diameter={diameter}
         thickness={size.spendRing.stroke}
         label={ringLabel}>
@@ -103,8 +103,8 @@ export function SpendSummary({ month, today, spent, income, limit, budgetKnown }
 
       {excess && (
         <View style={styles.over}>
-          <WarningCircleIcon size={size.iconSmall} color={color.gold} weight="fill" />
-          <AppText testID="over-budget" variant="label" accessibilityLabel={money.spoken(excess)} style={styles.shrink}>
+          <WarningCircleIcon size={size.iconSmall} color={color.danger} weight="fill" />
+          <AppText testID="over-budget" variant="label" tone="danger" accessibilityLabel={money.spoken(excess)} style={styles.shrink}>
             {excess}
           </AppText>
         </View>

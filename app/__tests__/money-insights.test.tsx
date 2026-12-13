@@ -3,9 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
-import { Alert } from 'react-native';
+import { Alert, processColor } from 'react-native';
 
 import { setHideAmounts } from '@/lib/privacy';
+import { color } from '@/theme/theme';
 
 import MoneyTab from '../app/(tabs)/money';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
@@ -36,6 +37,9 @@ const shows = (testID: string, text: string | RegExp) =>
   expect(within_(testID).getByText(text)).toBeOnTheScreen();
 const label = (testID: string) => screen.getByTestId(testID).props.accessibilityLabel;
 const month = () => screen.getByTestId('month-label').props.children;
+/** The colour a ring is drawn in. */
+const ring = (testID: string) =>
+  screen.getByTestId(`${testID}-arc`, { includeHiddenElements: true }).props.stroke.payload;
 
 async function renderScreen() {
   await renderRouter(
@@ -143,6 +147,8 @@ describe('the spend ring', () => {
     shows('figure-safe', 'Budget poora');
     expect(screen.getByTestId('over-budget')).toHaveTextContent('Budget se ₹500 over');
     expect(label('spend-ring')).toContain('over budget');
+    expect(screen.getByTestId('over-budget')).toHaveStyle({ color: color.danger });
+    expect(ring('spend-ring')).toBe(processColor(color.danger));
   });
 
   it('measures a past month against the budget and says it is over with', async () => {
@@ -222,6 +228,11 @@ describe('the Categories tab', () => {
     shows('category-row-Health', '1% used');
     shows('category-row-Bills', '0% used');
     shows('category-row-Transport', 'Budget set nahi');
+    // Only over budget is red: a warning stays as it was, and so does its ring.
+    expect(within_('category-row-Rent').getByText('120% used · over')).toHaveStyle({ color: color.danger });
+    expect(ring('category-ring-Rent')).toBe(processColor(color.danger));
+    expect(within_('category-row-Food').getByText('85% used · Warning')).toHaveStyle({ color: color.text });
+    expect(ring('category-ring-Food')).not.toBe(processColor(color.danger));
     expect(label('category-row-Food')).toBe('Food: ₹850 kharch, budget ₹1,000, 85% used, Warning');
     expect(label('category-row-Transport')).toBe('Transport: ₹0 kharch, budget set nahi');
   });
