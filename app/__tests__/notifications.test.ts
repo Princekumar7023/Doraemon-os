@@ -14,7 +14,10 @@ import {
   cancelAllReminders,
   cancelTaskReminder,
   inBackground,
+  LOCKED_NOTE_TEXT,
   MAX_TASK_REMINDERS,
+  OCCURRENCES,
+  syncNoteReminders,
   notifyBudget,
   scheduleMorningBriefing,
   scheduleTaskReminder,
@@ -24,6 +27,7 @@ import {
   TEST_TEXT,
   WATER_TEXT,
 } from '@/features/notifications/schedule';
+import type { Note } from '@/features/notes/logic';
 import type { Task } from '@/features/tasks/logic';
 
 let mockPrefs: Record<string, unknown> | Error = {};
@@ -436,4 +440,78 @@ it('removes everything on cancel all', async () => {
   await cancelAllReminders();
   expect(fake.ids()).toEqual([]);
   expect(fake.count('dismissAll')).toBe(1);
+});
+
+const note = (over: Partial<Note> = {}): Note => ({
+  id: 'note-1',
+  title: 'Passbook',
+  body: 'secret words',
+  folder: 'Inbox',
+  updated_at: NOW.toISOString(),
+  remind_at: '2026-12-13T11:30:00Z', // 17:00 IST
+  ...over,
+});
+
+describe('repeating reminders', () => {
+  const daily5pm = () => task({ repeat_rule: 'daily', repeat_anchor: '2026-12-13T11:30:00Z' });
+
+  it('sets the next ones ahead, once each, so they ring with the app closed', async () => {
+    await syncTaskReminders([daily5pm()], true);
+    await syncTaskReminders([daily5pm()], true);
+
+    expect(fake.ids()).toHaveLength(OCCURRENCES);
+    expect(fireAt('task-1@2026-12-13')).toBe('2026-12-13T11:30:00.000Z');
+    expect(fireAt('task-1@2026-12-19')).toBe('2026-12-19T11:30:00.000Z');
+    expect(fake.count('schedule')).toBe(OCCURRENCES);
+  });
+
+  it('moves on as time passes, leaving a late one to arrive', async () => {
+    await syncTaskReminders([daily5pm()], true);
+    jest.setSystemTime(new Date('2026-12-13T11:31:00Z'));
+    await syncTaskReminders([daily5pm()], true);
+
+    expect(fake.ids()).toContain('task-1@2026-12-13');
+    expect(fake.ids()).toContain('task-1@2026-12-20');
+  });
+
+  it('cancels every one of them with the task', async () => {
+    await syncTaskReminders([daily5pm()], true);
+    await cancelTaskReminder('task-1');
+    expect(fake.ids()).toEqual([]);
+  });
+});
+
+describe('banner or alarm', () => {
+  it('differs only by channel: a banner keeps the punctual delivery', async () => {
+    await syncTaskReminders([task()], true);
+    expect(fake.scheduled.get('task-1')!.trigger).toMatchObject({ channelId: 'reminders-v2', delivery: 'alarmClock' });
+    expect(fake.channels.has('reminders-quiet')).toBe(false);
+
+    await syncTaskReminders([task({ remind_style: 'banner' })], true);
+    expect(fake.scheduled.get('task-1')!.trigger).toMatchObject({ channelId: 'reminders-quiet', delivery: 'alarmClock' });
+    expect(fake.channels.get('reminders-quiet')).toMatchObject({ sound: null, enableVibrate: false });
+  });
+});
+
+describe('note reminders', () => {
+  it('announces the title, apart from the tasks', async () => {
+    await syncTaskReminders([task()], true);
+    await syncNoteReminders([note()], true);
+    await syncTaskReminders([task()], true);
+
+    expect(fake.ids()).toEqual(['note-1', 'task-1']);
+    expect(fake.scheduled.get('note-1')!.content.title).toBe('Passbook');
+  });
+
+  it('never shows a locked note in a notification', async () => {
+    await syncNoteReminders([note({ locked: true, title: '' })], true);
+    expect(fake.scheduled.get('note-1')!.content.title).toBe(LOCKED_NOTE_TEXT);
+    expect(JSON.stringify([...fake.scheduled.values()])).not.toContain('secret');
+  });
+
+  it('is removed with the reminder', async () => {
+    await syncNoteReminders([note()], true);
+    await syncNoteReminders([note({ remind_at: null })], true);
+    expect(fake.ids()).toEqual([]);
+  });
 });

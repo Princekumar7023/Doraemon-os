@@ -8,6 +8,7 @@ import { BudgetSync } from '@/features/budgets/BudgetSync';
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
 import { ReminderSync } from '@/features/notifications/ReminderSync';
+import { TrashSync } from '@/features/trash/TrashSync';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { queryClient } from '@/lib/queryClient';
 import { FontsProvider } from '@/theme/fonts';
@@ -37,6 +38,8 @@ export default function RootLayout() {
         <ReminderSync />
         {/* Draws nothing: gives the budget alerts. */}
         <BudgetSync />
+        {/* Draws nothing: removes for good what was deleted over 30 days ago. */}
+        <TrashSync />
         <FontsProvider>
           <ThemeProvider value={NAVIGATION_THEME}>
             {/* The app is dark only, so the status bar icons stay light. */}

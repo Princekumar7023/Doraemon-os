@@ -9,9 +9,10 @@ import { Input } from '@/components/ui/Input';
 import { failureText } from '@/lib/errors';
 import { motion, size, space } from '@/theme/theme';
 
-import { DEFAULT_FOLDER, noteFromText, noteProblem, tooLongMessage } from './logic';
+import { FolderPicker } from './FolderPicker';
+import { DEFAULT_FOLDER, folderLabel, noteFromText, noteProblem, tooLongMessage } from './logic';
 import { closeUnlessDirty, NoteSheet } from './NoteSheet';
-import { useQuickCapture } from './queries';
+import { useFolders, useQuickCapture } from './queries';
 
 /**
  * The floating "+" button and the box it opens. Put it last inside a screen.
@@ -32,7 +33,7 @@ export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: n
     <>
       {saved && (
         <View style={[styles.toast, { bottom: space.xl + inset }]}>
-          <Toast>{`Saved to ${saved}`}</Toast>
+          <Toast>{`Saved to ${folderLabel(saved)}`}</Toast>
         </View>
       )}
       <Fab
@@ -50,9 +51,9 @@ export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: n
         <CaptureSheet
           folder={folder}
           onClose={() => setOpen(false)}
-          onSaved={() => {
+          onSaved={(into) => {
             setOpen(false);
-            setSaved(folder);
+            setSaved(into);
           }}
         />
       )}
@@ -60,12 +61,14 @@ export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: n
   );
 }
 
-type SheetProps = { folder: string; onClose: () => void; onSaved: () => void };
+type SheetProps = { folder: string; onClose: () => void; onSaved: (folder: string) => void };
 
 function CaptureSheet({ folder, onClose, onSaved }: SheetProps) {
   const capture = useQuickCapture();
   const [id] = useState(() => uuid.v4());
   const [text, setText] = useState('');
+  const folders = useFolders().data;
+  const [into, setInto] = useState(folder);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Set before React re-renders, so a second tap on Save is ignored.
   const saving = useRef(false);
@@ -78,9 +81,9 @@ function CaptureSheet({ folder, onClose, onSaved }: SheetProps) {
     if (!canSave || saving.current) return;
     saving.current = true;
     capture.mutate(
-      { text, id, folder },
+      { text, id, folder: into },
       {
-        onSuccess: onSaved,
+        onSuccess: () => onSaved(into),
         onError: () => {
           saving.current = false;
         },
@@ -108,6 +111,17 @@ function CaptureSheet({ folder, onClose, onSaved }: SheetProps) {
         </Banner>
       )}
       {problem === 'too-long' && draft && <Banner>{tooLongMessage(draft.body.length)}</Banner>}
+      {folders && folders.length > 1 && (
+        <View style={styles.folders}>
+          <FolderPicker
+            prefix="capture-folder"
+            folders={folders}
+            picked={into}
+            onPick={setInto}
+            disabled={capture.isPending}
+          />
+        </View>
+      )}
       <Input
         ref={input}
         testID="capture-text"
@@ -127,5 +141,6 @@ const styles = StyleSheet.create({
   // Stops short of the "+" button.
   toast: { position: 'absolute', left: space.lg, right: size.fabClearance },
   fab: { position: 'absolute', right: space.lg },
+  folders: { paddingHorizontal: space.xl, paddingTop: space.md },
   text: { flex: 1, margin: space.xl },
 });

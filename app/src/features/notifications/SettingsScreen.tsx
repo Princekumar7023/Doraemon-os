@@ -35,6 +35,16 @@ export function SettingsScreen() {
           keyboardShouldPersistTaps="handled">
           {userId && <GoalsForm userId={userId} />}
           {userId && <Reminders userId={userId} />}
+          <View style={styles.section}>
+            <AppText variant="heading" accessibilityRole="header">
+              Locked notes
+            </AppText>
+            <AppText variant="caption" tone="text2">
+              Lock sirf is app ke andar hai (fingerprint ya phone PIN). Locked note ka title list mein
+              dikhta hai; uska text Home, search, reminder ya AI ko nahi jaata. Yeh encryption nahi
+              hai.
+            </AppText>
+          </View>
           <View style={styles.account}>
             <AppText variant="caption" tone="text2">
               Signed in as
@@ -136,7 +146,7 @@ function Reminders({ userId }: { userId: string }) {
       <ToggleRow
         testID="reminder-task"
         label="Task reminders"
-        hint="Due time par. Sirf date ho to us din subah 9 baje."
+        hint="Due time par; sirf date ho to subah 9 baje. Notes ke reminder bhi."
         value={values.task_reminders}
         onChange={toggle('task_reminders')}
       />

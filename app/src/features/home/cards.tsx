@@ -9,6 +9,7 @@ import {
   CaretRightIcon,
   CheckCircleIcon,
   DropIcon,
+  LockSimpleIcon,
   NoteIcon,
   WalletIcon,
   WarningCircleIcon,
@@ -23,7 +24,7 @@ import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
 import { useGoals, useMealLogs, useWaterLogs } from '@/features/health/queries';
 import { monthTotals } from '@/features/money/logic';
 import { useTransactions } from '@/features/money/queries';
-import { cut } from '@/features/notes/logic';
+import { cut, noteName } from '@/features/notes/logic';
 import { useNotes } from '@/features/notes/queries';
 import { formatDue } from '@/features/tasks/logic';
 import { useTasks } from '@/features/tasks/queries';
@@ -282,10 +283,14 @@ export function NotesCard() {
       )}
       {list.data.slice(0, NOTES_SHOWN).map((note) => (
         <View key={note.id} style={styles.item}>
-          <AppText variant="strong" numberOfLines={1}>
-            {note.title || cut(note.body, PREVIEW)}
-          </AppText>
-          {note.title !== '' && note.body !== '' && (
+          <View style={styles.meta}>
+            {note.locked && <LockSimpleIcon size={size.iconSmall} color={color.yellow} weight="fill" />}
+            <AppText variant="strong" numberOfLines={1} style={styles.shrink}>
+              {noteName(note)}
+            </AppText>
+          </View>
+          {/* A locked note's text is never drawn here. */}
+          {!note.locked && note.title !== '' && note.body !== '' && (
             <AppText variant="caption" tone="text2" numberOfLines={1}>
               {cut(note.body, PREVIEW)}
             </AppText>

@@ -1,5 +1,6 @@
 import { formatDue } from '@/features/tasks/logic';
 import { formatINR } from '@/lib/dates';
+import { announceAt, occurrenceAfter, type Repeat, type RemindStyle } from '@/lib/repeat';
 
 export type Note = {
   id: string;
@@ -7,9 +8,15 @@ export type Note = {
   body: string;
   folder: string;
   updated_at: string;
+  /** Opened only after the phone's own lock; its text is shown nowhere else. */
+  locked?: boolean;
+  remind_at?: string | null;
+  remind_repeat?: Repeat;
+  remind_style?: RemindStyle;
 };
 
-export type NoteDraft = Pick<Note, 'title' | 'body' | 'folder'>;
+export type NoteDraft = Pick<Note, 'title' | 'body' | 'folder'> &
+  Partial<Pick<Note, 'locked' | 'remind_at' | 'remind_repeat' | 'remind_style'>>;
 
 // The database's limits (supabase/migrations).
 export const TITLE_MAX = 500;
@@ -39,6 +46,7 @@ export function cleanDraft(draft: NoteDraft, folders: readonly string[]): NoteDr
   const folder = draft.folder.trim() || DEFAULT_FOLDER;
   const lower = folder.toLowerCase();
   return {
+    ...draft,
     title: draft.title.trim(),
     body: draft.body.trim() === '' ? '' : draft.body,
     folder: folders.find((name) => name.toLowerCase() === lower) ?? folder,
@@ -84,9 +92,19 @@ export function noteFromText(text: string): NoteDraft | null {
   return { title: cut(title, TITLE_MAX), body, folder: DEFAULT_FOLDER };
 }
 
-export function matchesQuery(note: { title: string; body: string }, q: string): boolean {
+/** A locked note is found by its title only: its words are never read by a search. */
+export function matchesQuery(note: { title: string; body: string; locked?: boolean }, q: string): boolean {
   const query = q.trim().toLowerCase();
-  return note.title.toLowerCase().includes(query) || note.body.toLowerCase().includes(query);
+  return (
+    note.title.toLowerCase().includes(query) ||
+    (!note.locked && note.body.toLowerCase().includes(query))
+  );
+}
+
+/** What a note is called in lists, alerts and labels. A locked one never falls back to its text. */
+export function noteName(note: { title: string; body: string; locked?: boolean }): string {
+  if (note.title) return cut(note.title, 100);
+  return note.locked ? 'Locked note' : cut(note.body, 100);
 }
 
 // The server sends microseconds; only milliseconds are safe to parse on every engine.
@@ -99,14 +117,64 @@ export function sortNotes<T extends { updated_at: string }>(notes: T[]): T[] {
   );
 }
 
+export const SORTS = ['latest', 'oldest', 'reminder', 'title'] as const;
+export type NoteSort = (typeof SORTS)[number];
+export const SORT_LABELS: Record<NoteSort, string> = {
+  latest: 'Latest',
+  oldest: 'Oldest',
+  reminder: 'Reminder',
+  title: 'A to Z',
+};
+
+/** When the note next reminds, or did if it was only once; null without a reminder. */
+export function nextReminder(note: Pick<Note, 'remind_at' | 'remind_repeat'>, now: number): number | null {
+  if (!note.remind_at) return null;
+  const at = Date.parse(millis(note.remind_at));
+  if (Number.isNaN(at)) return null;
+  const repeat = note.remind_repeat ?? 'none';
+  return repeat === 'none' ? announceAt(at) : occurrenceAfter(at, repeat, now);
+}
+
+export function orderNotes<T extends Note>(notes: T[], sort: NoteSort, now: number = Date.now()): T[] {
+  const latest = sortNotes(notes);
+  if (sort === 'latest') return latest;
+  if (sort === 'oldest') return latest.reverse();
+  if (sort === 'title') return latest.sort((a, b) => noteName(a).localeCompare(noteName(b)));
+  // Coming reminders first, soonest first; then past ones; then notes without one.
+  const rank = (note: T) => {
+    const at = nextReminder(note, now);
+    if (at === null) return [2, 0];
+    return at > now ? [0, at] : [1, -at];
+  };
+  return latest.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1]);
+}
+
 /** When a note was last saved, in IST: "Today, 5:00 PM", "5 Dec, 9:15 AM". */
 export function formatUpdated(updatedAt: string, today: string): string {
   return formatDue(millis(updatedAt), today);
 }
 
-/** The folders in use. Inbox is always there, and first. */
-export function listFolders(notes: { folder: string }[]): string[] {
-  const names = new Set(notes.map((note) => note.folder));
-  names.delete(DEFAULT_FOLDER);
-  return [DEFAULT_FOLDER, ...[...names].sort((a, b) => a.localeCompare(b))];
+/** The folders in use, those made and empty included. Inbox (no folder) is always first. */
+export function listFolders(notes: { folder: string }[], made: readonly string[] = []): string[] {
+  const names = new Map<string, string>();
+  for (const name of [...made, ...notes.map((note) => note.folder)]) {
+    if (name !== DEFAULT_FOLDER && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  }
+  return [DEFAULT_FOLDER, ...[...names.values()].sort((a, b) => a.localeCompare(b))];
+}
+
+/** How "no folder" reads; the database calls it Inbox. */
+export const ALL_NOTES = 'Sab notes';
+export const folderLabel = (folder: string) => (folder === DEFAULT_FOLDER ? ALL_NOTES : folder);
+
+/** Why a folder cannot have this name, or null if it can. */
+export function folderProblem(name: string, folders: readonly string[]): string | null {
+  const wanted = name.trim().toLowerCase();
+  if (wanted === '') return 'Folder ka naam likho.';
+  if (wanted === DEFAULT_FOLDER.toLowerCase() || wanted === ALL_NOTES.toLowerCase()) {
+    return 'Yeh naam pehle se liya hua hai.';
+  }
+  return folders.some((folder) => folder.toLowerCase() === wanted)
+    ? 'Is naam ka folder pehle se hai.'
+    : null;
 }

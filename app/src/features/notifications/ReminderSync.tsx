@@ -9,6 +9,7 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 
+import { useNotes } from '@/features/notes/queries';
 import { useTasks } from '@/features/tasks/queries';
 import { useAuth } from '@/lib/auth';
 
@@ -20,6 +21,7 @@ import {
   inBackground,
   onBriefingTap,
   showWhileOpen,
+  syncNoteReminders,
   syncTaskReminders,
 } from './schedule';
 
@@ -35,6 +37,7 @@ export function ReminderSync() {
 
 function Following() {
   const { data: tasks } = useTasks('all');
+  const { data: notes } = useNotes();
   const { data: prefs } = useReminderPrefs();
   // Runs both passes again when permission may have changed.
   const wake = useWake();
@@ -58,6 +61,11 @@ function Following() {
   useEffect(() => {
     if (prefs && tasks) inBackground(() => syncTaskReminders(tasks, prefs.task_reminders));
   }, [tasks, prefs, wake]);
+
+  // Notes' reminders follow the same switch as the tasks'.
+  useEffect(() => {
+    if (prefs && notes) inBackground(() => syncNoteReminders(notes, prefs.task_reminders));
+  }, [notes, prefs, wake]);
 
   return null;
 }

@@ -4,6 +4,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import type { PropsWithChildren, ReactElement } from 'react';
 import { Alert, type AlertButton } from 'react-native';
 
+import { __auth } from '../__mocks__/expo-local-authentication';
 import HomeTab from '../app/(tabs)/index';
 import NotesRoute from '../app/more/notes';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
@@ -12,7 +13,10 @@ import { glows } from '../test-utils/glows';
 
 const mockTable = createFakeNotesTable();
 jest.mock('@/lib/supabase', () => ({
-  supabase: { from: (name: string) => mockTable.from(name) },
+  supabase: {
+    from: (name: string) => mockTable.from(name),
+    rpc: (name: string, args: Record<string, string>) => mockTable.rpc(name, args),
+  },
 }));
 
 // The first test compiles the screen, which takes longer than 5 s on a cold Jest cache.
@@ -71,6 +75,7 @@ async function renderNotes() {
 
 beforeEach(() => {
   mockTable.reset();
+  __auth.reset();
   jest.useFakeTimers({ now: NOW });
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -101,8 +106,8 @@ describe('list', () => {
     await renderNotes();
 
     expect(listed()).toEqual(['b', 'a']);
-    expect(screen.getByText('Inbox · Today, 12:15 AM')).toBeOnTheScreen();
-    expect(screen.getByText('Inbox · 30 Nov, 11:30 PM')).toBeOnTheScreen();
+    expect(screen.getByText('Today, 12:15 AM')).toBeOnTheScreen();
+    expect(screen.getByText('30 Nov, 11:30 PM')).toBeOnTheScreen();
   });
 
   it('gives a note without a title a readable row, and shortens a very long one', async () => {
@@ -211,7 +216,7 @@ describe('editor', () => {
     await openNote({ id: 'a', title: 'a', folder: 'Work' });
     expect(value('note-folder')).toBe('Work');
     await press('pick-folder-Inbox');
-    expect(value('note-folder')).toBe('Inbox');
+    expect(value('note-folder')).toBe('');
   });
 
   it('does not save a note that has been emptied', async () => {
@@ -462,11 +467,11 @@ describe('quick capture', () => {
     await press('capture-save');
 
     await waitFor(() => expect(sheet()).toBeNull());
-    expect(screen.getByText('Saved to Inbox')).toBeOnTheScreen();
+    expect(screen.getByText('Saved to Sab notes')).toBeOnTheScreen();
     expect(mockTable.rows).toMatchObject([{ title: 'Buy milk', folder: 'Inbox' }]);
     // The message goes away by itself.
     await act(async () => void jest.advanceTimersByTime(3_000));
-    expect(screen.queryByText('Saved to Inbox')).toBeNull();
+    expect(screen.queryByText('Saved to Sab notes')).toBeNull();
   });
 });
 
@@ -476,4 +481,122 @@ it.each([
 ])('%s glows only on its "+" button', async (_name, Route) => {
   await render(Route);
   expect(glows()).toHaveLength(1);
+});
+
+describe('locked notes', () => {
+  const secret = { id: 'a', title: 'Bank', body: 'PIN 4321', locked: true };
+
+  it('shows only the title, and search does not read its text', async () => {
+    mockTable.add(secret);
+    mockTable.add({ id: 'b', body: 'only words', locked: true });
+    await renderNotes();
+
+    expect(screen.queryByText(/4321|only words/)).toBeNull();
+    expect(screen.getByText('Locked note')).toBeOnTheScreen();
+    await type('notes-search', '4321');
+    expect(listed()).toEqual([]);
+    await type('notes-search', 'bank');
+    expect(listed()).toEqual(['a']);
+  });
+
+  it('opens only after the phone says yes', async () => {
+    mockTable.add(secret);
+    await renderNotes();
+
+    __auth.result = { success: false, error: 'user_cancel' };
+    await press('note-row-a');
+    expect(editor()).toBeNull();
+    expect(screen.getByText('Note band hi raha.')).toBeOnTheScreen();
+
+    __auth.result = { success: true };
+    await press('note-row-a');
+    await waitFor(() => expect(value('note-body')).toBe('PIN 4321'));
+  });
+
+  it('stays closed on a phone without a screen lock', async () => {
+    mockTable.add(secret);
+    await renderNotes();
+    __auth.level = 0;
+    await press('note-row-a');
+    expect(editor()).toBeNull();
+    expect(screen.getByText(/screen lock/)).toBeOnTheScreen();
+  });
+
+  it('is locked from the editor, and saved as locked', async () => {
+    mockTable.add({ id: 'a', title: 'plain', body: 'words' });
+    await renderNotes();
+    await press('note-row-a');
+    await press('note-lock');
+    await press('save-note');
+
+    await waitFor(() => expect(editor()).toBeNull());
+    expect(mockTable.rows[0]).toMatchObject({ locked: true, body: 'words' });
+    expect(__auth.prompts).toEqual(['Note lock karo']);
+  });
+
+  it('never draws the text on Home', async () => {
+    mockTable.add(secret);
+    await render(HomeTab);
+    await waitFor(() => expect(screen.getByText('Bank')).toBeOnTheScreen());
+    expect(screen.queryByText(/4321/)).toBeNull();
+  });
+});
+
+describe('folders, sort and Recently Deleted', () => {
+  it('makes an empty folder, renames it and deletes it without losing notes', async () => {
+    mockTable.add({ id: 'a', title: 'kept', folder: 'Work' });
+    await renderNotes();
+
+    await press('new-folder');
+    await type('folder-name', 'Ideas');
+    await press('folder-save');
+    await waitFor(() => expect(screen.getByText('Ideas · 0')).toBeOnTheScreen());
+
+    await press('filter-folder-Work');
+    await press('rename-folder');
+    await type('folder-name', 'Office');
+    await press('folder-save');
+    await waitFor(() => expect(screen.getByText('Office · 1')).toBeOnTheScreen());
+
+    await press('delete-folder');
+    await answerAlert('Delete');
+    await waitFor(() => expect(screen.queryByTestId('filter-folder-Office')).toBeNull());
+    expect(listed()).toEqual(['a']);
+    expect(mockTable.rows[0].folder).toBe('Inbox');
+  });
+
+  it('remembers the order picked', async () => {
+    mockTable.add({ id: 'b', title: 'Beta', updated_at: '2026-02-01T00:00:00Z' });
+    mockTable.add({ id: 'a', title: 'Alpha', updated_at: '2026-01-01T00:00:00Z' });
+    await renderNotes();
+    expect(listed()).toEqual(['b', 'a']);
+
+    await press('sort-toggle');
+    await press('sort-title');
+    expect(listed()).toEqual(['a', 'b']);
+
+    await renderNotes();
+    await waitFor(() => expect(listed()).toEqual(['a', 'b']));
+    await press('sort-toggle');
+    await press('sort-latest');
+  });
+
+  it('restores a deleted note, and deletes forever only after asking', async () => {
+    mockTable.add({ id: 'a', title: 'back', deleted_at: '2026-11-29T00:00:00Z' });
+    mockTable.add({ id: 'b', title: 'gone', body: 'hidden words', locked: true, deleted_at: '2026-11-30T00:00:00Z' });
+    await renderNotes();
+    await press('open-trash');
+    await waitFor(() => expect(screen.getByTestId('restore-a')).toBeOnTheScreen());
+    expect(screen.queryByText(/hidden words/)).toBeNull();
+
+    await press('restore-a');
+    await waitFor(() => expect(mockTable.rows[0].deleted_at).toBeNull());
+
+    await press('forever-b');
+    expect(__auth.prompts).toHaveLength(1);
+    expect(mockTable.rows).toHaveLength(2);
+    await answerAlert('Delete forever');
+    await waitFor(() => expect(mockTable.rows).toHaveLength(1));
+    expect(mockTable.rpcs.at(-1)).toEqual({ name: 'delete_forever', args: { p_kind: 'note', p_id: 'b' } });
+  });
 });

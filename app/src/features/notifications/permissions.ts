@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 export const CHANNEL_ID = 'reminders-v2';
+/** "Banner" reminders: in the notification shade, without sound or vibration. */
+export const QUIET_CHANNEL_ID = 'reminders-quiet';
 /** APK 1's channel, which did not vibrate. */
 const OLD_CHANNEL_ID = 'reminders';
 /** Set once the app has asked on its own, so that it never does again. */
@@ -31,6 +33,16 @@ export async function ensureChannel(): Promise<void> {
   });
   // Only tidies the phone's settings screen, so a failure must not cost the reminder.
   await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => {});
+}
+
+/** Made only once a reminder needs it, so that it does not appear in settings before then. */
+export async function ensureQuietChannel(): Promise<void> {
+  await Notifications.setNotificationChannelAsync(QUIET_CHANNEL_ID, {
+    name: 'Quiet reminders (Banner)',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: null,
+    enableVibrate: false,
+  });
 }
 
 async function readState(): Promise<PermissionState | null> {

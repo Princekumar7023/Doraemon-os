@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { uuid } from 'expo';
 
+import { TRASH_KEY } from '@/features/trash/key';
 import { supabase } from '@/lib/supabase';
 
 import {
@@ -9,16 +10,18 @@ import {
   matchesQuery,
   noteFromText,
   noteProblem,
-  sortNotes,
+  orderNotes,
   type Note,
   type NoteDraft,
+  type NoteSort,
 } from './logic';
 
 /** The id is chosen on the phone before the first attempt, so a retry cannot save twice. */
 export type NoteInput = NoteDraft & { id: string };
 
 const KEY = ['notes'] as const;
-const COLUMNS = 'id, title, body, folder, updated_at';
+const FOLDERS_KEY = ['note_folders'] as const;
+const COLUMNS = 'id, title, body, folder, updated_at, locked, remind_at, remind_repeat, remind_style';
 const WRITE = { mutationKey: KEY, scope: { id: 'notes' } };
 
 // Newest first, so a cap only ever cuts the oldest notes.
@@ -35,22 +38,41 @@ async function fetchNotes(): Promise<Note[]> {
   return data as Note[];
 }
 
+async function fetchFolders(): Promise<string[]> {
+  const { data, error } = await supabase.from('note_folders').select('name').is('deleted_at', null);
+  if (error) throw error;
+  return (data as { name: string }[]).map((row) => row.name);
+}
+
 /** Notes, newest first; all folders unless one is given. */
-export function useNotes(folder?: string, q = '') {
+export function useNotes(folder?: string, q = '', sort: NoteSort = 'latest') {
   return useQuery({
     queryKey: KEY,
     queryFn: fetchNotes,
     select: (notes) =>
-      sortNotes(
+      orderNotes(
         notes.filter(
           (note) => (folder === undefined || note.folder === folder) && matchesQuery(note, q),
         ),
+        sort,
       ),
   });
 }
 
+/**
+ * The folders, with how many notes each has (by lower-case name) and the total. If the made
+ * folders cannot be read, the ones that notes are in still show.
+ */
 export function useFolders() {
-  return useQuery({ queryKey: KEY, queryFn: fetchNotes, select: listFolders });
+  const notes = useQuery({ queryKey: KEY, queryFn: fetchNotes });
+  const made = useQuery({ queryKey: FOLDERS_KEY, queryFn: fetchFolders });
+  if (!notes.data) return { data: undefined, counts: new Map<string, number>(), total: 0 };
+  const counts = new Map<string, number>();
+  for (const note of notes.data) {
+    const name = note.folder.toLowerCase();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return { data: listFolders(notes.data, made.data), counts, total: notes.data.length };
 }
 
 /** Creates the note with this id, or replaces its text if it already exists. */
@@ -66,7 +88,7 @@ async function saveNote({ id, ...draft }: NoteInput): Promise<Note> {
   return data as Note;
 }
 
-/** Saves text, its first line as the title, into Inbox unless told otherwise. Blank saves nothing. */
+/** Saves text, its first useful line as the title, into Inbox unless told otherwise. */
 export async function quickCapture(
   text: string,
   id: string = uuid.v4(),
@@ -111,7 +133,7 @@ export function useQuickCapture() {
   );
 }
 
-/** Soft delete: the row stays in the database with `deleted_at` set. */
+/** Soft delete: the row stays in the database, and in Recently Deleted, with `deleted_at` set. */
 export function useDeleteNote() {
   const client = useQueryClient();
   return useMutation({
@@ -132,6 +154,44 @@ export function useDeleteNote() {
     },
     onError: (_error, note) =>
       edit(client, (notes) => [...notes.filter((n) => n.id !== note.id), note]),
-    onSettled: () => reloadWhenIdle(client),
+    onSettled: () => {
+      reloadWhenIdle(client);
+      void client.invalidateQueries({ queryKey: [TRASH_KEY] });
+    },
   });
+}
+
+function useFolderWrite<V>(write: (variables: V) => PromiseLike<{ error: unknown }>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: FOLDERS_KEY,
+    scope: { id: 'notes' },
+    mutationFn: async (variables: V) => {
+      const { error } = await write(variables);
+      if (error) throw error;
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: FOLDERS_KEY }),
+        client.invalidateQueries({ queryKey: KEY }),
+      ]),
+  });
+}
+
+export function useCreateFolder() {
+  return useFolderWrite(({ id, name }: { id: string; name: string }) =>
+    supabase.from('note_folders').upsert({ id, name: name.trim() }, { onConflict: 'id' }),
+  );
+}
+
+/** Its notes move with it, in one database step. */
+export function useRenameFolder() {
+  return useFolderWrite(({ from, to }: { from: string; to: string }) =>
+    supabase.rpc('rename_note_folder', { p_old: from, p_new: to.trim() }),
+  );
+}
+
+/** Its notes are kept, without a folder. */
+export function useDeleteFolder() {
+  return useFolderWrite((name: string) => supabase.rpc('delete_note_folder', { p_name: name }));
 }

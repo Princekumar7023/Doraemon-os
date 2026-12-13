@@ -1,7 +1,8 @@
 /**
  * Local notifications only: nothing is sent from a server.
  *
- * Every reminder has a fixed identifier (a task's id, `water-09`, `briefing`), so scheduling again
+ * Every reminder has a fixed identifier (a task's or note's id, `<id>@<date>` for each coming
+ * occurrence of a repeating one, `water-09`, `briefing`), so scheduling again
  * replaces and can never duplicate. Each one carries `{ kind, at }`, which is how an unchanged one
  * is recognised and left alone. All work runs one job at a time, so that two passes cannot
  * interleave. Times are India's; the words are the task title as typed, or fixed text.
@@ -12,28 +13,39 @@
  */
 import * as Notifications from 'expo-notifications';
 
+import type { Note } from '@/features/notes/logic';
 import type { Task } from '@/features/tasks/logic';
 import { istDayRange, todayIST } from '@/lib/dates';
+import { announceAt, announcements, type Repeat, type RemindStyle } from '@/lib/repeat';
 
-import { CHANNEL_ID, ensureChannel, hasNotificationPermission } from './permissions';
+import {
+  CHANNEL_ID,
+  ensureChannel,
+  ensureQuietChannel,
+  hasNotificationPermission,
+  QUIET_CHANNEL_ID,
+} from './permissions';
 import { loadReminderPrefs, type ReminderPrefs } from './prefs';
 
 // Says no more than is true: the briefing is written when the app is opened.
 export const BRIEFING_TEXT = 'Aaj ki briefing dekh lo';
 export const WATER_TEXT = 'Paani peene ka time';
 export const WATER_HOURS = { start: 9, end: 21, every: 2 } as const;
-/** Some phones allow an app 500 alarms; the soonest tasks are the ones that matter. */
+/** Some phones allow an app 500 alarms; the soonest ones are the ones that matter. */
 export const MAX_TASK_REMINDERS = 60;
+export const MAX_NOTE_REMINDERS = 30;
+/** How many coming occurrences of one repeating item are set, so that they ring unopened. */
+export const OCCURRENCES = 7;
+/** A locked note's words are never shown, so its reminder says only this. */
+export const LOCKED_NOTE_TEXT = 'Ek locked note ka reminder';
 export const TEST_TEXT = 'Test reminder: ek minute poora hua';
 const TEST_DELAY_MS = 60_000;
 const TEST_ID = 'test-reminder';
-/** When a task that has a date but no time is announced. */
-const DATE_ONLY_HOUR = 9;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const BRIEFING_ID = 'briefing';
 
-type Kind = 'task' | 'water' | 'briefing' | 'test';
+type Kind = 'task' | 'note' | 'water' | 'briefing' | 'test';
 type Pending = Notifications.NotificationRequest;
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -58,8 +70,10 @@ const pendingOf = async (kind: Kind) =>
     (request) => request.content.data?.kind === kind,
   );
 
-const isSame = (request: Pending | undefined, title: string, at: string) =>
-  request?.content.title === title && request.content.data?.at === at;
+const isSame = (request: Pending | undefined, title: string, at: string, style: RemindStyle = 'alarm') =>
+  request?.content.title === title &&
+  request.content.data?.at === at &&
+  (request.content.data?.style ?? 'alarm') === style;
 
 const cancel = (id: string) => Notifications.cancelScheduledNotificationAsync(id);
 
@@ -67,39 +81,99 @@ type Time =
   | { type: Notifications.SchedulableTriggerInputTypes.DATE; date: Date }
   | { type: Notifications.SchedulableTriggerInputTypes.DAILY; hour: number; minute: number };
 
-async function put(identifier: string, title: string, kind: Kind, at: string, time: Time) {
+async function put(
+  identifier: string,
+  title: string,
+  kind: Kind,
+  at: string,
+  time: Time,
+  style: RemindStyle = 'alarm',
+) {
+  const quiet = style === 'banner';
+  if (quiet) await ensureQuietChannel();
   await Notifications.scheduleNotificationAsync({
     identifier,
-    content: { title, data: { kind, at } },
+    content: { title, data: { kind, at, ...(quiet && { style }) } },
     // An alarm-clock alarm is the one kind that battery saving does not put off. Without the
-    // exact-alarm permission (app.json) the library quietly falls back to a late one.
-    trigger: { ...time, channelId: CHANNEL_ID, delivery: 'alarmClock' },
+    // exact-alarm permission (app.json) the library quietly falls back to a late one. A banner
+    // keeps it, to stay on time: only its channel differs.
+    trigger: { ...time, channelId: quiet ? QUIET_CHANNEL_ID : CHANNEL_ID, delivery: 'alarmClock' },
   });
   armed.add(identifier);
 }
 
-/** The instant a task is announced, past or not; null if it never is. */
+/** Something with reminders: a task or a note. */
+type Remindable = {
+  id: string;
+  title: string;
+  /** The current occurrence; null when there is nothing to announce. */
+  at: string | null;
+  repeat: Repeat;
+  anchor: string | null;
+  style: RemindStyle;
+};
+
+const ofTask = (task: Task): Remindable => ({
+  id: task.id,
+  title: task.title,
+  at: task.done_at ? null : task.due_at,
+  repeat: task.repeat_rule ?? 'none',
+  anchor: task.repeat_anchor ?? null,
+  style: task.remind_style ?? 'alarm',
+});
+
+const ofNote = (note: Note): Remindable => ({
+  id: note.id,
+  title: note.locked ? LOCKED_NOTE_TEXT : note.title || note.body.slice(0, 100) || 'Note ka reminder',
+  at: note.remind_at ?? null,
+  repeat: note.remind_repeat ?? 'none',
+  anchor: note.remind_at ?? null,
+  style: note.remind_style ?? 'alarm',
+});
+
+/** The instant a task is next announced, or was if it has no repeat; null if it never is. */
 export function reminderTime(task: Pick<Task, 'due_at' | 'done_at'>): number | null {
   if (task.done_at || !task.due_at) return null;
   const due = Date.parse(task.due_at);
-  if (Number.isNaN(due)) return null;
-  const midnight = Date.parse(istDayRange(todayIST(new Date(due))).from);
-  return due === midnight ? due + DATE_ONLY_HOUR * HOUR_MS : due;
+  return Number.isNaN(due) ? null : announceAt(due);
 }
 
-const putTask = (task: Task, at: number) =>
-  put(task.id, task.title, 'task', new Date(at).toISOString(), {
-    type: Notifications.SchedulableTriggerInputTypes.DATE,
-    date: new Date(at),
+type Entry = { identifier: string; title: string; at: number; style: RemindStyle };
+
+/** The reminders an item has to come, and the one just past. */
+function entriesOf(item: Remindable, now: number): { coming: Entry[]; past: Entry | null } {
+  const { at, anchor, repeat, id, title, style } = item;
+  if (at === null) return { coming: [], past: null };
+  const times = announcements({ at, anchor, repeat }, now, OCCURRENCES);
+  const entry = (time: number): Entry => ({
+    identifier: repeat === 'none' ? id : `${id}@${todayIST(new Date(time))}`,
+    title,
+    at: time,
+    style,
   });
+  return { coming: times.coming.map(entry), past: times.past === null ? null : entry(times.past) };
+}
+
+const putEntry = (kind: Kind, { identifier, title, at, style }: Entry) =>
+  put(
+    identifier,
+    title,
+    kind,
+    new Date(at).toISOString(),
+    { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
+    style,
+  );
+
+/** True for this item's own reminder and for each of its occurrences. */
+const isOf = (identifier: string, id: string) => identifier === id || identifier.startsWith(`${id}@`);
 
 export function scheduleTaskReminder(task: Task): Promise<void> {
   return inOrder(async () => {
-    const at = reminderTime(task);
-    if (at === null || at <= Date.now()) return cancel(task.id);
+    const [next] = entriesOf(ofTask(task), Date.now()).coming;
+    if (!next) return cancel(task.id);
     if (!(await hasNotificationPermission())) return;
     await ensureChannel();
-    await putTask(task, at);
+    await putEntry('task', next);
   });
 }
 
@@ -119,34 +193,31 @@ export function scheduleTestReminder(): Promise<boolean> {
 
 export function cancelTaskReminder(taskId: string): Promise<void> {
   return inOrder(async () => {
-    await cancel(taskId);
-    // And the one already in the notification shade, if it has fired.
-    await Notifications.dismissNotificationAsync(taskId);
+    const repeats = (await pendingOf('task')).filter(({ identifier }) => isOf(identifier, taskId));
+    for (const id of new Set([taskId, ...repeats.map((request) => request.identifier)])) {
+      await cancel(id);
+      // And the one already in the notification shade, if it has fired.
+      await Notifications.dismissNotificationAsync(id);
+    }
   });
 }
 
-/**
- * Makes the phone's task reminders match the task list: `tasks` is every task that is not deleted.
- * A task that is done, deleted, moved or renamed loses or replaces its reminder.
- */
-export function syncTaskReminders(tasks: Task[], enabled: boolean): Promise<void> {
+/** Makes the phone's reminders of one kind match the list it is given. */
+function syncList(kind: Kind, items: Remindable[], cap: number): Promise<void> {
   return inOrder(async () => {
-    const pending = await pendingOf('task');
+    const pending = await pendingOf(kind);
     const now = Date.now();
-    const timed = (enabled ? tasks : []).flatMap((task) => {
-      const at = reminderTime(task);
-      return at === null ? [] : [{ task, at }];
-    });
+    const all = items.map((item) => entriesOf(item, now));
     const wanted = new Map(
-      timed
-        .filter(({ at }) => at > now)
+      all
+        .flatMap((one) => one.coming)
         .sort((a, b) => a.at - b.at)
-        .slice(0, MAX_TASK_REMINDERS)
-        .map((entry) => [entry.task.id, entry]),
+        .slice(0, cap)
+        .map((entry) => [entry.identifier, entry]),
     );
     // Still pending although its time has passed: Android is late with it. Left to arrive.
     const late = new Set(
-      timed.filter(({ at }) => at <= now).map(({ task, at }) => `${task.id} ${new Date(at).toISOString()}`),
+      all.flatMap(({ past }) => (past ? [`${past.identifier} ${new Date(past.at).toISOString()}`] : [])),
     );
 
     for (const { identifier, content } of pending) {
@@ -159,16 +230,31 @@ export function syncTaskReminders(tasks: Task[], enabled: boolean): Promise<void
     await ensureChannel();
     const byId = new Map(pending.map((request) => [request.identifier, request]));
     let failure: unknown;
-    for (const { task, at } of wanted.values()) {
-      const iso = new Date(at).toISOString();
-      if (armed.has(task.id) && isSame(byId.get(task.id), task.title, iso)) continue;
+    for (const entry of wanted.values()) {
+      const iso = new Date(entry.at).toISOString();
+      if (armed.has(entry.identifier) && isSame(byId.get(entry.identifier), entry.title, iso, entry.style)) {
+        continue;
+      }
       // One that Android refuses must not cost the others.
-      await putTask(task, at).catch((error) => {
+      await putEntry(kind, entry).catch((error) => {
         failure ??= error;
       });
     }
     if (failure) throw failure;
   });
+}
+
+/**
+ * Makes the phone's task reminders match the task list: `tasks` is every task that is not deleted.
+ * A task that is done, deleted, moved or renamed loses or replaces its reminder.
+ */
+export function syncTaskReminders(tasks: Task[], enabled: boolean): Promise<void> {
+  return syncList('task', enabled ? tasks.map(ofTask) : [], MAX_TASK_REMINDERS);
+}
+
+/** The same for notes that have a reminder; `notes` is every note that is not deleted. */
+export function syncNoteReminders(notes: Note[], enabled: boolean): Promise<void> {
+  return syncList('note', enabled ? notes.map(ofNote) : [], MAX_NOTE_REMINDERS);
 }
 
 /** Android's daily trigger follows the phone's own zone, so India's time is converted to it. */
@@ -305,10 +391,10 @@ export function cancelAllReminders(): Promise<void> {
 export function showWhileOpen(): void {
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
+      handleNotification: async (notification) => ({
         shouldShowBanner: true,
         shouldShowList: true,
-        shouldPlaySound: true,
+        shouldPlaySound: notification?.request?.content?.data?.style !== 'banner',
         shouldSetBadge: false,
       }),
     });

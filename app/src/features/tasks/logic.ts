@@ -1,4 +1,5 @@
 import { istClock, istDayRange, todayIST } from '@/lib/dates';
+import type { Repeat, RemindStyle } from '@/lib/repeat';
 
 export type Task = {
   id: string;
@@ -8,6 +9,12 @@ export type Task = {
   /** 1 is high, 3 is low. */
   priority: 1 | 2 | 3;
   done_at: string | null;
+  /** 'none' or left out: it happens once. */
+  repeat_rule?: Repeat;
+  /** The first date of a repeat; later ones keep its day and time. */
+  repeat_anchor?: string | null;
+  /** Left out: 'alarm'. */
+  remind_style?: RemindStyle;
 };
 
 export type TaskFilter = 'all' | 'today' | 'done';
