@@ -1,5 +1,5 @@
 /**
- * The Assistant chat (pilot of the new look). The AI only proposes; each proposal is a card that
+ * The Assistant chat. The AI only proposes; each proposal is a card that
  * saves after Confirm. The chat lives on the phone for this session only and is never stored.
  */
 import { uuid } from 'expo';
@@ -8,6 +8,10 @@ import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } 
 import Animated, { withTiming, ZoomIn, ZoomOut, type EntryAnimationsValues } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner, type BannerTone } from '@/components/ui/Banner';
+import { Glow } from '@/components/ui/Glow';
+import { IconButton } from '@/components/ui/IconButton';
 import { NotePencilIcon, PaperPlaneRightIcon } from '@/components/ui/icons';
 import { Press } from '@/components/ui/Press';
 import { useMealLogs, useWaterLogs } from '@/features/health/queries';
@@ -16,15 +20,13 @@ import { useTasks } from '@/features/tasks/queries';
 import { AiError, AiOfflineError, callAi } from '@/lib/ai';
 import { useToday } from '@/lib/useToday';
 import { useTextStyle } from '@/theme/fonts';
-import { maxFontScale, motion, size, space, v2 } from '@/theme/theme';
+import { color, glow as glowToken, maxFontScale, motion, radius, size, space, stroke } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { parseAssistantReply } from './actions';
 import { ActionPreview, type Proposal, type ProposalStatus } from './ActionPreview';
 import { buildContext, chatInput, MESSAGE_MAX, type ChatTurn } from './context';
-import { Glow } from './Glow';
 import { Orb, OrbMark, type OrbState } from './Orb';
-import { IconAction, Notice, PText, type NoticeTone } from './ui';
 
 /** Example sentences: a tap puts one in the box, it does not send it. */
 export const SUGGESTIONS = ['200 ka chai', 'Kal 5 baje meeting', '500 ml paani', 'Note: doodh lana hai'];
@@ -36,10 +38,10 @@ type Item =
   | { kind: 'user'; id: string; text: string }
   | { kind: 'assistant'; id: string; text: string; proposals: Proposal[] };
 
-type Problem = { text: string; tone: NoticeTone };
+type Problem = { text: string; tone: BannerTone };
 
-const RISE = v2.motion.rise;
-const RISE_MS = v2.motion.riseMs;
+const RISE = motion.chat.rise;
+const RISE_MS = motion.chat.riseMs;
 
 /** Messages arrive with a short fade and an 8px rise. */
 function rise(_values: EntryAnimationsValues) {
@@ -162,17 +164,17 @@ export function AssistantScreen() {
             // Expo Go and development builds float a gear over the top right; a release APK does not.
             style={[styles.header, __DEV__ && styles.clearOfTools]}>
             <View style={styles.headerRow}>
-              <Orb state={orbState} size={v2.size.orbAvatar} pulseKey={pulseKey} />
-              <PText variant="heading" accessibilityRole="header" maxFontSizeMultiplier={maxFontScale.display} style={styles.flex}>
+              <Orb state={orbState} size={size.orbAvatar} pulseKey={pulseKey} />
+              <AppText variant="heading" accessibilityRole="header" maxFontSizeMultiplier={maxFontScale.display} style={styles.flex}>
                 Assistant
-              </PText>
+              </AppText>
               {/* Not while a reply or a save is on its way: its outcome must have somewhere to show. */}
-              <IconAction testID="new-chat" icon={NotePencilIcon} label="Nayi chat" disabled={busy || saving} onPress={newChat} />
+              <IconButton testID="new-chat" icon={NotePencilIcon} label="Nayi chat" disabled={busy || saving} onPress={newChat} />
             </View>
             {/* Its own line, so it has the header's whole width to wrap in. */}
-            <PText variant="caption" tone="text2">
+            <AppText variant="caption" tone="text2">
               Sirf sujhav. Confirm ke bina kuch save nahi hota.
-            </PText>
+            </AppText>
           </Animated.View>
         )}
 
@@ -184,13 +186,13 @@ export function AssistantScreen() {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: moving })}>
           {!chatting && (
             <Animated.View exiting={moving ? ZoomOut.duration(motion.fadeMs) : undefined} style={styles.empty}>
-              <Orb state={orbState} size={v2.size.orb} />
-              <PText variant="title" accessibilityRole="header" style={styles.center}>
+              <Orb state={orbState} size={size.orb} />
+              <AppText variant="title" accessibilityRole="header" style={styles.center}>
                 Kya karna hai aaj?
-              </PText>
-              <PText tone="text2" style={styles.center}>
+              </AppText>
+              <AppText tone="text2" style={styles.center}>
                 Likho, main sujhav dunga. Aap Confirm karoge tabhi save hoga.
-              </PText>
+              </AppText>
               <View style={styles.chips}>
                 {SUGGESTIONS.map((example, index) => (
                   <Press
@@ -200,7 +202,7 @@ export function AssistantScreen() {
                     accessibilityHint="Box mein bharta hai, bhejta nahi"
                     onPress={() => setText(example)}
                     style={styles.chip}>
-                    <PText variant="label">{example}</PText>
+                    <AppText variant="label">{example}</AppText>
                   </Press>
                 ))}
               </View>
@@ -211,14 +213,14 @@ export function AssistantScreen() {
             <Animated.View key={item.id} entering={moving ? rise : undefined}>
               {item.kind === 'user' ? (
                 <View style={styles.user}>
-                  <PText>{item.text}</PText>
+                  <AppText>{item.text}</AppText>
                 </View>
               ) : (
                 <View style={styles.assistant}>
                   {item.text !== '' && (
                     <View style={styles.reply}>
                       <OrbMark />
-                      <PText style={styles.flex}>{item.text}</PText>
+                      <AppText style={styles.flex}>{item.text}</AppText>
                     </View>
                   )}
                   {item.proposals.map((proposal) => (
@@ -238,18 +240,18 @@ export function AssistantScreen() {
           {busy && (
             <Animated.View entering={moving ? rise : undefined} style={styles.reply}>
               <OrbMark />
-              <PText tone="text2" accessibilityLiveRegion="polite">
+              <AppText tone="text2" accessibilityLiveRegion="polite">
                 Soch raha hoon...
-              </PText>
+              </AppText>
             </Animated.View>
           )}
         </ScrollView>
 
         {problem && (
           <View style={styles.problem}>
-            <Notice testID="chat-error" tone={problem.tone}>
+            <Banner flush alert testID="chat-error" tone={problem.tone}>
               {problem.text}
-            </Notice>
+            </Banner>
           </View>
         )}
 
@@ -281,9 +283,9 @@ function Composer({ text, onChangeText, canSend, glow, onSend }: ComposerProps) 
           multiline
           maxLength={MESSAGE_MAX}
           placeholder="Likho... jaise 200 ka chai"
-          placeholderTextColor={v2.color.text2}
-          selectionColor={v2.color.gold}
-          cursorColor={v2.color.gold}
+          placeholderTextColor={color.text2}
+          selectionColor={color.gold}
+          cursorColor={color.gold}
           keyboardAppearance="dark"
           style={[font, styles.input]}
         />
@@ -294,15 +296,15 @@ function Composer({ text, onChangeText, canSend, glow, onSend }: ComposerProps) 
           disabled={!canSend}
           onPress={onSend}
           style={styles.sendSeat}>
-          {glow && canSend && <Glow spread={v2.size.glowSpread / 2} />}
-          {/* Two faces, never one that changes fill: Android can drop the corners of that. */}
+          {glow && canSend && <Glow spread={glowToken.spread / 2} />}
+          {/* Keyed, so each fill is its own view: Android can drop the corners of one that changes it. */}
           {canSend ? (
-            <View style={[styles.send, styles.sendOn]}>
-              <PaperPlaneRightIcon size={size.icon} color={v2.color.onGold} weight="fill" />
+            <View key="on" style={[styles.send, styles.sendOn]}>
+              <PaperPlaneRightIcon size={size.icon} color={color.onGold} weight="fill" />
             </View>
           ) : (
-            <View style={[styles.send, styles.sendOff]}>
-              <PaperPlaneRightIcon size={size.icon} color={v2.color.text2} />
+            <View key="off" style={[styles.send, styles.sendOff]}>
+              <PaperPlaneRightIcon size={size.icon} color={color.text2} />
             </View>
           )}
         </Press>
@@ -314,16 +316,16 @@ function Composer({ text, onChangeText, canSend, glow, onSend }: ComposerProps) 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  page: { flex: 1, backgroundColor: v2.color.base },
+  page: { flex: 1, backgroundColor: color.base },
   header: {
     gap: space.xs,
     paddingHorizontal: space.xl,
     paddingVertical: space.sm,
     borderBottomWidth: 1,
-    borderBottomColor: v2.color.border,
+    borderBottomColor: color.border,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  clearOfTools: { paddingRight: v2.size.toolsGutter },
+  clearOfTools: { paddingRight: size.toolsGutter },
   emptyBox: { flexGrow: 1, justifyContent: 'center', paddingVertical: space.xxl },
   empty: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xl },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: space.md },
@@ -331,10 +333,10 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
     justifyContent: 'center',
     paddingHorizontal: space.lg,
-    borderRadius: v2.radius.pill,
-    borderWidth: 1,
-    borderColor: v2.color.border,
-    backgroundColor: v2.color.raised,
+    borderRadius: radius.pill,
+    borderWidth: stroke.control,
+    borderColor: color.edge,
+    backgroundColor: color.raised,
   },
   chat: { gap: space.lg, paddingHorizontal: space.lg, paddingVertical: space.lg },
   user: {
@@ -342,11 +344,11 @@ const styles = StyleSheet.create({
     maxWidth: '85%',
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    borderRadius: v2.radius.card,
+    borderRadius: radius.card,
     borderBottomRightRadius: space.sm,
     borderWidth: 1,
-    borderColor: v2.color.border,
-    backgroundColor: v2.color.raised,
+    borderColor: color.border,
+    backgroundColor: color.raised,
   },
   assistant: { gap: space.md },
   reply: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
@@ -359,26 +361,26 @@ const styles = StyleSheet.create({
     paddingLeft: space.xl,
     paddingRight: space.xs,
     paddingVertical: space.xs,
-    borderRadius: v2.radius.input,
+    borderRadius: radius.composer,
     borderWidth: 1,
-    borderColor: v2.color.edge,
-    backgroundColor: v2.color.raised,
+    borderColor: color.edge,
+    backgroundColor: color.raised,
   },
   input: {
     flex: 1,
     minHeight: size.touch,
     maxHeight: size.multilineMax,
-    color: v2.color.text,
+    color: color.text,
     paddingVertical: space.md,
   },
   sendSeat: { justifyContent: 'center' },
   send: {
-    width: v2.size.send,
-    height: v2.size.send,
-    borderRadius: v2.radius.pill,
+    width: size.send,
+    height: size.send,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendOn: { backgroundColor: v2.color.gold },
-  sendOff: { backgroundColor: v2.color.surface },
+  sendOn: { backgroundColor: color.gold },
+  sendOff: { backgroundColor: color.surface },
 });

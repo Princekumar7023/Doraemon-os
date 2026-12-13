@@ -6,6 +6,7 @@ import type { PropsWithChildren } from 'react';
 import SettingsRoute from '../app/more/settings';
 import { createFakeHealthTables, FAKE_USER_ID } from '../test-utils/fake-health-tables';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
+import { glows } from '../test-utils/glows';
 
 const mockDb = createFakeHealthTables();
 jest.mock('@/lib/supabase', () => ({
@@ -136,4 +137,11 @@ it('offers a retry, and no form to save over, when the goals cannot load', async
   mockDb.error = null;
   await press('goals-retry');
   await waitFor(() => expect(value('goal-water')).toBe('2500'));
+});
+
+it('glows only once there is a goal to save', async () => {
+  await renderScreen();
+  expect(glows()).toHaveLength(0);
+  await type('goal-water', '2500');
+  expect(glows()).toHaveLength(1);
 });

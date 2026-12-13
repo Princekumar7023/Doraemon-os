@@ -4,6 +4,7 @@
  */
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
+import { glows } from '../test-utils/glows';
 
 // The first test compiles every route, which takes longer than 5 s on a cold Jest cache.
 jest.setTimeout(30_000);
@@ -179,4 +180,10 @@ it('asks for both fields before calling the server', async () => {
 
   expect(screen.getByText('Email aur password dono likho.')).toBeOnTheScreen();
   expect(offlineFetch).not.toHaveBeenCalled();
+});
+
+it('glows only on the sign-in button when signed out', async () => {
+  await renderRouter('./app');
+  await waitFor(() => expect(screen.getByLabelText('Email')).toBeOnTheScreen());
+  expect(glows()).toHaveLength(1);
 });

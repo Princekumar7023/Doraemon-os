@@ -19,11 +19,11 @@ const NAVIGATION_THEME = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    primary: color.yellow,
+    primary: color.gold,
     background: color.base,
     card: color.base,
     text: color.text,
-    border: color.divider,
+    border: color.border,
   },
 };
 

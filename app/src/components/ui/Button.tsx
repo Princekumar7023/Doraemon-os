@@ -1,18 +1,19 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { color, motion, radius, sink, size, space, stroke } from '@/theme/theme';
+import { color, radius, size, space, stroke } from '@/theme/theme';
 
 import { AppText } from './AppText';
+import { Glow } from './Glow';
 import type { Icon } from './icons';
-import { Press, tick } from './Press';
-import { useEdge } from './surface';
+import { Press } from './Press';
 
 type Props = {
   label: string;
   onPress: () => void;
-  /** `primary` is the yellow key: one per screen. */
+  /** `primary` is the gold main button: one per screen. `ghost` is every other button. */
   variant?: 'primary' | 'ghost';
+  /** False for a `primary` that is not the one to press right now, so it does not glow. */
+  glow?: boolean;
   disabled?: boolean;
   /** Working on it: disabled, and marked busy for screen readers. */
   busy?: boolean;
@@ -26,52 +27,35 @@ export function Button(props: Props) {
   return props.variant === 'ghost' ? <Ghost {...props} /> : <Primary {...props} />;
 }
 
-function Label({ label, icon: IconShape, tone }: Pick<Props, 'label' | 'icon'> & { tone: 'onYellow' | 'text' | 'text2' }) {
-  return (
-    <View style={styles.label}>
-      {IconShape && <IconShape size={size.iconSmall} color={color[tone]} weight="bold" />}
-      <AppText variant="button" tone={tone} style={styles.center}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
-/** Sits above its own side and sinks into it when pressed, like a real key. */
-function Primary({ label, onPress, disabled, busy, icon, testID, accessibilityLabel, style }: Props) {
+function Primary({ label, onPress, glow = true, disabled, busy, icon: IconShape, testID, accessibilityLabel, style }: Props) {
   const off = Boolean(disabled || busy);
-  const down = useSharedValue(0);
-  const key = useAnimatedStyle(() => ({ transform: [{ translateY: down.get() * sink }] }));
-
+  const tone = off ? 'text2' : 'onGold';
   return (
-    <Pressable
+    <Press
       testID={testID}
-      accessibilityRole="button"
+      haptic
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: off, busy: Boolean(busy) }}
       disabled={off}
       onPress={onPress}
-      onPressIn={() => {
-        down.set(withSpring(1, motion.spring.fast));
-        tick();
-      }}
-      onPressOut={() => {
-        down.set(withSpring(0, motion.spring.fast));
-      }}
-      style={style}>
-      <View style={styles.seat}>
-        {!off && <View style={styles.side} />}
-        <Animated.View style={[styles.face, off && styles.faceOff, key]}>
-          <Label label={label} icon={icon} tone={off ? 'text2' : 'onYellow'} />
-        </Animated.View>
+      containerStyle={style}
+      style={styles.seat}>
+      {glow && !off && <Glow />}
+      {/* Keyed, so each fill is its own view: Android can drop the corners of one that changes it. */}
+      <View key={off ? 'off' : 'on'} style={[styles.button, off ? styles.off : styles.gold]}>
+        {IconShape && <IconShape size={size.iconSmall} color={color[tone]} weight="bold" />}
+        <AppText variant="button" tone={tone} style={styles.center}>
+          {label}
+        </AppText>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
-function Ghost({ label, onPress, disabled, busy, icon, testID, accessibilityLabel, style }: Props) {
-  const edge = useEdge();
+/** Quiet: an outline that reads on any surface. */
+function Ghost({ label, onPress, disabled, busy, icon: IconShape, testID, accessibilityLabel, style }: Props) {
   const off = Boolean(disabled || busy);
+  const tone = off ? 'text2' : 'text';
   return (
     <Press
       testID={testID}
@@ -80,8 +64,11 @@ function Ghost({ label, onPress, disabled, busy, icon, testID, accessibilityLabe
       disabled={off}
       onPress={onPress}
       containerStyle={style}
-      style={[styles.ghost, { borderColor: off ? color.divider : edge }]}>
-      <Label label={label} icon={icon} tone={off ? 'text2' : 'text'} />
+      style={[styles.button, styles.quiet, off && styles.quietOff]}>
+      {IconShape && <IconShape size={size.iconSmall} color={color[tone]} />}
+      <AppText variant="label" tone={tone} style={styles.center}>
+        {label}
+      </AppText>
     </Press>
   );
 }
@@ -94,75 +81,47 @@ type FabProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** The main button as a round key, floating over a list. */
+/** The main button as a round "+", floating over a list. */
 export function Fab({ icon: IconShape, label, onPress, testID, style }: FabProps) {
-  const down = useSharedValue(0);
-  const key = useAnimatedStyle(() => ({ transform: [{ translateY: down.get() * sink }] }));
-
   return (
-    <Pressable
+    <Press
       testID={testID}
-      accessibilityRole="button"
+      haptic
       accessibilityLabel={label}
       onPress={onPress}
-      onPressIn={() => {
-        down.set(withSpring(1, motion.spring.fast));
-        tick();
-      }}
-      onPressOut={() => {
-        down.set(withSpring(0, motion.spring.fast));
-      }}
-      style={style}>
-      <View style={styles.seat}>
-        <View style={[styles.side, styles.round]} />
-        <Animated.View style={[styles.fabFace, key]}>
-          <IconShape size={size.icon} color={color.onYellow} weight="bold" />
-        </Animated.View>
+      containerStyle={style}
+      style={styles.seat}>
+      <Glow />
+      <View style={styles.fabFace}>
+        <IconShape size={size.icon} color={color.onGold} weight="bold" />
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  round: { borderRadius: radius.pill },
+  seat: { justifyContent: 'center' },
+  button: {
+    minHeight: size.touch,
+    borderRadius: radius.button,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  gold: { backgroundColor: color.gold },
+  off: { backgroundColor: color.raised, borderWidth: stroke.control, borderColor: color.border },
+  quiet: { borderWidth: stroke.control, borderColor: color.edge },
+  quietOff: { borderColor: color.border },
+  center: { textAlign: 'center', flexShrink: 1 },
   fabFace: {
     width: size.fab,
     height: size.fab,
     borderRadius: radius.pill,
-    backgroundColor: color.yellow,
+    backgroundColor: color.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The side shows below the face. It starts one `sink` down, so the face covers it exactly when
-  // pressed. It is its own view and never changes colour: Android can drop the rounded corners of a
-  // view that goes from transparent to filled.
-  seat: { paddingBottom: sink },
-  side: {
-    position: 'absolute',
-    top: sink,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radius.button,
-    backgroundColor: color.yellowEdge,
-  },
-  face: {
-    minHeight: size.touch,
-    borderRadius: radius.button,
-    backgroundColor: color.yellow,
-    justifyContent: 'center',
-    paddingHorizontal: space.xl,
-    paddingVertical: space.md,
-  },
-  faceOff: { backgroundColor: color.higher },
-  ghost: {
-    minHeight: size.touch,
-    borderRadius: radius.button,
-    borderWidth: stroke.control,
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-  },
-  label: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
-  center: { textAlign: 'center', flexShrink: 1 },
 });

@@ -93,8 +93,8 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
             <RefreshControl
               refreshing={tasks.isRefetching}
               onRefresh={() => void tasks.refetch()}
-              colors={[color.yellow]}
-              progressBackgroundColor={color.higher}
+              colors={[color.gold]}
+              progressBackgroundColor={color.raised}
             />
           }
           ListEmptyComponent={<EmptyState mascot={current.mascot} title={current.empty} />}
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     width: size.checkbox,
     height: size.checkbox,
     borderRadius: radius.pill,
-    borderWidth: stroke.control,
+    borderWidth: stroke.mark,
     borderColor: color.blue,
     alignItems: 'center',
     justifyContent: 'center',

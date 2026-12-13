@@ -6,7 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
+import { Banner, type BannerTone } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { ArrowClockwiseIcon, TrashIcon } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
 import { foodById } from '@/features/health/foods';
 import {
   checkItems,
@@ -27,7 +32,6 @@ import { AiError, AiOfflineError, callAi } from '@/lib/ai';
 import { size, space } from '@/theme/theme';
 
 import type { MealToSave } from './actions';
-import { Choice, Field, Notice, PText, QuietButton, type NoticeTone } from './ui';
 
 const NO_FOOD = 'Khana samajh nahi aaya. Edit karke thoda detail likho.';
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
@@ -36,7 +40,7 @@ const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' } as const
 type Estimate =
   | { status: 'working' }
   | { status: 'ready'; items: DraftItem[] }
-  | { status: 'failed'; message: string; tone: NoticeTone };
+  | { status: 'failed'; message: string; tone: BannerTone };
 
 /**
  * The meal's items, worked out once when the proposal arrives and again on request. `initial` is
@@ -132,7 +136,7 @@ export function MealBody({ meal, editing, disabled }: Props) {
     <View style={styles.box}>
       {editing ? (
         <>
-          <Field
+          <Input
             testID="edit-description"
             accessibilityLabel="Kya khaya"
             value={description}
@@ -142,7 +146,8 @@ export function MealBody({ meal, editing, disabled }: Props) {
             maxLength={DESCRIPTION_MAX}
             style={styles.multiline}
           />
-          <QuietButton
+          <Button
+            variant="ghost"
             testID="meal-reestimate"
             icon={ArrowClockwiseIcon}
             label="Calories phir se nikaalo"
@@ -151,36 +156,37 @@ export function MealBody({ meal, editing, disabled }: Props) {
           />
         </>
       ) : (
-        <PText variant="strong">{description}</PText>
+        <AppText variant="strong">{description}</AppText>
       )}
 
       {estimate.status === 'working' && (
-        <PText testID="meal-estimating" tone="text2" accessibilityLiveRegion="polite">
+        <AppText testID="meal-estimating" tone="text2" accessibilityLiveRegion="polite">
           Calories food table se nikaal raha hoon...
-        </PText>
+        </AppText>
       )}
 
       {estimate.status === 'failed' && (
         <>
-          <Notice testID="meal-estimate-error" tone={estimate.tone}>
+          <Banner flush alert testID="meal-estimate-error" tone={estimate.tone}>
             {estimate.message}
-          </Notice>
+          </Banner>
           {!editing && (
-            <QuietButton testID="meal-retry" icon={ArrowClockwiseIcon} label="Phir try karo" disabled={disabled} onPress={retry} />
+            <Button variant="ghost" testID="meal-retry" icon={ArrowClockwiseIcon} label="Phir try karo" disabled={disabled} onPress={retry} />
           )}
         </>
       )}
 
       {items.map((item, index) => (
         <View key={item.key} style={styles.item}>
-          <PText>{`${item.name} · ${item.calories || '?'} kcal`}</PText>
-          <PText testID={`item-portion-${index}`} variant="caption" tone="text2">
+          <AppText>{`${item.name} · ${item.calories || '?'} kcal`}</AppText>
+          <AppText testID={`item-portion-${index}`} variant="caption" tone="text2">
             {portionLine(item)}
-          </PText>
+          </AppText>
           {editing && (
             <View style={styles.line}>
               {sizeChoices(item).map((choice) => (
-                <Choice
+                <Chip
+                  accessibilityRole="radio"
                   key={choice.size}
                   testID={`item-size-${index}-${choice.size}`}
                   label={SIZE_LABEL[choice.size]}
@@ -190,7 +196,7 @@ export function MealBody({ meal, editing, disabled }: Props) {
                 />
               ))}
               <View style={styles.kcal}>
-                <Field
+                <Input
                   testID={`item-calories-${index}`}
                   accessibilityLabel={`${item.name} calories`}
                   value={item.calories}
@@ -202,7 +208,8 @@ export function MealBody({ meal, editing, disabled }: Props) {
                 />
               </View>
               {items.length > 1 && (
-                <QuietButton
+                <Button
+                  variant="ghost"
                   testID={`item-remove-${index}`}
                   icon={TrashIcon}
                   label="Hatao"
@@ -218,11 +225,11 @@ export function MealBody({ meal, editing, disabled }: Props) {
 
       {estimate.status === 'ready' &&
         (total === undefined ? (
-          <Notice>{`Har item ki 0-${MAX_ITEM_CALORIES} calories chahiye; total 1 se ${MAX_MEAL_CALORIES} ke beech. Edit karke likho.`}</Notice>
+          <Banner flush alert>{`Har item ki 0-${MAX_ITEM_CALORIES} calories chahiye; total 1 se ${MAX_MEAL_CALORIES} ke beech. Edit karke likho.`}</Banner>
         ) : (
-          <PText variant="amount" tone="green">
+          <AppText variant="amount" tone="green">
             {`~${total} kcal${isEstimate(items) ? ' (kuch andaza)' : ''}`}
-          </PText>
+          </AppText>
         ))}
     </View>
   );

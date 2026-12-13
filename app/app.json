@@ -21,7 +21,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#12162B",
+          "backgroundColor": "#07080C",
           "image": "./assets/mascot/happy.png",
           "imageWidth": 160
         }
@@ -33,6 +33,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#12162B"
+    "backgroundColor": "#07080C"
   }
 }

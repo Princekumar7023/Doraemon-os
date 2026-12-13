@@ -7,6 +7,7 @@ import { Alert, BackHandler, type AlertButton } from 'react-native';
 import TasksScreen from '../app/(tabs)/tasks';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
+import { glows } from '../test-utils/glows';
 
 const mockTable = createFakeTasksTable();
 jest.mock('@/lib/supabase', () => ({
@@ -461,4 +462,14 @@ describe('editing a saved task', () => {
     expect(screen.getByTestId('filter-done')).toBeSelected();
     expect(screen.getByText('finished well')).toBeOnTheScreen();
   });
+});
+
+it('glows only on the one main button showing', async () => {
+  await renderScreen();
+  expect(glows()).toHaveLength(1);
+  await press('add-task');
+  // The form: Save is its main button, and waits for a title.
+  expect(glows()).toHaveLength(0);
+  await fireEvent.changeText(screen.getByTestId('task-title'), 'Doodh');
+  expect(glows()).toHaveLength(1);
 });

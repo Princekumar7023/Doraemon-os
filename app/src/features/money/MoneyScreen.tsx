@@ -118,8 +118,8 @@ export function MoneyScreen() {
           <RefreshControl
             refreshing={list.isRefetching}
             onRefresh={() => void list.refetch()}
-            colors={[color.yellow]}
-            progressBackgroundColor={color.higher}
+            colors={[color.gold]}
+            progressBackgroundColor={color.raised}
           />
         }
         ListHeaderComponent={header}
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingVertical: space.xs,
     borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
+    borderBottomColor: color.border,
   },
   dayHeader: {
     flexDirection: 'row',

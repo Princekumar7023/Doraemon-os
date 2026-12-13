@@ -258,8 +258,8 @@ export function HealthScreen() {
             <RefreshControl
               refreshing={water.isRefetching || meals.isRefetching}
               onRefresh={refetch}
-              colors={[color.yellow]}
-              progressBackgroundColor={color.higher}
+              colors={[color.gold]}
+              progressBackgroundColor={color.raised}
             />
           }
           ListHeaderComponent={header}

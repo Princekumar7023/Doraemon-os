@@ -1,4 +1,4 @@
-import { color, dayTint, tile, v2 } from './theme';
+import { color, dayTint, tile } from './theme';
 
 /** WCAG relative luminance of a #RRGGBB colour. */
 function luminance(hex: string): number {
@@ -19,14 +19,9 @@ export const MIN = { body: 4.5, large: 3, edge: 3 } as const;
 
 export type Pair = { name: string; fg: string; bg: string; min: number };
 
-const surfaces = { base: color.base, raised: color.raised, higher: color.higher, top: color.top };
-const accents = {
-  yellow: color.yellow,
-  pink: color.pink,
-  blue: color.blue,
-  green: color.green,
-  indigo: color.indigo,
-};
+const surfaces = { base: color.base, surface: color.surface, raised: color.raised };
+const categories = { blue: color.blue, pink: color.pink, green: color.green, yellow: color.yellow };
+const words = { text: color.text, text2: color.text2 };
 
 const pairs = (
   fgs: Record<string, string>,
@@ -37,79 +32,44 @@ const pairs = (
     Object.entries(bgs).map(([bgName, bg]) => ({ name: `${fgName} on ${bgName}`, fg, bg, min })),
   );
 
-/** Every text/background and edge/surface combination the app is allowed to use. */
+/** Every text/background, icon/background and edge/surface combination the app is allowed to use. */
 export const CONTRAST_PAIRS: Pair[] = [
-  // Cream and secondary text on anything.
+  // Cream, secondary text, gold and the category colours, as words or icons on any surface.
+  ...pairs({ ...words, gold: color.gold, ...categories }, surfaces, MIN.body),
+  // Cream and secondary text on the category tiles and the day-arc tints.
   ...pairs(
-    { text: color.text, text2: color.text2 },
+    words,
     {
-      ...surfaces,
-      'pink tile': tile.pink,
-      'blue tile': tile.blue,
-      'green tile': tile.green,
-      'yellow tile': tile.yellow,
-      'subah tint': dayTint.subah.background,
-      'dopahar tint': dayTint.dopahar.background,
-      'shaam tint': dayTint.shaam.background,
-      'raat tint': dayTint.raat.background,
+      ...Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value])),
+      ...Object.fromEntries(Object.entries(dayTint).map(([name, tint]) => [`${name} tint`, tint.background])),
     },
     MIN.body,
   ),
-  // Accent text on the surfaces.
-  ...pairs(accents, surfaces, MIN.body),
-  // Accent text on its own tile and tint.
-  ...pairs({ pink: color.pink }, { 'pink tile': tile.pink }, MIN.body),
+  // A category's colour on its own tile.
   ...pairs({ blue: color.blue }, { 'blue tile': tile.blue }, MIN.body),
+  ...pairs({ pink: color.pink }, { 'pink tile': tile.pink }, MIN.body),
   ...pairs({ green: color.green }, { 'green tile': tile.green }, MIN.body),
   ...pairs({ yellow: color.yellow }, { 'yellow tile': tile.yellow }, MIN.body),
   ...Object.entries(dayTint).flatMap(([name, { accent, background }]) =>
     pairs({ accent }, { [`${name} tint`]: background }, MIN.body),
   ),
-  // The main button, the selected tab pill and a selected chip.
-  ...pairs({ onYellow: color.onYellow }, { yellow: color.yellow }, MIN.body),
+  // Words and icons on the main button, the send circle and the selected tab; on a chosen chip.
+  ...pairs({ onGold: color.onGold }, { gold: color.gold }, MIN.body),
   ...pairs({ base: color.base }, { 'selected chip': color.text }, MIN.body),
-  // Control edges against what surrounds them.
-  ...pairs(
-    { edge: color.edge },
-    { base: color.base, raised: color.raised, higher: color.higher },
-    MIN.edge,
-  ),
-  ...pairs({ edgeOnTop: color.edgeOnTop }, { top: color.top, higher: color.higher }, MIN.edge),
-  ...pairs({ 'selected chip': color.text, 'main button': color.yellow }, surfaces, MIN.edge),
-];
-
-const v2Surfaces = { 'v2 base': v2.color.base, 'v2 surface': v2.color.surface, 'v2 raised': v2.color.raised };
-
-/** The pilot look (Assistant screen only). Measured the same way, against its own surfaces. */
-export const V2_CONTRAST_PAIRS: Pair[] = [
-  // Body text, and the gold and category colours used as text or icons.
+  // The tick in a finished task's blue circle.
+  ...pairs({ base: color.base }, { 'blue check': color.blue }, MIN.edge),
+  // The tab face's dark backing on the gold pill.
+  ...pairs({ 'tab face backing': color.onGold }, { gold: color.gold }, MIN.edge),
+  // Control edges, the filled shapes of the buttons, pill and chips, and the proposal's outline.
+  // The focus outline is gold too.
   ...pairs(
     {
-      'v2 text': v2.color.text,
-      'v2 text2': v2.color.text2,
-      'v2 gold': v2.color.gold,
-      'v2 blue': v2.color.blue,
-      'v2 pink': v2.color.pink,
-      'v2 green': v2.color.green,
-      'v2 yellow': v2.color.yellow,
+      edge: color.edge,
+      'gold button': color.gold,
+      'selected chip': color.text,
+      'gold border': color.goldBorder,
     },
-    v2Surfaces,
-    MIN.body,
-  ),
-  // Text on the gold button and the send circle, and on a chosen (cream) choice.
-  ...pairs({ 'v2 onGold': v2.color.onGold }, { 'v2 gold': v2.color.gold, 'v2 chosen': v2.color.text }, MIN.body),
-  // The tab face's dark backing on the yellow pill (an edge, so 3:1).
-  ...pairs({ 'tab face backing': color.onYellow }, { yellow: color.yellow }, MIN.edge),
-  // Text and icons on the category tiles of a proposal.
-  ...pairs({ 'v2 text': v2.color.text, 'v2 text2': v2.color.text2 }, { 'blue tile': tile.blue, 'pink tile': tile.pink, 'green tile': tile.green, 'yellow tile': tile.yellow }, MIN.body),
-  ...pairs({ 'v2 blue': v2.color.blue }, { 'blue tile': tile.blue }, MIN.body),
-  ...pairs({ 'v2 pink': v2.color.pink }, { 'pink tile': tile.pink }, MIN.body),
-  ...pairs({ 'v2 green': v2.color.green }, { 'green tile': tile.green }, MIN.body),
-  ...pairs({ 'v2 yellow': v2.color.yellow }, { 'yellow tile': tile.yellow }, MIN.body),
-  // Control edges: the input pill and quiet buttons, the gold button, the card's gold outline.
-  ...pairs(
-    { 'v2 edge': v2.color.edge, 'v2 gold button': v2.color.gold, 'v2 gold border': v2.color.goldBorder },
-    v2Surfaces,
+    surfaces,
     MIN.edge,
   ),
 ];

@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { SurfaceContext } from '@/components/ui/surface';
 import { color, space, stroke } from '@/theme/theme';
 
 /** Closes at once if nothing would be lost, and asks first if something would. */
@@ -42,33 +41,31 @@ export function NoteSheet(props: Props) {
       navigationBarTranslucent
       onShow={onShow}
       onRequestClose={onCancel}>
-      <SurfaceContext value="top">
-        <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-          <View style={[styles.sheet, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-            <View style={styles.bar}>
-              <Button testID={testIDs.cancel} variant="ghost" label="Cancel" onPress={onCancel} />
-              <AppText variant="heading" numberOfLines={1} style={styles.title}>
-                {title}
-              </AppText>
-              <Button
-                testID={testIDs.save}
-                label={saving ? 'Saving…' : 'Save'}
-                disabled={!canSave}
-                busy={saving}
-                onPress={onSave}
-              />
-            </View>
-            {children}
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <View style={[styles.sheet, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <View style={styles.bar}>
+            <Button testID={testIDs.cancel} variant="ghost" label="Cancel" onPress={onCancel} />
+            <AppText variant="heading" numberOfLines={1} style={styles.title}>
+              {title}
+            </AppText>
+            <Button
+              testID={testIDs.save}
+              label={saving ? 'Saving…' : 'Save'}
+              disabled={!canSave}
+              busy={saving}
+              onPress={onSave}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </SurfaceContext>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { flex: 1, backgroundColor: color.top },
+  sheet: { flex: 1, backgroundColor: color.base },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -76,7 +73,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
+    borderBottomColor: color.border,
   },
   title: { flex: 1, textAlign: 'center' },
 });

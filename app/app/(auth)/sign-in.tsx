@@ -48,7 +48,7 @@ export default function SignIn() {
             <AppText variant="hero" accessibilityRole="header">
               Doraemon
             </AppText>
-            <AppText variant="strong" tone="pink" style={styles.center}>
+            <AppText variant="strong" tone="text2" style={styles.center}>
               Suraj ke saath, din ka hisaab.
             </AppText>
           </View>

@@ -2,53 +2,71 @@
  * Every colour, spacing, radius, type size and motion value in the app.
  * Nothing else may hold a hex value. Rules: docs/design/ui-style-guide.md.
  * New text/background pairs must be added to contrast.ts.
+ *
+ * The look: near-black, matte, one warm gold accent.
  */
 
 export const color = {
   /** Surfaces, darkest to lightest. All solid. */
-  base: '#12162B', // the page
-  raised: '#1A1F3B', // tab bar, blocks
-  higher: '#232949', // inputs, pressed rows, banners
-  top: '#2D3459', // sheets and toasts
+  base: '#07080C', // the page
+  surface: '#101218', // cards and the tab bar
+  raised: '#161923', // inputs, chips, banners, toasts, the user's messages
 
-  text: '#F6F1E8',
-  text2: '#AEB4D2',
+  /** 1px decoration around cards and under rows: never the only edge of a control. */
+  border: '#262B38',
+  /** The outline of a control (inputs, chips, quiet buttons): 3:1 on every surface. */
+  edge: '#666C80',
+  /** The proposal card's gold-tinted outline. */
+  goldBorder: '#8A6A2A',
 
-  /** Outlines of inputs and controls. */
-  edge: '#6C74A0',
-  /** The same edge on the `top` surface, where `edge` is below 3:1. */
-  edgeOnTop: '#858DB8',
-  /** Decoration only: never the sole boundary of a control. */
-  divider: '#262C4D',
+  text: '#F5F1E8',
+  text2: '#A8ADBD',
 
-  /** Accents, one job each. */
-  yellow: '#FFD257', // brand and the one main button per screen
-  yellowEdge: '#A87A1E', // the side of that button
-  onYellow: '#12162B',
-  pink: '#FF93B7', // money
-  blue: '#86B6FF', // tasks and time
-  green: '#74DDA9', // health and income
-  indigo: '#B5B9FF', // night
+  /** The one accent: the main button, the selected tab, focus and the orb. */
+  gold: '#F5B83D',
+  onGold: '#14110A',
+
+  /** What the orb is drawn with. */
+  orbDeep: '#2A1E08',
+  orbHighlight: '#FFE7B0',
+
+  /** Categories, one job each: tasks, money spent, health and income, notes. */
+  blue: '#86B6FF',
+  pink: '#FF93B7',
+  green: '#74DDA9',
+  yellow: '#FFD257',
 } as const;
 
+/** The dark tile of each category. */
 export const tile = {
-  pink: '#3C2038',
-  blue: '#1C2E55',
-  green: '#17342C',
-  yellow: '#3B3419',
+  blue: '#13213F',
+  pink: '#33172A',
+  green: '#0F291F',
+  yellow: '#2E2610',
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
 export const dayTint = {
-  subah: { background: '#3F2A36', accent: color.pink },
-  dopahar: { background: '#1E3560', accent: color.blue },
-  shaam: { background: '#3E3216', accent: color.yellow },
-  raat: { background: '#1C2150', accent: color.indigo },
+  subah: { background: tile.pink, accent: color.pink },
+  dopahar: { background: tile.blue, accent: color.blue },
+  shaam: { background: tile.yellow, accent: color.yellow },
+  raat: { background: color.surface, accent: color.text2 },
 } as const;
+
+/** The soft gold glow: only behind the orb and the one main button showing. */
+export const glow = { opacity: 0.25, spread: 14 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { tile: 28, tilePressed: 22, button: 18, input: 16, pill: 999 } as const;
+export const radius = {
+  card: 24,
+  cardPressed: 20,
+  /** The Assistant's input pill. */
+  composer: 28,
+  button: 18,
+  input: 16,
+  pill: 999,
+} as const;
 
 export const size = {
   /** The smallest touch target. */
@@ -72,12 +90,26 @@ export const size = {
   tabPill: { width: 60, height: 32 },
   /** The robot's face on the Assistant tab: the cropped picture's shape (155 x 96). */
   tabFace: { width: 39, height: 24 },
+  /** The Assistant's orb, in the middle of an empty chat. */
+  orb: 160,
+  /** The orb once the chat has messages, in the header. */
+  orbAvatar: 40,
+  /** Beside each of the assistant's messages. */
+  orbMini: 28,
+  send: 48,
+  /** The coloured square at the top of a proposal. */
+  iconTile: 40,
+  /** Room at the right of the header for Expo's floating gear (52 wide, 16 in). Development only. */
+  toolsGutter: 72,
 } as const;
 
-export const stroke = { divider: 1, control: 2 } as const;
-
-/** How far the main button's face sits above its side, and sinks when pressed. */
-export const sink = 4;
+export const stroke = {
+  divider: 1,
+  /** The outline of an input, chip or quiet button. */
+  control: 1,
+  /** A drawn mark that must not look faint: a checkbox, the saved ring. */
+  mark: 2,
+} as const;
 
 export const family = {
   display: 'RozhaOne_400Regular',
@@ -118,6 +150,28 @@ export const motion = {
   pulseMs: 800,
   pulseLow: 0.55,
   toastMs: 2500,
+  /** The Assistant's orb. */
+  orb: {
+    /** Idle breathing: scale 1 to `breathScale` and back, over `breathMs`. */
+    breathMs: 4000,
+    breathScale: 1.04,
+    /** A blink now and then, and how long it takes. */
+    blinkEveryMs: 5200,
+    blinkMs: 140,
+    /** Thinking: one turn of the highlight, and how far the eyes look aside. */
+    turnMs: 2400,
+    look: 6,
+    /** Proposal ready: one soft pulse. */
+    pulseScale: 1.08,
+  },
+  /** The Assistant's chat. */
+  chat: {
+    /** Messages: a short rise and fade. */
+    rise: 8,
+    riseMs: 200,
+    /** How long the gold check shows before the card folds into "Saved". */
+    savedHoldMs: 900,
+  },
   /** Opening the app. */
   launch: {
     /** Past this, the splash is handed to its copy in the app, which adds the name. */
@@ -133,72 +187,5 @@ export const motion = {
   },
 } as const;
 
-/**
- * The new direction, as a pilot: near-black, matte, one warm gold accent. Only the Assistant screen
- * uses it; every other screen keeps the look above until the UI v2 task makes this global.
- * Rules: "New direction (pilot)" in docs/design/ui-style-guide.md. Pairs are in contrast.ts.
- */
-export const v2 = {
-  color: {
-    base: '#07080C', // the page
-    surface: '#101218', // cards
-    raised: '#161923', // the input pill, the user's messages, banners
-    /** 1px decoration around cards and messages: never the only edge of a control. */
-    border: '#262B38',
-    /** The outline of a control (input pill, quiet buttons): 3:1 on every v2 surface. */
-    edge: '#666C80',
-    /** The proposal card's gold-tinted outline. */
-    goldBorder: '#8A6A2A',
-    text: '#F5F1E8',
-    text2: '#A8ADBD',
-    gold: '#F5B83D',
-    onGold: '#14110A',
-    /** What the orb is drawn with. */
-    orbDeep: '#2A1E08',
-    orbHighlight: '#FFE7B0',
-    /** Categories keep their colours: blue tasks, pink money, green health and income, yellow notes. */
-    blue: color.blue,
-    pink: color.pink,
-    green: color.green,
-    yellow: color.yellow,
-  },
-  /** The soft gold glow: only behind the orb and the one main button that is showing. */
-  glow: 'rgba(245,184,61,0.25)',
-  glowOpacity: 0.25,
-  radius: { card: 24, input: 28, button: 18, pill: 999 },
-  size: {
-    orb: 160,
-    /** The orb once the chat has messages, in the header. */
-    orbAvatar: 40,
-    /** Beside each of the assistant's messages. */
-    orbMini: 28,
-    send: 48,
-    /** The coloured square at the top of a proposal. */
-    iconTile: 40,
-    /** How far a glow reaches past its button. */
-    glowSpread: 14,
-    /** Room at the right of the header for Expo's floating gear (52 wide, 16 in). Development only. */
-    toolsGutter: 72,
-  },
-  motion: {
-    /** Idle breathing: scale 1 to `breathScale` and back, over `breathMs`. */
-    breathMs: 4000,
-    breathScale: 1.04,
-    /** A blink now and then, and how long it takes. */
-    blinkEveryMs: 5200,
-    blinkMs: 140,
-    /** Thinking: one turn of the highlight, and how far the eyes look aside. */
-    turnMs: 2400,
-    look: 6,
-    /** Proposal ready: one soft pulse. */
-    pulseScale: 1.08,
-    /** Messages: a short rise and fade. */
-    rise: 8,
-    riseMs: 200,
-    /** How long the gold check shows before the card folds into "Saved". */
-    savedHoldMs: 900,
-  },
-} as const;
-
-export type Accent = 'yellow' | 'pink' | 'blue' | 'green' | 'indigo';
+export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green';
 export type TileTone = keyof typeof tile;

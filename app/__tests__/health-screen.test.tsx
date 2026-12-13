@@ -9,6 +9,7 @@ import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } 
 import HealthRoute from '../app/more/health';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
+import { glows } from '../test-utils/glows';
 
 const mockDb = createFakeHealthTables();
 jest.mock('@/lib/supabase', () => ({
@@ -896,4 +897,14 @@ describe('editing the AI estimate before Confirm', () => {
     expect(value('item-calories-0')).toBe('220');
     shows('meal-preview', '~420 kcal');
   });
+});
+
+it('glows only on the one main button showing', async () => {
+  await renderScreen();
+  expect(glows()).toHaveLength(0);
+  await type('meal-text', '2 roti');
+  expect(glows()).toHaveLength(1);
+  // By hand: Save meal waits for the calories too.
+  await press('meal-manual');
+  expect(glows()).toHaveLength(0);
 });

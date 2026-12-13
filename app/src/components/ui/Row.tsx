@@ -19,7 +19,7 @@ export function Row({ children, trailing, onPress, accessibilityRole, ...props }
           {...props}
           accessibilityRole={accessibilityRole ?? 'button'}
           onPress={onPress}
-          android_ripple={{ color: color.higher }}
+          android_ripple={{ color: color.raised }}
           style={styles.main}>
           {children}
         </Pressable>
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginHorizontal: space.xl,
     borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
+    borderBottomColor: color.border,
   },
   main: {
     flex: 1,

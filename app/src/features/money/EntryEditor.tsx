@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingBottom: space.lg,
     borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
+    borderBottomColor: color.border,
   },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md },

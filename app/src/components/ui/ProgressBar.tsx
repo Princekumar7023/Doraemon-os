@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
   track: {
     height: size.bar,
     borderRadius: radius.pill,
-    backgroundColor: color.higher,
+    backgroundColor: color.raised,
     overflow: 'hidden',
   },
   // Its colour is set on mount and never changes, so Android keeps the rounded corners.

@@ -49,9 +49,9 @@ const styles = StyleSheet.create({
     width: size.checkbox,
     height: size.checkbox,
     borderRadius: radius.pill,
-    backgroundColor: color.higher,
+    backgroundColor: color.raised,
   },
   lines: { flex: 1, gap: space.sm },
-  line: { height: space.md, borderRadius: radius.pill, backgroundColor: color.higher, width: '80%' },
-  short: { width: '45%', backgroundColor: color.raised },
+  line: { height: space.md, borderRadius: radius.pill, backgroundColor: color.raised, width: '80%' },
+  short: { width: '45%', backgroundColor: color.surface },
 });

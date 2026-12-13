@@ -1,14 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { BigNumber } from '@/components/ui/BigNumber';
-import { Button } from '@/components/ui/Button';
+import { Button, Fab } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
-import { TrashIcon } from '@/components/ui/icons';
+import { PlusIcon, TrashIcon } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
 import { Mascot } from '@/components/ui/Mascot';
 import { Tile } from '@/components/ui/Tile';
 import { formatINR } from '@/lib/dates';
+import { color, size } from '@/theme/theme';
+
+import { glows } from '../test-utils/glows';
 
 // As if this one picture had never been added to the project.
 jest.mock('../assets/mascot/celebrating.png', () => {
@@ -85,5 +90,56 @@ describe('controls', () => {
     );
     await fireEvent.press(screen.getByTestId('tile'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the main button', () => {
+  const press = () => {};
+
+  it('is the only kind of button that glows', async () => {
+    await render(<Button label="Save" onPress={press} />);
+    expect(glows()).toHaveLength(1);
+    await screen.rerender(<Button variant="ghost" label="Cancel" onPress={press} />);
+    expect(glows()).toHaveLength(0);
+    await screen.rerender(<Fab icon={PlusIcon} label="Add" onPress={press} />);
+    expect(glows()).toHaveLength(1);
+  });
+
+  it('stops glowing while it cannot be pressed, or when another button is the main one', async () => {
+    await render(<Button label="Save" disabled onPress={press} />);
+    expect(glows()).toHaveLength(0);
+    await screen.rerender(<Button label="Save" busy onPress={press} />);
+    expect(glows()).toHaveLength(0);
+    await screen.rerender(<Button label="Save" glow={false} onPress={press} />);
+    expect(glows()).toHaveLength(0);
+  });
+});
+
+describe('touch targets', () => {
+  it('are at least 48 dp for every kind of control', async () => {
+    await render(
+      <>
+        <Button label="Main" onPress={() => {}} />
+        <Button variant="ghost" label="Quiet" onPress={() => {}} />
+        <Chip label="Food" selected={false} onPress={() => {}} />
+        <IconButton testID="icon" icon={TrashIcon} label="Delete" onPress={() => {}} />
+        <Input testID="field" />
+      </>,
+    );
+    expect(size.touch).toBeGreaterThanOrEqual(48);
+    for (const label of ['Main', 'Quiet', 'Food']) {
+      let node = screen.getByText(label).parent;
+      while (node && !StyleSheet.flatten(node.props.style)?.minHeight) node = node.parent;
+      expect(StyleSheet.flatten(node!.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+    expect(StyleSheet.flatten(screen.getByTestId('icon').props.style)).toMatchObject({ width: 48, height: 48 });
+    expect(StyleSheet.flatten(screen.getByTestId('field').props.style).minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  it('keeps an outline a control needs, at 3:1', async () => {
+    await render(<Input testID="field" />);
+    expect(StyleSheet.flatten(screen.getByTestId('field').props.style).borderColor).toBe(color.edge);
+    await fireEvent(screen.getByTestId('field'), 'focus');
+    expect(StyleSheet.flatten(screen.getByTestId('field').props.style).borderColor).toBe(color.gold);
   });
 });

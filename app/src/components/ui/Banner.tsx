@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { color, radius, size, space } from '@/theme/theme';
+import { color, radius, size, space, stroke } from '@/theme/theme';
 
 import { AppText } from './AppText';
 import { CheckIcon, WarningCircleIcon, WifiSlashIcon, type Icon } from './icons';
@@ -13,19 +13,23 @@ const ICONS: Record<BannerTone, Icon> = {
   offline: WifiSlashIcon,
 };
 
-type Props = { children: string; tone?: BannerTone; testID?: string };
+type Props = {
+  children: string;
+  tone?: BannerTone;
+  /** No margins of its own, where the place it sits already has them. */
+  flush?: boolean;
+  /** Announced as an alert. Errors are by default. */
+  alert?: boolean;
+  testID?: string;
+};
 
 /** Something went wrong or is worth knowing. The icon and the words say which. */
-export function Banner({ children, tone = 'error', testID }: Props) {
+export function Banner({ children, tone = 'error', flush, alert = tone === 'error', testID }: Props) {
   const IconShape = ICONS[tone];
   return (
-    <View style={styles.banner}>
-      <IconShape size={size.icon} color={color.yellow} weight={tone === 'error' ? 'fill' : 'regular'} />
-      <AppText
-        testID={testID}
-        variant="label"
-        accessibilityRole={tone === 'error' ? 'alert' : undefined}
-        style={styles.text}>
+    <View style={[styles.banner, !flush && styles.inset]}>
+      <IconShape size={size.icon} color={color.gold} weight={tone === 'error' ? 'fill' : 'regular'} />
+      <AppText testID={testID} variant="label" accessibilityRole={alert ? 'alert' : undefined} style={styles.text}>
         {children}
       </AppText>
     </View>
@@ -49,12 +53,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    marginHorizontal: space.xl,
-    marginVertical: space.xs,
     padding: space.md,
-    borderRadius: radius.input,
-    backgroundColor: color.higher,
+    borderRadius: radius.button,
+    borderWidth: stroke.divider,
+    borderColor: color.border,
+    backgroundColor: color.raised,
   },
+  inset: { marginHorizontal: space.xl, marginVertical: space.xs },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -62,8 +67,10 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-    borderRadius: radius.input,
-    backgroundColor: color.top,
+    borderRadius: radius.button,
+    borderWidth: stroke.divider,
+    borderColor: color.border,
+    backgroundColor: color.raised,
   },
   text: { flex: 1 },
 });

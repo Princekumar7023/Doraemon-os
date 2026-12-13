@@ -14,10 +14,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { motion, v2 } from '@/theme/theme';
+import { Glow } from '@/components/ui/Glow';
+import { color, motion, size as sizes } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
-
-import { Glow } from './Glow';
 
 /** idle: breathing and a blink now and then. thinking: eyes aside, a turning light. dim: an error. */
 export type OrbState = 'idle' | 'thinking' | 'dim';
@@ -37,21 +36,21 @@ function OrbBody({ size, eyes }: { size: number; eyes: boolean }) {
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
         <RadialGradient id={`b${id}`} cx="38%" cy="32%" rx="68%" ry="68%" fx="38%" fy="32%">
-          <Stop offset="0" stopColor={v2.color.orbHighlight} />
-          <Stop offset="0.35" stopColor={v2.color.gold} />
-          <Stop offset="1" stopColor={v2.color.orbDeep} />
+          <Stop offset="0" stopColor={color.orbHighlight} />
+          <Stop offset="0.35" stopColor={color.gold} />
+          <Stop offset="1" stopColor={color.orbDeep} />
         </RadialGradient>
         <RadialGradient id={`h${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0" stopColor={v2.color.orbHighlight} stopOpacity={0.7} />
-          <Stop offset="1" stopColor={v2.color.orbHighlight} stopOpacity={0} />
+          <Stop offset="0" stopColor={color.orbHighlight} stopOpacity={0.7} />
+          <Stop offset="1" stopColor={color.orbHighlight} stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Circle cx={50} cy={50} r={BODY_R} fill={`url(#b${id})`} />
       <Ellipse cx={38} cy={27} rx={16} ry={8} fill={`url(#h${id})`} />
       {eyes && (
         <>
-          <Rect x={33} y={40} width={10} height={18} rx={5} fill={v2.color.onGold} />
-          <Rect x={57} y={40} width={10} height={18} rx={5} fill={v2.color.onGold} />
+          <Rect x={33} y={40} width={10} height={18} rx={5} fill={color.onGold} />
+          <Rect x={57} y={40} width={10} height={18} rx={5} fill={color.onGold} />
         </>
       )}
     </Svg>
@@ -65,8 +64,8 @@ function TurningLight({ size }: { size: number }) {
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
         <RadialGradient id={`t${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0" stopColor={v2.color.orbHighlight} stopOpacity={0.6} />
-          <Stop offset="1" stopColor={v2.color.orbHighlight} stopOpacity={0} />
+          <Stop offset="0" stopColor={color.orbHighlight} stopOpacity={0.6} />
+          <Stop offset="1" stopColor={color.orbHighlight} stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Ellipse cx={50} cy={17} rx={15} ry={5} fill={`url(#t${id})`} />
@@ -75,7 +74,7 @@ function TurningLight({ size }: { size: number }) {
 }
 
 /** The orb, still: beside each of the Assistant's messages. No glow, no motion. */
-export function OrbMark({ size = v2.size.orbMini }: { size?: number }) {
+export function OrbMark({ size = sizes.orbMini }: { size?: number }) {
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants">
       <OrbBody size={size} eyes />
@@ -120,33 +119,33 @@ export function Orb({ state, size, pulseKey = 0 }: Props) {
     still();
     if (!active || dim) return still;
 
-    const half = v2.motion.breathMs / 2;
+    const half = motion.orb.breathMs / 2;
     const ease = Easing.inOut(Easing.sin);
     const swing = (to: number) => withTiming(to, { duration: half, easing: ease });
-    breath.set(withRepeat(withSequence(swing(v2.motion.breathScale), swing(1)), -1));
+    breath.set(withRepeat(withSequence(swing(motion.orb.breathScale), swing(1)), -1));
 
     if (state === 'thinking') {
       const step = { duration: 600, easing: ease };
       look.set(
         withSequence(
-          withTiming(-v2.motion.look, step),
+          withTiming(-motion.orb.look, step),
           withRepeat(
             withSequence(
-              withDelay(500, withTiming(v2.motion.look, step)),
-              withDelay(500, withTiming(-v2.motion.look, step)),
+              withDelay(500, withTiming(motion.orb.look, step)),
+              withDelay(500, withTiming(-motion.orb.look, step)),
             ),
             -1,
           ),
         ),
       );
-      turn.set(withRepeat(withTiming(360, { duration: v2.motion.turnMs, easing: Easing.linear }), -1));
+      turn.set(withRepeat(withTiming(360, { duration: motion.orb.turnMs, easing: Easing.linear }), -1));
     } else {
       glow.set(withRepeat(withSequence(swing(0.6), swing(1)), -1));
-      const shut = v2.motion.blinkMs / 2;
+      const shut = motion.orb.blinkMs / 2;
       blink.set(
         withRepeat(
           withSequence(
-            withDelay(v2.motion.blinkEveryMs, withTiming(0.1, { duration: shut })),
+            withDelay(motion.orb.blinkEveryMs, withTiming(0.1, { duration: shut })),
             withTiming(1, { duration: shut }),
           ),
           -1,
@@ -160,7 +159,7 @@ export function Orb({ state, size, pulseKey = 0 }: Props) {
     if (!pulseKey || !active || dim) return;
     pulse.set(
       withSequence(
-        withSpring(v2.motion.pulseScale, motion.spring.standard),
+        withSpring(motion.orb.pulseScale, motion.spring.standard),
         withSpring(1, motion.spring.standard),
       ),
     );
@@ -175,7 +174,7 @@ export function Orb({ state, size, pulseKey = 0 }: Props) {
   }));
   const light = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
   const eyes = useAnimatedStyle(() => ({
-    transform: [{ translateX: look.get() * (size / v2.size.orb) }, { scaleY: blink.get() }],
+    transform: [{ translateX: look.get() * (size / sizes.orb) }, { scaleY: blink.get() }],
   }));
 
   const eye = { width: size * EYE.width, height: size * EYE.height, borderRadius: (size * EYE.width) / 2 };
@@ -213,5 +212,5 @@ export function Orb({ state, size, pulseKey = 0 }: Props) {
 
 const styles = StyleSheet.create({
   eyes: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center' },
-  eye: { backgroundColor: v2.color.onGold },
+  eye: { backgroundColor: color.onGold },
 });

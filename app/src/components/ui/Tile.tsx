@@ -14,11 +14,11 @@ type Props = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
 }>;
 
-/** A chunky coloured block. It squishes under the finger, its corners tighten, and it springs back. */
+/** A dark block in its category's colour. It squishes under the finger, its corners tighten, and it springs back. */
 export function Tile({ children, tone, onPress, accessibilityLabel, testID, style }: Props) {
   const pressed = useSharedValue(0);
   const squish = useAnimatedStyle(() => ({
-    borderRadius: radius.tile - pressed.get() * (radius.tile - radius.tilePressed),
+    borderRadius: radius.card - pressed.get() * (radius.card - radius.cardPressed),
     transform: [{ scale: 1 - pressed.get() * (1 - motion.pressScale) }],
   }));
 
@@ -40,5 +40,5 @@ export function Tile({ children, tone, onPress, accessibilityLabel, testID, styl
 }
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: radius.tile, padding: space.xl, gap: space.xs },
+  tile: { borderRadius: radius.card, padding: space.xl, gap: space.xs },
 });

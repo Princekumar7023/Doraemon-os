@@ -110,8 +110,8 @@ export function NotesScreen() {
             <RefreshControl
               refreshing={list.isRefetching}
               onRefresh={() => void list.refetch()}
-              colors={[color.yellow]}
-              progressBackgroundColor={color.higher}
+              colors={[color.gold]}
+              progressBackgroundColor={color.raised}
             />
           }
           ListEmptyComponent={

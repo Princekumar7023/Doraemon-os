@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { CONTRAST_PAIRS, contrastRatio, MIN, V2_CONTRAST_PAIRS } from '@/theme/contrast';
+import { CONTRAST_PAIRS, contrastRatio, MIN } from '@/theme/contrast';
 import { dayPartIST } from '@/theme/dayPart';
-import { color, dayTint, motion, radius, size, tile, v2 } from '@/theme/theme';
+import * as theme from '@/theme/theme';
+import { color, dayTint, motion, radius, size, tile } from '@/theme/theme';
 
 const appRoot = resolve(__dirname, '..');
 
@@ -26,9 +27,7 @@ describe('contrast', () => {
     expect(contrastRatio('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio(color.base, color.base)).toBe(1);
-    // The figures printed on the colour sheet.
-    expect(contrastRatio(color.text, color.base)).toBeCloseTo(15.9, 1);
-    expect(contrastRatio(color.edge, color.base)).toBeCloseTo(3.95, 2);
+    expect(contrastRatio(color.text, color.base)).toBeCloseTo(17.8, 0);
   });
 
   it('asks 4.5 of body text and 3 of large text and control edges', () => {
@@ -39,10 +38,20 @@ describe('contrast', () => {
     expect(contrastRatio(pair.fg, pair.bg)).toBeGreaterThanOrEqual(pair.min);
   });
 
+  it('measures text and control edges on every surface', () => {
+    const measured = new Set(CONTRAST_PAIRS.map((pair) => `${pair.fg} ${pair.bg}`));
+    const surfaces = [color.base, color.surface, color.raised];
+    const texts = [color.text, color.text2, color.gold, color.blue, color.pink, color.green, color.yellow];
+    const missing = surfaces.flatMap((bg) =>
+      [...texts, color.edge].filter((fg) => !measured.has(`${fg} ${bg}`)).map((fg) => `${fg} ${bg}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it('covers every colour, tile and tint in the theme', () => {
     const measured = new Set(CONTRAST_PAIRS.flatMap((pair) => [pair.fg, pair.bg]));
-    // Decoration only: the line under rows, and the side of the yellow button.
-    const decoration: string[] = [color.divider, color.yellowEdge];
+    // Decoration only: the 1px line around cards and rows, and the two colours the orb is painted with.
+    const decoration: string[] = [color.border, color.orbDeep, color.orbHighlight];
     const used = [
       ...Object.values(color).filter((value) => !decoration.includes(value)),
       ...Object.values(tile),
@@ -50,43 +59,42 @@ describe('contrast', () => {
     ];
     expect(used.filter((value) => !measured.has(value))).toEqual([]);
   });
-
-  it('is the reason sheets get their own, lighter edge', () => {
-    expect(contrastRatio(color.edge, color.top)).toBeLessThan(MIN.edge);
-  });
 });
 
-describe('contrast of the pilot look (Assistant screen)', () => {
-  it.each(V2_CONTRAST_PAIRS.map((pair) => [pair.name, pair] as const))('%s', (_name, pair) => {
-    expect(contrastRatio(pair.fg, pair.bg)).toBeGreaterThanOrEqual(pair.min);
+describe('the look: near-black, matte, one warm gold', () => {
+  it('keeps the brief: base, gold, the shapes asked for', () => {
+    expect(color.base).toBe('#07080C');
+    expect(color.gold).toBe('#F5B83D');
+    expect([radius.card, radius.composer, radius.button]).toEqual([24, 28, 18]);
+    expect(size.send).toBeGreaterThanOrEqual(size.touch);
   });
 
-  it('covers every pilot colour', () => {
-    const measured = new Set(V2_CONTRAST_PAIRS.flatMap((pair) => [pair.fg, pair.bg]));
-    // Decoration only: the 1px line around cards, and the two colours the orb is painted with.
-    const decoration: string[] = [v2.color.border, v2.color.orbDeep, v2.color.orbHighlight];
-    const used = Object.values(v2.color).filter((value) => !decoration.includes(value));
-    expect(used.filter((value) => !measured.has(value))).toEqual([]);
-  });
-
-  it('keeps the brief: near-black base, one gold, the shapes asked for', () => {
-    expect(v2.color.base).toBe('#07080C');
-    expect(v2.color.gold).toBe('#F5B83D');
-    expect([v2.radius.card, v2.radius.input, v2.radius.button]).toEqual([24, 28, 18]);
-    expect(v2.size.send).toBeGreaterThanOrEqual(size.touch);
-    // The categories keep the colours of the rest of the app.
-    expect([v2.color.blue, v2.color.pink, v2.color.green, v2.color.yellow]).toEqual([
-      color.blue,
-      color.pink,
-      color.green,
-      color.yellow,
+  it('keeps the category colours', () => {
+    expect([color.blue, color.pink, color.green, color.yellow]).toEqual([
+      '#86B6FF',
+      '#FF93B7',
+      '#74DDA9',
+      '#FFD257',
     ]);
+  });
+
+  it.each(['blue', 'pink', 'green', 'yellow'] as const)('gives %s a dark tile that reads on the base', (name) => {
+    // Visibly lifted from the page, and still dark enough for its accent and cream text.
+    expect(contrastRatio(tile[name], color.base)).toBeGreaterThanOrEqual(1.2);
+    expect(contrastRatio(tile[name], color.base)).toBeLessThan(2);
+  });
+
+  it('has one colour set: the old one is gone', () => {
+    expect(theme).not.toHaveProperty('v2');
+    const old = ['#12162B', '#1A1F3B', '#232949', '#2D3459', '#858DB8', '#A87A1E', '#B5B9FF'];
+    const values: string[] = [...Object.values(color), ...Object.values(tile)];
+    expect(values.filter((value) => old.includes(value))).toEqual([]);
   });
 });
 
 describe('theme', () => {
-  it('keeps the shapes, springs and touch size of the brand sheets', () => {
-    expect([radius.tile, radius.button, radius.input]).toEqual([28, 18, 16]);
+  it('keeps the shapes, springs and touch size', () => {
+    expect([radius.card, radius.button, radius.input]).toEqual([24, 18, 16]);
     expect(motion.spring.fast).toMatchObject({ stiffness: 400, damping: 30 });
     expect(motion.spring.standard).toMatchObject({ stiffness: 250, damping: 26 });
     expect(motion.stagger.max).toBe(6);
@@ -125,21 +133,28 @@ describe('the banned list (docs/design/ui-style-guide.md)', () => {
     expect(offenders(/\b(className|contentContainerClassName)=/)).toEqual([]);
   });
 
-  it('has no gradients, blur, glass or glow', () => {
-    expect(offenders(/expo-linear-gradient|react-native-linear-gradient|expo-blur|expo-glass-effect|shadowColor|shadowRadius|textShadow|boxShadow|elevation:/)).toEqual([]);
+  it('has no blur, glass or shadows', () => {
+    expect(offenders(/expo-blur|expo-glass-effect|shadowColor|shadowRadius|textShadow|boxShadow|elevation:/)).toEqual([]);
   });
 
-  it('glows only in the pilot: the Assistant orb and its one main button', () => {
+  it('has gradients only in the orb and the glow component', () => {
     expect(
-      offenders(/RadialGradient|LinearGradient/, [
+      offenders(/RadialGradient|LinearGradient|expo-linear-gradient|react-native-linear-gradient/, [
         'src/features/assistant/Orb.tsx',
-        'src/features/assistant/Glow.tsx',
+        'src/components/ui/Glow.tsx',
       ]),
     ).toEqual([]);
   });
 
-  it('keeps the pilot look on the Assistant screen only', () => {
-    expect(offenders(/\bv2\b/, ['src/theme/theme.ts', 'src/theme/contrast.ts']).every((path) => path.startsWith('src/features/assistant/'))).toBe(true);
+  it('glows only behind the orb and a main button', () => {
+    expect(
+      offenders(/<Glow\b/, [
+        'src/features/assistant/Orb.tsx',
+        'src/components/ui/Button.tsx',
+        // Its Send circle is that screen's main button while something is typed.
+        'src/features/assistant/AssistantScreen.tsx',
+      ]),
+    ).toEqual([]);
   });
 
   it('uses no other typeface, no other icon set and no emoji', () => {

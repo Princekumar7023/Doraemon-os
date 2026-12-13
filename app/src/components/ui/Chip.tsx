@@ -4,7 +4,6 @@ import { color, radius, size, space, stroke } from '@/theme/theme';
 
 import { AppText } from './AppText';
 import { Press } from './Press';
-import { useEdge } from './surface';
 
 type Props = {
   label: string;
@@ -12,21 +11,20 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
+  /** `radio` where exactly one of a group is chosen. */
+  accessibilityRole?: 'button' | 'radio';
 };
 
-/** One choice among a few. Chosen is solid cream, so it reads without colour. */
-export function Chip({ label, selected, onPress, disabled, testID }: Props) {
-  const edge = useEdge();
+/** One choice among a few. Chosen is solid cream with dark text, so it reads without colour. */
+export function Chip({ label, selected, onPress, disabled, testID, accessibilityRole = 'button' }: Props) {
   return (
     <Press
       testID={testID}
+      accessibilityRole={accessibilityRole}
       accessibilityState={{ selected, disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
-      style={[
-        styles.chip,
-        selected ? styles.selected : { borderColor: edge },
-      ]}>
+      style={[styles.chip, selected && styles.selected]}>
       <AppText variant="label" style={selected && styles.selectedText}>
         {label}
       </AppText>
@@ -40,6 +38,9 @@ const styles = StyleSheet.create({
     minWidth: size.touch,
     borderRadius: radius.pill,
     borderWidth: stroke.control,
+    borderColor: color.edge,
+    // Filled either way: Android can drop the corners of a view that goes from clear to filled.
+    backgroundColor: color.raised,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,

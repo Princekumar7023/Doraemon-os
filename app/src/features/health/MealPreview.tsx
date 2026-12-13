@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl,
     paddingBottom: space.md,
     borderBottomWidth: stroke.divider,
-    borderBottomColor: color.divider,
+    borderBottomColor: color.border,
   },
   text: { maxHeight: size.multilineMax },
   item: { gap: space.xs },

@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 're
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { color, maxFontScale, motion, radius, size, space } from '@/theme/theme';
+import { color, maxFontScale, motion, radius, size, space, stroke } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { AppText } from './AppText';
@@ -19,7 +19,7 @@ const ICONS: Record<string, Icon> = {
   more: SquaresFourIcon,
 };
 
-/** The bottom bar, with a yellow pill behind the icon of the tab you are on. */
+/** The bottom bar: matte, with a gold pill behind the icon of the tab you are on. */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
@@ -61,7 +61,7 @@ function faceSource(): ImageSourcePropType | null {
 }
 const FACE = faceSource();
 
-/** On the yellow pill the face sits on a dark backing, so its cream and yellow stay clear. */
+/** On the gold pill the face sits on a dark backing, so its cream and yellow stay clear. */
 function Face({ focused }: { focused: boolean }) {
   const image = (
     <Image
@@ -112,7 +112,7 @@ function Tab({ title, icon: IconShape, focused, onPress, face }: TabProps) {
         {face && FACE ? (
           <Face focused={focused} />
         ) : (
-          <IconShape size={size.icon} color={focused ? color.onYellow : color.text2} weight={focused ? 'bold' : 'regular'} />
+          <IconShape size={size.icon} color={focused ? color.onGold : color.text2} weight={focused ? 'bold' : 'regular'} />
         )}
       </View>
       <AppText
@@ -127,16 +127,22 @@ function Tab({ title, icon: IconShape, focused, onPress, face }: TabProps) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', backgroundColor: color.raised, paddingTop: space.sm },
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: color.surface,
+    borderTopWidth: stroke.divider,
+    borderTopColor: color.border,
+    paddingTop: space.sm,
+  },
   tab: { flex: 1, minHeight: size.touch, alignItems: 'center', gap: space.xs },
   iconBox: { ...size.tabPill, alignItems: 'center', justifyContent: 'center' },
-  pill: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, backgroundColor: color.yellow },
+  pill: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, backgroundColor: color.gold },
   face: { width: size.tabFace.width, height: size.tabFace.height },
   faceBacking: {
     paddingHorizontal: space.xs,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: color.onYellow,
+    backgroundColor: color.onGold,
   },
   // Dimmed like the line icons beside it.
   faceDim: { opacity: 0.6 },

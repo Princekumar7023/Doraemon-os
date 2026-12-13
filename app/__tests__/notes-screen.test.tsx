@@ -8,6 +8,7 @@ import HomeTab from '../app/(tabs)/index';
 import NotesRoute from '../app/more/notes';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
+import { glows } from '../test-utils/glows';
 
 const mockTable = createFakeNotesTable();
 jest.mock('@/lib/supabase', () => ({
@@ -451,4 +452,12 @@ describe('quick capture', () => {
     await act(async () => void jest.advanceTimersByTime(3_000));
     expect(screen.queryByText('Saved to Inbox')).toBeNull();
   });
+});
+
+it.each([
+  ['Home', HomeTab],
+  ['Notes', NotesRoute],
+])('%s glows only on its "+" button', async (_name, Route) => {
+  await render(Route);
+  expect(glows()).toHaveLength(1);
 });

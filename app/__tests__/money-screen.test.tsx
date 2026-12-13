@@ -9,6 +9,7 @@ import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } 
 import MoneyTab from '../app/(tabs)/money';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
 import { DENIED_ERROR } from '../test-utils/errors';
+import { glows } from '../test-utils/glows';
 
 const mockTable = createFakeTransactionsTable();
 jest.mock('@/lib/supabase', () => ({
@@ -590,4 +591,15 @@ describe('editing a saved entry', () => {
     expect(mockTable.rows).toHaveLength(1);
     expect(row).toMatchObject({ amount: 120, deleted_at: NOW.toISOString() });
   });
+});
+
+it('glows only on the one main button showing', async () => {
+  await renderScreen();
+  // Add waits for text.
+  expect(glows()).toHaveLength(0);
+  await type('money-text', 'aaj 120 chai');
+  expect(glows()).toHaveLength(1);
+  await press('money-manual');
+  await type('entry-amount-0', '10');
+  expect(glows()).toHaveLength(1);
 });

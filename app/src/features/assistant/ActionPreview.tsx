@@ -8,6 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { AppText, type TextTone } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import {
   CheckCircleIcon,
   CheckIcon,
@@ -17,13 +21,14 @@ import {
   WalletIcon,
   type Icon,
 } from '@/components/ui/icons';
+import { Input } from '@/components/ui/Input';
 import { dueAtIST, dueParts, formatDay, formatDue, formatTime, PRIORITY_LABELS } from '@/features/tasks/logic';
 import { MAX_AMOUNT, NOTE_MAX, parseAmount, type Kind } from '@/features/money/validators';
 import { CATEGORIES } from '@/lib/categories';
 import { formatINR } from '@/lib/dates';
 import { failureText } from '@/lib/errors';
 import { pickedDay, pickedTime, pickerValue } from '@/lib/picker';
-import { motion, size, space, tile, v2 } from '@/theme/theme';
+import { color, motion, radius, size, space, stroke, tile } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import {
@@ -38,13 +43,12 @@ import {
   type ProposedAction,
 } from './actions';
 import { MealBody, mealToSave, useMealEstimate } from './MealProposal';
-import { Choice, Field, GoldButton, Notice, PText, QuietButton, type Tone } from './ui';
 
 export type Proposal = { id: string; action: ProposedAction };
 /** 'saving' is a Confirm that has not been answered yet: the card is still open. */
 export type ProposalStatus = 'open' | 'saving' | 'saved' | 'cancelled';
 
-type Look = { icon: Icon; tone: Tone; tile: string; label: string };
+type Look = { icon: Icon; tone: TextTone; tile: string; label: string };
 
 function lookOf(action: ProposedAction): Look {
   switch (action.type) {
@@ -210,13 +214,13 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
     <View testID="proposal" style={[styles.card, cancelled && styles.cancelled]}>
       <View style={styles.head}>
         <View style={[styles.tile, { backgroundColor: look.tile }]}>
-          <look.icon size={size.icon} color={v2.color[look.tone]} weight="bold" />
+          <look.icon size={size.icon} color={color[look.tone]} weight="bold" />
         </View>
         <View style={styles.flex}>
-          <PText variant="strong">{look.label}</PText>
-          <PText variant="caption" tone="text2">
+          <AppText variant="strong">{look.label}</AppText>
+          <AppText variant="caption" tone="text2">
             {cancelled ? 'AI ka sujhav' : 'AI ka sujhav · Confirm karne par hi save hoga'}
-          </PText>
+          </AppText>
         </View>
       </View>
 
@@ -229,28 +233,29 @@ export function ActionPreview({ proposal, today, glow, onStatus }: Props) {
       )}
 
       {!cancelled && action.type !== 'log_meal' && !ready && (
-        <PText testID="proposal-problem" variant="label" tone="gold">
+        <AppText testID="proposal-problem" variant="label" tone="gold">
           {PROBLEM[action.type]}
-        </PText>
+        </AppText>
       )}
 
-      {error && !cancelled && <Notice testID="proposal-error">{error}</Notice>}
+      {error && !cancelled && <Banner flush alert testID="proposal-error">{error}</Banner>}
 
       {cancelled ? (
-        <PText testID="proposal-cancelled" variant="label" tone="text2">
+        <AppText testID="proposal-cancelled" variant="label" tone="text2">
           Cancel kiya. Kuch save nahi hua.
-        </PText>
+        </AppText>
       ) : (
         <View style={styles.buttons}>
-          <QuietButton
+          <Button
+            variant="ghost"
             testID="proposal-edit"
             label={editing ? 'Done' : 'Edit'}
             accessibilityLabel={editing ? 'Editing done' : `Edit ${look.label}`}
             disabled={saving}
             onPress={() => setEditing((on) => !on)}
           />
-          <QuietButton testID="proposal-cancel" label="Cancel" disabled={saving} onPress={cancel} />
-          <GoldButton
+          <Button variant="ghost" testID="proposal-cancel" label="Cancel" disabled={saving} onPress={cancel} />
+          <Button
             testID="proposal-confirm"
             label={saving ? 'Saving...' : 'Confirm'}
             accessibilityLabel={`Confirm ${look.label}`}
@@ -274,7 +279,7 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
   useEffect(() => {
     if (!moving) return;
     pop.set(withSpring(1, motion.spring.fast));
-    const timer = setTimeout(() => setFolded(true), v2.motion.savedHoldMs);
+    const timer = setTimeout(() => setFolded(true), motion.chat.savedHoldMs);
     return () => clearTimeout(timer);
   }, [moving, pop]);
 
@@ -284,7 +289,7 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
     return (
       <View testID="proposal-saved" style={styles.savedCheck} accessibilityLiveRegion="polite" accessibilityLabel={text}>
         <Animated.View style={[styles.ring, ring]}>
-          <CheckIcon size={size.icon} color={v2.color.gold} weight="bold" />
+          <CheckIcon size={size.icon} color={color.gold} weight="bold" />
         </Animated.View>
       </View>
     );
@@ -292,13 +297,13 @@ export function SavedMark({ text, moving }: { text: string; moving: boolean }) {
   return (
     <Animated.View
       testID="proposal-saved"
-      entering={moving ? FadeIn.duration(v2.motion.riseMs) : undefined}
+      entering={moving ? FadeIn.duration(motion.chat.riseMs) : undefined}
       style={styles.savedLine}
       accessibilityLiveRegion="polite">
-      <CheckIcon size={size.iconSmall} color={v2.color.green} weight="bold" />
-      <PText variant="label" tone="text2" style={styles.flex}>
+      <CheckIcon size={size.iconSmall} color={color.green} weight="bold" />
+      <AppText variant="label" tone="text2" style={styles.flex}>
         {text}
-      </PText>
+      </AppText>
     </Animated.View>
   );
 }
@@ -309,8 +314,8 @@ function Summary({ draft, today }: { draft: Draft; today: string }) {
       const due = draft.day ? formatDue(dueAtIST(draft.day, draft.time), today) : 'Koi date nahi';
       return (
         <View style={styles.fields}>
-          <PText variant="strong">{draft.title}</PText>
-          <PText tone="text2">{`${draft.day ? `Due: ${due}` : due} · ${PRIORITY_LABELS[draft.priority]} priority`}</PText>
+          <AppText variant="strong">{draft.title}</AppText>
+          <AppText tone="text2">{`${draft.day ? `Due: ${due}` : due} · ${PRIORITY_LABELS[draft.priority]} priority`}</AppText>
         </View>
       );
     }
@@ -318,29 +323,29 @@ function Summary({ draft, today }: { draft: Draft; today: string }) {
       const amount = parseAmount(draft.amount) ?? 0;
       return (
         <View style={styles.fields}>
-          <PText variant="amount" tone={draft.kind === 'expense' ? 'pink' : 'green'}>
+          <AppText variant="amount" tone={draft.kind === 'expense' ? 'pink' : 'green'}>
             {signed(draft.kind, amount)}
-          </PText>
-          <PText tone="text2">{[draft.category, draft.note, formatDay(draft.date)].filter(Boolean).join(' · ')}</PText>
+          </AppText>
+          <AppText tone="text2">{[draft.category, draft.note, formatDay(draft.date)].filter(Boolean).join(' · ')}</AppText>
         </View>
       );
     }
     case 'create_note':
       return (
         <View style={styles.fields}>
-          {draft.title ? <PText variant="strong">{draft.title}</PText> : null}
+          {draft.title ? <AppText variant="strong">{draft.title}</AppText> : null}
           {draft.body ? (
-            <PText tone="text2" numberOfLines={4}>
+            <AppText tone="text2" numberOfLines={4}>
               {draft.body}
-            </PText>
+            </AppText>
           ) : null}
         </View>
       );
     case 'log_water':
       return (
-        <PText variant="amount" tone="green">
+        <AppText variant="amount" tone="green">
           {`${draft.ml} ml`}
-        </PText>
+        </AppText>
       );
     case 'log_meal':
       return null;
@@ -362,13 +367,13 @@ function EditFields({ draft, onChange, today, disabled }: EditProps) {
       return (
         <View style={styles.fields}>
           <Label>Title</Label>
-          <Field testID="edit-title" accessibilityLabel="Title" value={draft.title} onChangeText={(title) => onChange({ ...draft, title })} editable={!disabled} maxLength={TITLE_MAX} />
+          <Input testID="edit-title" accessibilityLabel="Title" value={draft.title} onChangeText={(title) => onChange({ ...draft, title })} editable={!disabled} maxLength={TITLE_MAX} />
           <Label>Due (IST)</Label>
           <View style={styles.line}>
-            <QuietButton testID="edit-due-date" label={draft.day ? formatDay(draft.day) : 'Date chuno'} disabled={disabled} onPress={() => setPicking('date')} />
-            <QuietButton testID="edit-due-time" label={draft.time ? formatTime(draft.time) : 'Time chuno'} disabled={disabled} onPress={() => setPicking('time')} />
+            <Button variant="ghost" testID="edit-due-date" label={draft.day ? formatDay(draft.day) : 'Date chuno'} disabled={disabled} onPress={() => setPicking('date')} />
+            <Button variant="ghost" testID="edit-due-time" label={draft.time ? formatTime(draft.time) : 'Time chuno'} disabled={disabled} onPress={() => setPicking('time')} />
             {draft.day && (
-              <QuietButton testID="edit-due-clear" label="Hatao" accessibilityLabel="Due date hatao" disabled={disabled} onPress={() => onChange({ ...draft, day: null, time: null })} />
+              <Button variant="ghost" testID="edit-due-clear" label="Hatao" accessibilityLabel="Due date hatao" disabled={disabled} onPress={() => onChange({ ...draft, day: null, time: null })} />
             )}
           </View>
           {picking && (
@@ -383,7 +388,7 @@ function EditFields({ draft, onChange, today, disabled }: EditProps) {
           <Label>Priority</Label>
           <View style={styles.line}>
             {([1, 2, 3] as const).map((value) => (
-              <Choice key={value} testID={`priority-${value}`} label={PRIORITY_LABELS[value]} selected={draft.priority === value} disabled={disabled} onPress={() => onChange({ ...draft, priority: value })} />
+              <Chip accessibilityRole="radio" key={value} testID={`priority-${value}`} label={PRIORITY_LABELS[value]} selected={draft.priority === value} disabled={disabled} onPress={() => onChange({ ...draft, priority: value })} />
             ))}
           </View>
         </View>
@@ -395,22 +400,22 @@ function EditFields({ draft, onChange, today, disabled }: EditProps) {
       return (
         <View style={styles.fields}>
           <View style={styles.line}>
-            <Choice testID="kind-expense" label="Kharcha" selected={draft.kind === 'expense'} disabled={disabled} onPress={() => setKind('expense')} />
-            <Choice testID="kind-income" label="Aamdani" selected={draft.kind === 'income'} disabled={disabled} onPress={() => setKind('income')} />
+            <Chip accessibilityRole="radio" testID="kind-expense" label="Kharcha" selected={draft.kind === 'expense'} disabled={disabled} onPress={() => setKind('expense')} />
+            <Chip accessibilityRole="radio" testID="kind-income" label="Aamdani" selected={draft.kind === 'income'} disabled={disabled} onPress={() => setKind('income')} />
           </View>
           <Label>Kitne rupaye (₹)</Label>
-          <Field testID="edit-amount" accessibilityLabel="Rupaye" value={draft.amount} onChangeText={(amount) => onChange({ ...draft, amount })} editable={!disabled} keyboardType="decimal-pad" maxLength={14} />
+          <Input testID="edit-amount" accessibilityLabel="Rupaye" value={draft.amount} onChangeText={(amount) => onChange({ ...draft, amount })} editable={!disabled} keyboardType="decimal-pad" maxLength={14} />
           <Label>Category</Label>
           <View style={styles.line}>
             {CATEGORIES[draft.kind].map((name) => (
-              <Choice key={name} testID={`category-${name}`} label={name} selected={draft.category === name} disabled={disabled} onPress={() => onChange({ ...draft, category: name })} />
+              <Chip accessibilityRole="radio" key={name} testID={`category-${name}`} label={name} selected={draft.category === name} disabled={disabled} onPress={() => onChange({ ...draft, category: name })} />
             ))}
           </View>
           <Label>Note</Label>
-          <Field testID="edit-note" accessibilityLabel="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} editable={!disabled} maxLength={NOTE_MAX} />
+          <Input testID="edit-note" accessibilityLabel="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} editable={!disabled} maxLength={NOTE_MAX} />
           <Label>Date (IST)</Label>
           <View style={styles.line}>
-            <QuietButton testID="edit-date" label={formatDay(draft.date)} disabled={disabled} onPress={() => setPicking('date')} />
+            <Button variant="ghost" testID="edit-date" label={formatDay(draft.date)} disabled={disabled} onPress={() => setPicking('date')} />
           </View>
           {picking && (
             <DateTimePicker
@@ -433,16 +438,16 @@ function EditFields({ draft, onChange, today, disabled }: EditProps) {
       return (
         <View style={styles.fields}>
           <Label>Title</Label>
-          <Field testID="edit-note-title" accessibilityLabel="Note title" value={draft.title} onChangeText={(title) => onChange({ ...draft, title })} editable={!disabled} maxLength={TITLE_MAX} />
+          <Input testID="edit-note-title" accessibilityLabel="Note title" value={draft.title} onChangeText={(title) => onChange({ ...draft, title })} editable={!disabled} maxLength={TITLE_MAX} />
           <Label>Note</Label>
-          <Field testID="edit-note-body" accessibilityLabel="Note" value={draft.body} onChangeText={(body) => onChange({ ...draft, body })} editable={!disabled} multiline maxLength={NOTE_BODY_MAX} style={styles.multiline} />
+          <Input testID="edit-note-body" accessibilityLabel="Note" value={draft.body} onChangeText={(body) => onChange({ ...draft, body })} editable={!disabled} multiline maxLength={NOTE_BODY_MAX} style={styles.multiline} />
         </View>
       );
     case 'log_water':
       return (
         <View style={styles.fields}>
           <Label>Paani (ml)</Label>
-          <Field testID="edit-ml" accessibilityLabel="Paani ml" value={draft.ml} onChangeText={(ml) => onChange({ ...draft, ml })} editable={!disabled} keyboardType="number-pad" maxLength={4} />
+          <Input testID="edit-ml" accessibilityLabel="Paani ml" value={draft.ml} onChangeText={(ml) => onChange({ ...draft, ml })} editable={!disabled} keyboardType="number-pad" maxLength={4} />
         </View>
       );
     case 'log_meal':
@@ -452,9 +457,9 @@ function EditFields({ draft, onChange, today, disabled }: EditProps) {
 
 function Label({ children }: { children: string }) {
   return (
-    <PText variant="label" tone="text2" style={styles.label}>
+    <AppText variant="label" tone="text2" style={styles.label}>
       {children}
-    </PText>
+    </AppText>
   );
 }
 
@@ -463,16 +468,16 @@ const styles = StyleSheet.create({
   card: {
     gap: space.md,
     padding: space.lg,
-    borderRadius: v2.radius.card,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: v2.color.goldBorder,
-    backgroundColor: v2.color.surface,
+    borderColor: color.goldBorder,
+    backgroundColor: color.surface,
   },
-  cancelled: { opacity: 0.5, borderColor: v2.color.border },
+  cancelled: { opacity: 0.5, borderColor: color.border },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   tile: {
-    width: v2.size.iconTile,
-    height: v2.size.iconTile,
+    width: size.iconTile,
+    height: size.iconTile,
     borderRadius: space.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -487,9 +492,9 @@ const styles = StyleSheet.create({
   ring: {
     width: size.touch,
     height: size.touch,
-    borderRadius: v2.radius.pill,
-    borderWidth: 2,
-    borderColor: v2.color.gold,
+    borderRadius: radius.pill,
+    borderWidth: stroke.mark,
+    borderColor: color.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },

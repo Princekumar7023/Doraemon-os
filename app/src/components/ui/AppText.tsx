@@ -3,7 +3,7 @@ import { Text, type TextProps } from 'react-native';
 import { useTextStyle, type TextVariant } from '@/theme/fonts';
 import { color, maxFontScale } from '@/theme/theme';
 
-export type TextTone = 'text' | 'text2' | 'onYellow' | 'yellow' | 'pink' | 'blue' | 'green' | 'indigo';
+export type TextTone = 'text' | 'text2' | 'gold' | 'onGold' | 'yellow' | 'pink' | 'blue' | 'green';
 
 type Props = TextProps & { variant?: TextVariant; tone?: TextTone };
 

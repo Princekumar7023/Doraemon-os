@@ -15,6 +15,7 @@ import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } 
 import AssistantRoute from '../app/(tabs)/assistant';
 import { createFakeAssistantDb } from '../test-utils/fake-assistant-db';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
+import { glows } from '../test-utils/glows';
 
 jest.setTimeout(20_000);
 
@@ -749,5 +750,34 @@ describe('Nayi chat', () => {
     expect(screen.getByTestId('new-chat')).toBeEnabled();
     await press('new-chat');
     expect(alert.mock.calls[0][1]).toBe(QUESTION);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// One glow besides the orb
+
+describe('the glow', () => {
+  it('is on the orb, and on Send once something is typed', async () => {
+    await renderScreen();
+    expect(glows()).toHaveLength(1);
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'hello');
+    expect(glows()).toHaveLength(2);
+  });
+
+  it('is on one Confirm at a time, and moves to Send while typing', async () => {
+    aiAnswers({ assistant: { reply: 'Dono?', actions: [WATER, TASK] } });
+    await renderScreen();
+    await say('paani aur task');
+    await screen.findByText('Dono?');
+    const glowing = () =>
+      screen.getAllByTestId('proposal-confirm').filter(
+        (button) => within(button).queryAllByTestId('glow', { includeHiddenElements: true }).length > 0,
+      );
+    expect(glows()).toHaveLength(2);
+    expect(glowing()).toEqual([screen.getAllByTestId('proposal-confirm')[0]]);
+
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'aur');
+    expect(glows()).toHaveLength(2);
+    expect(glowing()).toEqual([]);
   });
 });

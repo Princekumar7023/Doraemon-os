@@ -10,23 +10,26 @@ type Props = {
   /** Required: an icon alone says nothing to a screen reader. */
   label: string;
   onPress: () => void;
+  disabled?: boolean;
   testID?: string;
 };
 
-export function IconButton({ icon: IconShape, label, onPress, testID }: Props) {
+export function IconButton({ icon: IconShape, label, onPress, disabled, testID }: Props) {
   return (
-    <Press testID={testID} accessibilityLabel={label} onPress={onPress} style={styles.target}>
-      <IconShape size={size.icon} color={color.text2} />
+    <Press
+      testID={testID}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      containerStyle={styles.target}
+      style={[styles.target, styles.face]}>
+      <IconShape size={size.icon} color={disabled ? color.edge : color.text2} />
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  target: {
-    width: size.touch,
-    height: size.touch,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  target: { width: size.touch, height: size.touch },
+  face: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

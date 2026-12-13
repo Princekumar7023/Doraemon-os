@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SplashScreen from 'expo-splash-screen';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { withRepeat, withTiming } from 'react-native-reanimated';
 
 import { LaunchGate } from '@/features/launch/LaunchGate';
@@ -73,6 +73,21 @@ const sessionReady = () => (mockStatus = 'signedIn');
 const fontsReady = () => (mockFonts = [true, null]);
 
 describe('while loading', () => {
+  it('draws the copy exactly as app.json draws the native splash', async () => {
+    const { expo } = require('../app.json');
+    const [, native] = expo.plugins.find((plugin: unknown) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen');
+    await start();
+
+    expect(native.backgroundColor).toBe('#07080C');
+    expect(StyleSheet.flatten(screen.getByTestId('launch-screen').props.style).backgroundColor).toBe(
+      native.backgroundColor,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('mascot-happy').props.style)).toMatchObject({
+      width: native.imageWidth,
+      height: native.imageWidth,
+    });
+  });
+
   it('keeps the native splash and draws nothing but its copy', async () => {
     await start();
     await robotLoads();
