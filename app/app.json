@@ -10,6 +10,7 @@
     "userInterfaceStyle": "dark",
     "android": {
       "package": "app.doraemon.personal",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#4C8DF6",
         "foregroundImage": "./assets/images/adaptive-foreground.png"
@@ -27,12 +28,24 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#F5B83D"
+        }
+      ],
       "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#07080C"
+    "backgroundColor": "#07080C",
+    "extra": {
+      "eas": {
+        "projectId": "448e14b4-654f-4ae9-99c2-18963a5cc138"
+      }
+    }
   }
 }
