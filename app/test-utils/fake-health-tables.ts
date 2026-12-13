@@ -19,7 +19,25 @@ export type FakeMeal = {
   deleted_at: string | null;
   items?: unknown;
 };
-export type FakeSettings = { water_goal_ml: number; calorie_goal: number };
+export type FakeSettings = {
+  water_goal_ml: number;
+  calorie_goal: number;
+  task_reminders?: boolean;
+  briefing_reminder?: boolean;
+  water_reminders?: boolean;
+  budget_alerts?: boolean;
+  briefing_time?: string;
+};
+
+/** The database's defaults for the reminder columns, for a settings row that does not set them. */
+const REMINDER_DEFAULTS = {
+  task_reminders: true,
+  briefing_reminder: true,
+  water_reminders: true,
+  budget_alerts: true,
+  briefing_time: '08:00',
+};
+const SWITCHES = ['task_reminders', 'briefing_reminder', 'water_reminders', 'budget_alerts'];
 
 type Name = 'water_logs' | 'meal_logs' | 'user_settings';
 type Row = Record<string, unknown>;
@@ -29,13 +47,13 @@ type Failure = { message: string; code?: string };
 
 /** The signed-in user of the settings row. */
 export const FAKE_USER_ID = 'user-1';
-/** The only settings columns this role may update (the v1 schema's column grant). */
-const SETTINGS_WRITABLE = ['water_goal_ml', 'calorie_goal'];
+/** The only settings columns this role may update (the column grants in supabase/migrations). */
+const SETTINGS_WRITABLE = ['water_goal_ml', 'calorie_goal', 'briefing_time', ...SWITCHES];
 
 const COLUMNS: Record<Name, string[]> = {
   water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],
   meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at', 'items'],
-  user_settings: ['user_id', 'water_goal_ml', 'calorie_goal'],
+  user_settings: ['user_id', 'water_goal_ml', 'calorie_goal', ...Object.keys(REMINDER_DEFAULTS)],
 };
 
 const wholeIn = (value: unknown, min: number, max: number) =>
@@ -123,13 +141,14 @@ export function createFakeHealthTables() {
       const call: Call = { table, op: 'select' };
       const filters: ((row: Row) => boolean)[] = [];
       let single: 'single' | 'maybe' | null = null;
+      let selected: string[] | null = null;
       let limit = Infinity;
       let order: { column: string; ascending: boolean } | null = null;
 
       const rows = (): Row[] => {
         if (table === 'water_logs') return db.water;
         if (table === 'meal_logs') return db.meals;
-        return db.settings ? [{ ...db.settings, user_id: FAKE_USER_ID }] : [];
+        return db.settings ? [{ ...REMINDER_DEFAULTS, ...db.settings, user_id: FAKE_USER_ID }] : [];
       };
 
       const run = (): { data: unknown; error: Failure | null } => {
@@ -161,8 +180,13 @@ export function createFakeHealthTables() {
             if (Object.keys(patch).some((column) => !SETTINGS_WRITABLE.includes(column))) {
               return { data: null, error: { message: 'permission denied', code: '42501' } };
             }
-            if (Object.values(patch).some((value) => !wholeIn(value, 1, 20000))) {
-              return { data: null, error: { message: 'user_settings_goal_check', code: '23514' } };
+            const bad = Object.entries(patch).some(([column, value]) => {
+              if (SWITCHES.includes(column)) return typeof value !== 'boolean';
+              if (column === 'briefing_time') return !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(value));
+              return !wholeIn(value, 1, 20000);
+            });
+            if (bad) {
+              return { data: null, error: { message: 'user_settings_check', code: '23514' } };
             }
             if (found.length) Object.assign(db.settings!, patch);
             found = found.map((row) => ({ ...row, ...patch }));
@@ -187,8 +211,12 @@ export function createFakeHealthTables() {
 
         const data = found.slice(0, limit).map((row) => {
           const answer = { ...row };
-          // Only there to filter on: the app never selects it.
-          if (table === 'user_settings') delete answer.user_id;
+          // Only the columns asked for, as the server answers; `user_id` is only filtered on.
+          if (table === 'user_settings') {
+            for (const column of Object.keys(answer)) {
+              if (column === 'user_id' || (selected && !selected.includes(column))) delete answer[column];
+            }
+          }
           return answer;
         });
         if (!single) return { data, error: null };
@@ -208,7 +236,10 @@ export function createFakeHealthTables() {
       };
       const query = {
         select(columns = '*') {
-          if (columns !== '*') columns.split(',').forEach((column) => known(column.trim()));
+          if (columns !== '*') {
+            selected = columns.split(',').map((column) => column.trim());
+            selected.forEach(known);
+          }
           return query;
         },
         upsert(payload: unknown, options?: { onConflict?: string }) {

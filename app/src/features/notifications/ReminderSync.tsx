@@ -1,0 +1,59 @@
+/**
+ * Keeps the phone's reminders in step with the saved tasks and settings. It watches the cached task
+ * list rather than each button, so every way a task changes is covered: the Tasks screen, the
+ * Assistant's Confirm, a change that failed and was put back.
+ *
+ * It draws nothing. While the tasks or the settings are not loaded it leaves the reminders alone,
+ * so opening the app offline does not remove them.
+ */
+import { useEffect } from 'react';
+
+import { useTasks } from '@/features/tasks/queries';
+import { useAuth } from '@/lib/auth';
+
+import { askPermissionOnce, useWake } from './permissions';
+import { useReminderPrefs } from './prefs';
+import {
+  applyDailyReminders,
+  cancelAllReminders,
+  inBackground,
+  showWhileOpen,
+  syncTaskReminders,
+} from './schedule';
+
+export function ReminderSync() {
+  const { status } = useAuth();
+
+  useEffect(() => {
+    if (status === 'signedOut') inBackground(cancelAllReminders);
+  }, [status]);
+
+  return status === 'signedIn' ? <Following /> : null;
+}
+
+function Following() {
+  const { data: tasks } = useTasks('all');
+  const { data: prefs } = useReminderPrefs();
+  // Runs both passes again when permission may have changed.
+  const wake = useWake();
+
+  useEffect(showWhileOpen, []);
+
+  const wantsAny = Boolean(
+    prefs &&
+      (prefs.task_reminders || prefs.briefing_reminder || prefs.water_reminders || prefs.budget_alerts),
+  );
+  useEffect(() => {
+    if (wantsAny) void askPermissionOnce();
+  }, [wantsAny]);
+
+  useEffect(() => {
+    if (prefs) inBackground(() => applyDailyReminders(prefs));
+  }, [prefs, wake]);
+
+  useEffect(() => {
+    if (prefs && tasks) inBackground(() => syncTaskReminders(tasks, prefs.task_reminders));
+  }, [tasks, prefs, wake]);
+
+  return null;
+}

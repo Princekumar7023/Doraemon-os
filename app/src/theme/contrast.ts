@@ -58,6 +58,8 @@ export const CONTRAST_PAIRS: Pair[] = [
   // Words and icons on the main button, the send circle and the selected tab; on a chosen chip.
   ...pairs({ onGold: color.onGold }, { gold: color.gold }, MIN.body),
   ...pairs({ base: color.base }, { 'selected chip': color.text }, MIN.body),
+  // The thumb of a switch that is off, on its track (on, it is onGold on gold).
+  ...pairs({ 'switch thumb': color.text }, { 'switch track': color.edge }, MIN.edge),
   // The tick in a finished task's blue circle.
   ...pairs({ base: color.base }, { 'blue check': color.blue }, MIN.edge),
   // The tab face's dark backing on the gold pill.

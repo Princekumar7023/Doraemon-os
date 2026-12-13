@@ -1,0 +1,207 @@
+import DateTimePicker from '@expo/ui/community/datetime-picker';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/ui/AppText';
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
+import { Screen } from '@/components/ui/Screen';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ToggleRow } from '@/components/ui/ToggleRow';
+import { GoalsForm } from '@/features/settings/GoalsForm';
+import { formatTime } from '@/features/tasks/logic';
+import { useAuth } from '@/lib/auth';
+import { failureText } from '@/lib/errors';
+import { pickedTime, pickerValue } from '@/lib/picker';
+import { useToday } from '@/lib/useToday';
+import { space } from '@/theme/theme';
+
+import { ensureNotificationPermission, usePermissionState } from './permissions';
+import { useReminderPrefs, useSaveReminderPrefs, type ReminderPrefs } from './prefs';
+
+export function SettingsScreen() {
+  const { session, signOut } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
+  const userId = session?.user?.id;
+
+  return (
+    <Screen topInset={false}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: space.xl + insets.bottom }]}
+          keyboardShouldPersistTaps="handled">
+          {userId && <GoalsForm userId={userId} />}
+          {userId && <Reminders userId={userId} />}
+          <View style={styles.account}>
+            <AppText variant="caption" tone="text2">
+              Signed in as
+            </AppText>
+            <AppText variant="strong" style={styles.email}>
+              {session?.user?.email}
+            </AppText>
+            <Button
+              testID="sign-out"
+              variant="ghost"
+              label={busy ? 'Signing out…' : 'Sign out'}
+              busy={busy}
+              onPress={() => {
+                setBusy(true);
+                signOut();
+              }}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+type SwitchKey = Exclude<keyof ReminderPrefs, 'briefing_time'>;
+
+function Reminders({ userId }: { userId: string }) {
+  const prefs = useReminderPrefs();
+  const save = useSaveReminderPrefs();
+  const permission = usePermissionState();
+  const today = useToday();
+  const [picking, setPicking] = useState(false);
+
+  const heading = (
+    <AppText variant="heading" accessibilityRole="header">
+      Reminders
+    </AppText>
+  );
+
+  if (!prefs.data) {
+    return (
+      <View style={styles.section}>
+        {heading}
+        {!prefs.isError ? (
+          <Skeleton testID="reminders-loading" />
+        ) : (
+          <>
+            <AppText>
+              {failureText(
+                prefs.error,
+                'Reminder settings load nahi hue.',
+                'Net nahi hai. Reminder settings load nahi hue.',
+              )}
+            </AppText>
+            <Button
+              testID="reminders-retry"
+              variant="ghost"
+              label="Phir try karo"
+              onPress={() => void prefs.refetch()}
+            />
+          </>
+        )}
+      </View>
+    );
+  }
+
+  const values = prefs.data;
+  const change = (patch: Partial<ReminderPrefs>) => save.mutate({ userId, patch });
+  const toggle = (key: SwitchKey) => (on: boolean) => {
+    change({ [key]: on });
+    // Turning one on is the moment to ask, if the phone does not allow notifications yet.
+    if (on && permission !== 'granted') void ensureNotificationPermission();
+  };
+
+  const allow = async () => {
+    if (permission === 'blocked') await Linking.openSettings().catch(() => {});
+    else await ensureNotificationPermission();
+  };
+
+  return (
+    <View style={styles.section}>
+      {heading}
+
+      {permission !== null && permission !== 'granted' && (
+        <View testID="notifications-off" style={styles.off}>
+          <Banner tone="warning" flush>
+            Notification permission band hai, isliye koi reminder nahi aayega. Baaki app waise hi
+            chalega.
+          </Banner>
+          <Button
+            testID="allow-notifications"
+            variant="ghost"
+            label={permission === 'blocked' ? 'Phone settings kholo' : 'Allow notifications'}
+            onPress={() => void allow()}
+          />
+        </View>
+      )}
+
+      <ToggleRow
+        testID="reminder-task"
+        label="Task reminders"
+        hint="Due time par. Sirf date ho to us din subah 9 baje."
+        value={values.task_reminders}
+        onChange={toggle('task_reminders')}
+      />
+      <ToggleRow
+        testID="reminder-briefing"
+        label="Morning briefing"
+        hint="Roz neeche wale time par. Briefing card abhi aana baaki hai."
+        value={values.briefing_reminder}
+        onChange={toggle('briefing_reminder')}
+      />
+      <Button
+        testID="briefing-time"
+        variant="ghost"
+        label={formatTime(values.briefing_time)}
+        accessibilityLabel={`Briefing time, ${formatTime(values.briefing_time)} IST`}
+        disabled={!values.briefing_reminder}
+        onPress={() => setPicking(true)}
+      />
+      {picking && (
+        <DateTimePicker
+          mode="time"
+          presentation="dialog"
+          value={pickerValue(today, values.briefing_time)}
+          onValueChange={(_event: unknown, date: Date) => {
+            setPicking(false);
+            change({ briefing_time: pickedTime(date) });
+          }}
+          onDismiss={() => setPicking(false)}
+        />
+      )}
+      <ToggleRow
+        testID="reminder-water"
+        label="Water reminders"
+        hint="Har 2 ghante, 9 AM se 9 PM."
+        value={values.water_reminders}
+        onChange={toggle('water_reminders')}
+      />
+      <ToggleRow
+        testID="reminder-budget"
+        label="Budget alerts"
+        hint="Budget set karne ka option agle update mein aayega."
+        value={values.budget_alerts}
+        onChange={toggle('budget_alerts')}
+      />
+
+      {save.isError && (
+        <Banner testID="reminder-error" flush>
+          {failureText(
+            save.error,
+            'Reminder setting save nahi hui.',
+            'Setting save nahi hui. Internet check karke phir try karo.',
+          )}
+        </Banner>
+      )}
+      <AppText variant="caption" tone="text2">
+        Times India (IST) ke hain. Battery bachane ke liye phone reminder thoda late kar sakta hai.
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  body: { padding: space.xl },
+  section: { marginTop: space.xxl, gap: space.sm },
+  off: { gap: space.sm },
+  account: { marginTop: space.xxl },
+  email: { marginBottom: space.xxl },
+});

@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
+import { ReminderSync } from '@/features/notifications/ReminderSync';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { queryClient } from '@/lib/queryClient';
 import { FontsProvider } from '@/theme/fonts';
@@ -31,6 +32,8 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        {/* Draws nothing: keeps the phone's reminders in step with the saved tasks. */}
+        <ReminderSync />
         <FontsProvider>
           <ThemeProvider value={NAVIGATION_THEME}>
             {/* The app is dark only, so the status bar icons stay light. */}

@@ -1,8 +1,11 @@
-/** Settings as Prince uses it: the daily goals, against an in-memory table. No network. */
+/** Settings as Prince uses it: the daily goals and reminders, against an in-memory table. No network. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import * as Notifications from 'expo-notifications';
 import type { PropsWithChildren } from 'react';
+import { Linking } from 'react-native';
 
+import type { __notifications as Fake } from '../__mocks__/expo-notifications';
 import SettingsRoute from '../app/more/settings';
 import { createFakeHealthTables, FAKE_USER_ID } from '../test-utils/fake-health-tables';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
@@ -18,6 +21,22 @@ jest.mock('@/lib/auth', () => ({
     signOut: jest.fn(),
   }),
 }));
+
+type PickerProps = {
+  mode: string;
+  value: Date;
+  onValueChange: (event: unknown, date: Date) => void;
+};
+let mockPicker: PickerProps | null = null;
+jest.mock('@expo/ui/community/datetime-picker', () => ({
+  __esModule: true,
+  default: (props: PickerProps) => {
+    mockPicker = props;
+    return null;
+  },
+}));
+
+const fake = (Notifications as unknown as { __notifications: typeof Fake }).__notifications;
 
 // The first test compiles the screen, which takes longer than 5 s on a cold Jest cache.
 jest.setTimeout(30_000);
@@ -42,9 +61,15 @@ async function renderScreen() {
     },
   );
   await waitFor(() => expect(screen.queryByTestId('goals-loading')).toBeNull());
+  await waitFor(() => expect(screen.queryByTestId('reminders-loading')).toBeNull());
 }
 
+const checked = (testID: string) => screen.getByTestId(testID).props.accessibilityState.checked;
+
 beforeEach(() => {
+  fake.reset();
+  fake.grant();
+  mockPicker = null;
   mockDb.reset();
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -144,4 +169,108 @@ it('glows only once there is a goal to save', async () => {
   expect(glows()).toHaveLength(0);
   await type('goal-water', '2500');
   expect(glows()).toHaveLength(1);
+});
+
+describe('reminders', () => {
+  const SWITCHES = ['task', 'briefing', 'water', 'budget'].map((kind) => `reminder-${kind}`);
+
+  it('shows a switch for each kind and the briefing time, as saved', async () => {
+    mockDb.settings = {
+      water_goal_ml: 3000,
+      calorie_goal: 2000,
+      water_reminders: false,
+      briefing_time: '07:30',
+    };
+    await renderScreen();
+
+    expect(SWITCHES.map(checked)).toEqual([true, true, false, true]);
+    expect(screen.getByText('7:30 AM')).toBeOnTheScreen();
+    expect(screen.queryByTestId('notifications-off')).toBeNull();
+  });
+
+  it("saves one switch at a time to the user's own row", async () => {
+    await renderScreen();
+    await press('reminder-water');
+
+    await waitFor(() => expect(mockDb.settings).toMatchObject({ water_reminders: false }));
+    expect(mockDb.writes()).toEqual([
+      { table: 'user_settings', op: 'update', payload: { water_reminders: false } },
+    ]);
+    expect(mockDb.filtered).toContainEqual(['user_id', FAKE_USER_ID]);
+    await waitFor(() => expect(checked('reminder-water')).toBe(false));
+  });
+
+  it('puts a switch back and says why when saving fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderScreen();
+    mockDb.error = NETWORK_ERROR;
+    await press('reminder-task');
+
+    await waitFor(() => expect(screen.getByTestId('reminder-error')).toHaveTextContent(/[Ii]nternet/));
+    expect(checked('reminder-task')).toBe(true);
+  });
+
+  it('saves a new briefing time picked from the clock', async () => {
+    await renderScreen();
+    await press('briefing-time');
+    expect(mockPicker?.mode).toBe('time');
+    await act(async () => mockPicker!.onValueChange({}, new Date(2026, 11, 13, 6, 45)));
+
+    await waitFor(() => expect(mockDb.settings).toMatchObject({ briefing_time: '06:45' }));
+    await waitFor(() => expect(screen.getByText('6:45 AM')).toBeOnTheScreen());
+  });
+
+  it('explains a refusal in plain words and asks again from a button', async () => {
+    fake.reset();
+    fake.askable(true);
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('notifications-off')).toBeOnTheScreen());
+    expect(screen.getByText(/koi reminder nahi aayega\. Baaki app waise hi chalega\./)).toBeOnTheScreen();
+
+    await press('allow-notifications');
+    await waitFor(() => expect(screen.queryByTestId('notifications-off')).toBeNull());
+    expect(fake.count('requestPermissions')).toBe(1);
+  });
+
+  it("opens the phone's settings when Android will not ask again", async () => {
+    fake.reset();
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('notifications-off')).toBeOnTheScreen());
+
+    await press('allow-notifications');
+
+    await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+    expect(fake.count('requestPermissions')).toBe(0);
+    // Everything else still works.
+    expect(screen.getByTestId('sign-out')).toBeOnTheScreen();
+    await press('reminder-water');
+    await waitFor(() => expect(mockDb.settings).toMatchObject({ water_reminders: false }));
+  });
+
+  it('asks for permission when a reminder is switched on without it', async () => {
+    fake.reset();
+    fake.askable(false);
+    mockDb.settings = { water_goal_ml: 3000, calorie_goal: 2000, water_reminders: false };
+    await renderScreen();
+    await press('reminder-water');
+
+    await waitFor(() => expect(mockDb.settings).toMatchObject({ water_reminders: true }));
+    expect(fake.count('requestPermissions')).toBe(1);
+    expect(screen.getByTestId('notifications-off')).toBeOnTheScreen();
+  });
+
+  it('offers a retry when the reminder settings cannot load, and keeps sign-out', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockDb.error = NETWORK_ERROR;
+    await renderScreen();
+
+    expect(screen.getByText('Net nahi hai. Reminder settings load nahi hue.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('reminder-task')).toBeNull();
+    expect(screen.getByTestId('sign-out')).toBeOnTheScreen();
+
+    mockDb.error = null;
+    await press('reminders-retry');
+    await waitFor(() => expect(checked('reminder-task')).toBe(true));
+  });
 });
