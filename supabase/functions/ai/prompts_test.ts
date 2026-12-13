@@ -128,3 +128,10 @@ Deno.test('saving_tips asks for something new, not the figures back', () => {
   assert(/rough, modest range/i.test(sys));
   assert(/do not preach, blame or shame/i.test(sys));
 });
+
+Deno.test('assistant: note and yaad rakhna are notes; yaad dilana is a task', () => {
+  const sys = assistantPrompt();
+  assert(sys.includes('yaad rakhna) is create_note, never create_task'));
+  assert(sys.includes('yaad dilana, remind me) is create_task'));
+  assert(sys.includes('never say one has started'));
+});

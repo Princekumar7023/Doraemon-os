@@ -26,6 +26,7 @@ import { useMotion } from '@/theme/useMotion';
 
 import { parseAssistantReply } from './actions';
 import { ActionPreview, type Proposal, type ProposalStatus } from './ActionPreview';
+import { newChatCommand, noteCommand, noteProposal } from './commands';
 import { buildContext, chatInput, MESSAGE_MAX, type ChatTurn } from './context';
 import { Orb, OrbMark, type OrbState } from './Orb';
 
@@ -34,6 +35,8 @@ export const SUGGESTIONS = ['200 ka chai', 'Kal 5 baje meeting', '500 ml paani',
 
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
 const DROP_OPEN = 'Khuli suggestions hat jayengi. Nayi chat shuru karein?';
+const NOTE_REPLY = 'Note bana doon? Neeche Confirm dabao.';
+const NOTE_EMPTY = 'Kya note karna hai? Aise likho: "Note: doodh lana hai".';
 
 type Item =
   | { kind: 'user'; id: string; text: string }
@@ -99,6 +102,13 @@ export function AssistantScreen() {
   const send = async () => {
     const words = text.trim();
     if (!words || running.current) return;
+    // Typed "new chat": the real Nayi chat, never a model's word that it happened.
+    if (newChatCommand(words)) {
+      setText('');
+      return newChat();
+    }
+    const note = noteCommand(words);
+    if (note) return proposeNote(words, note.body);
     running.current = true;
     const mine: Item = { kind: 'user', id: uuid.v4(), text: words };
     const history = [...turns(items), { role: 'user' as const, content: words }];
@@ -132,6 +142,20 @@ export function AssistantScreen() {
       running.current = false;
       setBusy(false);
     }
+  };
+
+  /** "Note: ..." is kept as typed: no AI call, so it cannot come back as a task. */
+  const proposeNote = (words: string, body: string) => {
+    const action = noteProposal(body, today);
+    const proposals = action ? [{ id: uuid.v4(), action }] : [];
+    setItems((current) => [
+      ...current,
+      { kind: 'user', id: uuid.v4(), text: words },
+      { kind: 'assistant', id: uuid.v4(), text: action ? NOTE_REPLY : NOTE_EMPTY, proposals },
+    ]);
+    setText('');
+    setProblem(null);
+    if (action) setPulseKey((key) => key + 1);
   };
 
   const onStatus = (id: string, status: ProposalStatus) =>

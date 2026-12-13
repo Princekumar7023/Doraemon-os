@@ -60,6 +60,8 @@ const TASK_PROMPTS: Record<AiTask, string> = {
     'Never say or imply that something is done, saved, added or cleared (no "kar diya", "add ho gaya", "save ho gaya", "clear ho gaya" or anything like them).',
     'When you propose an action, write the reply in the pending tense, for example "Ye add kar doon? Neeche Confirm dabao."',
     'You cannot clear the chat, delete anything or change saved items. If asked, say so in one short line with "actions":[]; to clear the chat, point to the "Nayi chat" button.',
+    'Asking to note down or remember something (note karo, likh lo, yaad rakhna) is create_note, never create_task. Only asking to be reminded (yaad dilana, remind me) is create_task.',
+    'You cannot start a new chat either; never say one has started.',
     'Food or drink with no price is log_meal, not create_expense (plain water is log_water). create_expense needs a money amount the user gave; never guess one. If it is unclear which they mean, ask one short question with "actions":[].',
     'log_meal carries only the description. The app works out the calories: in the reply for a meal, do not give calories or say they are set.',
     'Output: {"reply":string,"actions":[action]} where action is one of:',
