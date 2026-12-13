@@ -18,7 +18,7 @@ export function istDayRange(day: string): { from: string; to: string } {
   return { from: new Date(start).toISOString(), to: new Date(start + DAY_MS).toISOString() };
 }
 
-/** Rupees with Indian digit grouping, e.g. ₹1,23,456.00. */
+/** Rupees with Indian digit grouping, e.g. ₹1,23,456. Paise are shown only when there are some. */
 export function formatINR(n: number): string {
   if (!Number.isFinite(n)) return '₹—';
   const [whole, paise] = Math.abs(n).toFixed(2).split('.');
@@ -27,5 +27,5 @@ export function formatINR(n: number): string {
       ? `${whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${whole.slice(-3)}`
       : whole;
   const sign = n < 0 && Number(`${whole}.${paise}`) !== 0 ? '-' : '';
-  return `${sign}₹${grouped}.${paise}`;
+  return `${sign}₹${grouped}${paise === '00' ? '' : `.${paise}`}`;
 }

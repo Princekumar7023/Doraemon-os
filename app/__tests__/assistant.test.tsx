@@ -252,7 +252,7 @@ describe('buildContext', () => {
       today: TODAY,
     });
     expect(text).toMatch(/water today: 500 ml/i);
-    expect(text).toMatch(/spent today: ₹200\.00/i);
+    expect(text).toMatch(/spent today: ₹200(?![.,0-9])/i);
   });
 });
 
@@ -525,7 +525,7 @@ describe('a proposal', () => {
     await renderScreen();
     await say('200 ka chai');
     await screen.findByText('Kharcha?');
-    expect(screen.getByText('-₹200.00')).toBeOnTheScreen();
+    expect(screen.getByText('-₹200')).toBeOnTheScreen();
     await press('proposal-edit');
     await fireEvent.changeText(screen.getByTestId('edit-amount'), 'abc');
     expect(screen.getByTestId('proposal-confirm')).toBeDisabled();

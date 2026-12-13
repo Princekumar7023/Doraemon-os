@@ -40,9 +40,9 @@ describe('Mascot', () => {
 describe('BigNumber', () => {
   it('shows the final figure at once under test', async () => {
     await render(<BigNumber value={2570} format={formatINR} />);
-    expect(screen.getByText('₹2,570.00')).toBeOnTheScreen();
+    expect(screen.getByText('₹2,570')).toBeOnTheScreen();
     await screen.rerender(<BigNumber value={3000} format={formatINR} />);
-    expect(screen.getByText('₹3,000.00')).toBeOnTheScreen();
+    expect(screen.getByText('₹3,000')).toBeOnTheScreen();
   });
 
   it('shows a dash while the figure is unknown', async () => {

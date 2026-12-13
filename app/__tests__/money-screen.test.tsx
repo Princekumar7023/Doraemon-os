@@ -122,7 +122,7 @@ describe('totals and list', () => {
     await renderScreen();
     expect(screen.getByText('Abhi koi entry nahi hai.')).toBeOnTheScreen();
     for (const total of ['total-today', 'total-spent', 'total-income', 'total-net']) {
-      shows(total, '₹0.00');
+      shows(total, '₹0');
     }
   });
 
@@ -132,16 +132,16 @@ describe('totals and list', () => {
     mockTable.add({ occurred_on: '2026-11-30', amount: 700, note: 'last month' });
     await renderScreen();
 
-    shows('total-today', '₹1,500.00');
-    shows('total-spent', '₹1,500.00');
-    shows('total-income', '₹1,00,000.00');
-    shows('total-net', '₹98,500.00');
+    shows('total-today', '₹1,500');
+    shows('total-spent', '₹1,500');
+    shows('total-income', '₹1,00,000');
+    shows('total-net', '₹98,500');
     // Older entries stay in the list, under their own day.
     expect(screen.getByText('last month')).toBeOnTheScreen();
     expect(screen.getByText('Today')).toBeOnTheScreen();
     expect(screen.getByText('30 Nov')).toBeOnTheScreen();
-    expect(screen.getByText('+₹1,00,000.00')).toBeOnTheScreen();
-    expect(screen.getByText('-₹700.00')).toBeOnTheScreen();
+    expect(screen.getByText('+₹1,00,000')).toBeOnTheScreen();
+    expect(screen.getByText('-₹700')).toBeOnTheScreen();
   });
 
   it('deletes only after confirming, and only softly', async () => {
@@ -158,7 +158,7 @@ describe('totals and list', () => {
 
     await waitFor(() => expect(screen.queryByText('old entry')).toBeNull());
     expect(mockTable.rows[0].deleted_at).not.toBeNull();
-    shows('total-today', '₹0.00');
+    shows('total-today', '₹0');
   });
 
   it('can still add by hand when the list cannot load, and offers a retry', async () => {
@@ -201,7 +201,7 @@ describe('adding by text', () => {
     );
     expect(screen.getByText('AI suggestion. Check before saving.')).toBeOnTheScreen();
     expect([0, 1, 2].map((i) => value(`entry-amount-${i}`))).toEqual(['120', '450', '2000']);
-    expect(screen.getByTestId('preview-total')).toHaveTextContent('Spend ₹2,570.00');
+    expect(screen.getByTestId('preview-total')).toHaveTextContent('Spend ₹2,570');
     expect(mockTable.writes()).toEqual([]);
 
     await press('confirm-entries');
@@ -213,7 +213,7 @@ describe('adding by text', () => {
       [450, 'ai', TODAY],
       [2000, 'ai', TODAY],
     ]);
-    shows('total-today', '₹2,570.00');
+    shows('total-today', '₹2,570');
     expect(value('money-text')).toBe('');
   });
 
@@ -299,7 +299,7 @@ describe('adding by text', () => {
       await type('entry-amount-1', amount);
       expect(screen.getByTestId('confirm-entries')).toBeDisabled();
       // A blank field needs no error message; anything else typed gets one.
-      const message = screen.queryByText('Amount ₹0.01 se ₹1,00,00,000.00 ke beech likho.');
+      const message = screen.queryByText('Amount ₹0.01 se ₹1,00,00,000 ke beech likho.');
       expect(message === null).toBe(amount === '');
       await press('confirm-entries');
       expect(mockTable.writes()).toEqual([]);
@@ -404,7 +404,7 @@ describe('adding by text', () => {
     expect(mockTable.rows).toMatchObject([
       { kind: 'expense', amount: 20, category: 'Food', note: 'chai', occurred_on: TODAY, source: 'manual' },
     ]);
-    shows('total-today', '₹20.00');
+    shows('total-today', '₹20');
   });
 
   it('ignores an AI answer that arrives after switching to adding by hand', async () => {
@@ -448,7 +448,7 @@ describe('adding by hand', () => {
     ]);
     expect(mockCallAi).not.toHaveBeenCalled();
     // Last month's income is listed but is not part of this month's total.
-    shows('total-income', '₹0.00');
+    shows('total-income', '₹0');
   });
 });
 

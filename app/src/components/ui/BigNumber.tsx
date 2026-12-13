@@ -38,7 +38,8 @@ export function BigNumber({ value, format, tone, variant = 'hero', style }: Prop
       // Fast at first, settling at the end.
       const at = t < 1 ? from + (target - from) * (1 - (1 - t) ** 3) : target;
       last.current = at;
-      setShown(at);
+      // A whole figure counts in whole steps, so that paise do not flicker past on the way.
+      setShown(Number.isInteger(target) ? Math.round(at) : at);
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);

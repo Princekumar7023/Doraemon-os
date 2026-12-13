@@ -45,13 +45,22 @@ describe('BigNumber with motion on', () => {
 
     await screen.rerender(<BigNumber value={2570} format={formatINR} />);
     await countUp();
-    expect(screen.getByText('₹2,570.00')).toBeOnTheScreen();
+    expect(screen.getByText('₹2,570')).toBeOnTheScreen();
+  });
+
+  it('never shows paise on the way to a whole figure', async () => {
+    await render(<BigNumber value={2570} format={formatINR} />);
+    for (let step = 0; step < 8; step += 1) {
+      await act(() => jest.advanceTimersByTime(80));
+      expect(screen.getByText(/₹/).props.children).not.toContain('.');
+    }
+    expect(screen.getByText('₹2,570')).toBeOnTheScreen();
   });
 
   it('follows every later change, including through another load', async () => {
     await render(<BigNumber value={2570} format={formatINR} />);
     await countUp();
-    expect(screen.getByText('₹2,570.00')).toBeOnTheScreen();
+    expect(screen.getByText('₹2,570')).toBeOnTheScreen();
 
     await screen.rerender(<BigNumber value={undefined} format={formatINR} />);
     await screen.rerender(<BigNumber value={120.5} format={formatINR} />);

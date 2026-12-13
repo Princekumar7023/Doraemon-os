@@ -40,14 +40,22 @@ describe('istDayRange', () => {
 describe('formatINR', () => {
   it.each([
     [1234.5, '₹1,234.50'],
-    [0, '₹0.00'],
-    [999, '₹999.00'],
-    [100000, '₹1,00,000.00'],
+    [0, '₹0'],
+    [999, '₹999'],
+    [100000, '₹1,00,000'],
     [12345678.9, '₹1,23,45,678.90'],
-    [-1500, '-₹1,500.00'],
-    [-0.001, '₹0.00'],
+    [-1500, '-₹1,500'],
+    [-0.001, '₹0'],
+    [12.05, '₹12.05'],
+    [0.999, '₹1'],
+    [-0.5, '-₹0.50'],
   ])('formats %p as %s', (value, expected) => {
     expect(formatINR(value)).toBe(expected);
+  });
+
+  it('shows paise only when there are some', () => {
+    expect(formatINR(120)).toBe('₹120');
+    expect(formatINR(120.1)).toBe('₹120.10');
   });
 
   it('does not invent an amount for a non-number', () => {

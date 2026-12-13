@@ -30,7 +30,7 @@ export function noteProblem(draft: NoteDraft): 'empty' | 'too-long' | null {
 }
 
 export function tooLongMessage(length: number): string {
-  const count = (n: number) => formatINR(n).replace(/^₹|\.00$/g, '');
+  const count = (n: number) => formatINR(n).replace(/^₹/, '');
   return `Bahut lamba hai: ${count(length)} / ${count(BODY_MAX)} characters.`;
 }
 
