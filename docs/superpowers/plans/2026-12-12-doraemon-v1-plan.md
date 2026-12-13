@@ -294,10 +294,10 @@ Shared names used across tasks: `todayIST(now?: Date): string` (YYYY-MM-DD in As
 
 - [x] **Step 1: Tests first,** no network or Docker: the splash is hidden only when ready; the 4 s fallback; reduce-motion; a missing mascot file; a cold start through the real routes; the native splash settings match the theme and fit the Android 12 mask. No existing test deleted or weakened.
 - [x] **Step 2: Build** it; `npm test`, `npm run typecheck` and an Android bundle pass.
-- [ ] **Step 3: Phone check** (Prince).
+- [x] **Step 3: Phone check** (Prince).
 - [x] **Step 4: Commit** `feat(app): calm splash and launch`
 
-- **Done as built:** the in-app copy of the splash lies over the app from the first frame, the native splash lifts off it with no fade of its own, and the copy does the 250 ms fade. This replaced a native fade that, on an Android 15 emulator release build, flashed the sign-in screen for a frame before the splash came back (twice in two runs; gone after the change). **Open:** on that slow software-rendered emulator the last step was recorded as a straight cut to sign-in, not a fade; check on the phone. Not checked on a device: Home after a signed-in start, the slow path with the name, reduce motion, the app icon on a launcher. No database, Edge Function or dependency change. `npm test` (861), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass.
+- **Done as built:** the in-app copy of the splash lies over the app from the first frame, the native splash lifts off it with no fade of its own, and the copy does the 250 ms fade. This replaced a native fade that, on an Android 15 emulator release build, flashed the sign-in screen for a frame before the splash came back (twice in two runs; gone after the change). **Open:** on that slow software-rendered emulator the last step was recorded as a straight cut to sign-in, not a fade; check on the phone. Not checked on a device: Home after a signed-in start, the slow path with the name, reduce motion, the app icon on a launcher. No database, Edge Function or dependency change. `npm test` (861), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. Prince's phone check in Expo Go passed on 2026-12-13; what only an APK shows is checked in Task 12.
 
 ---
 
@@ -384,6 +384,7 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [ ] **Step 1: Write failing test:** `eas.json` has `build.preview.distribution === 'internal'`, `build.preview.android.buildType === 'apk'`; no string in `eas.json` or `app.json` matches `/service_role|GROQ/i`.
 - [ ] **Step 2: Implement** the config; `eas init`; deploy the `ai` function; create Prince's user with `scripts/create-user.sh`; `eas build -p android --profile preview`.
 - [ ] **Step 3: Verify (manual checklist on Prince's phone):** sign-in works; a task with a reminder fires; "chai 20" style text creates a previewed expense that saves; a note saves; water and a meal log; the assistant proposes and confirms a task; Home shows today; airplane mode does not crash the app and shows AI offline errors only where AI is used. Record issues in `docs/spikes/v1-google.md` under "APK 1 issues".
+  - Also verify native splash, splash-to-app fade, offline cold start and launcher icon in the APK (from Task 8d).
 - [ ] **Step 4: Commit** `build: EAS internal APK profiles (APK 1)`
 
 **APK 1 is Prince's start-using milestone (features 1-6 and 15's task and water reminders).**
