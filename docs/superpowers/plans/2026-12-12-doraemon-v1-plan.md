@@ -416,10 +416,13 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 **Interfaces:** `budgetStatus(spent: number, limit: number): 'ok'|'warn'|'over'` (`warn` when `spent >= 0.8 * limit`, `over` when `spent >= limit`; throws on `limit <= 0`); `goalProgress(saved: number, target: number): number` (0 to 1, clamped); `validateTips(raw: unknown): string[]` (strings only, each trimmed and cut to 200 chars, at most 5, empties dropped); `shouldNotify(key: string, status: 'warn'|'over'): Promise<boolean>` (once per category, status and month, remembered in AsyncStorage); tips flow `callAi('saving_tips', { last30Days: category totals, income, today }, validateTips-wrapper)`, shown under a heading "AI suggestions (not financial advice)".
 
-- [ ] **Step 1: Write failing tests:** `budgetStatus(79, 100)` is `'ok'`, `(80, 100)` `'warn'`, `(100, 100)` `'over'`, `(150, 100)` `'over'`, `(1, 0)` throws; `goalProgress(500, 1000)` is `0.5`, `(2000, 1000)` is `1`, `(-5, 1000)` is `0`; `validateTips` of 8 strings returns 5, drops `''` and numbers; `shouldNotify` returns true first time then false for the same key.
-- [ ] **Step 2: Implement** budgets per category with progress bars, a savings goal card, an "Get suggestions" button, and `notifyBudget` from Task 11 when crossing thresholds.
-- [ ] **Step 3: Verify:** `npm test` → PASS; a budget of 100 on Food crossed by a 90 expense shows one warning notification.
-- [ ] **Step 4: Commit** `feat(budgets): limits, savings goal and AI saving suggestions`
+- [x] **Step 1: Write failing tests:** `budgetStatus(79, 100)` is `'ok'`, `(80, 100)` `'warn'`, `(100, 100)` `'over'`, `(150, 100)` `'over'`, `(1, 0)` throws; `goalProgress(500, 1000)` is `0.5`, `(2000, 1000)` is `1`, `(-5, 1000)` is `0`; `validateTips` of 8 strings returns 5, drops `''` and numbers; `shouldNotify` returns true first time then false for the same key.
+- [x] **Step 2: Implement** budgets per category with progress bars, a savings goal card, an "Get suggestions" button, and `notifyBudget` from Task 11 when crossing thresholds.
+- [x] **Step 3: Verify:** `npm test` → PASS; a budget of 100 on Food crossed by a 90 expense shows one warning notification.
+- [x] **Step 4: Commit** `feat(budgets): limits, savings goal and AI saving suggestions`
+- [ ] **Phone check** (Prince).
+
+- **Done as built (Prince's run rules added to the above):** Money has a month switcher, a spend ring with budget share and safe-to-spend, a hide-amounts setting kept on the phone, and Transactions, Categories (donut and a ring per category, in place of the progress bars) and Trends tabs. "Budget aur bachat" holds the whole-month and category budgets, one savings goal and "AI suggestion". Home's money card says "x% of budget used". Alerts come from `BudgetSync` (root layout), which watches the cached entries and budgets, so `dueAlerts` and `checkBudgets` replace `shouldNotify` and the Money add flow is unchanged. `validateTips` returns `{text, category?, limit?}`; the AI is sent this and last month's category totals and the budgets (no income, no notes), and a suggested limit is saved only after a preview and Confirm. Past months are measured against today's budgets. Migration `20261213000002_budgets_goal.sql` (budget soft delete and `Overall`, goal date, one live goal) and the changed `saving_tips` prompt both need deploying. `npx jest --maxWorkers=4` (1241), `deno test`, typecheck, `npx expo-doctor`, the Android bundle and `npx supabase test db` (85, local) pass. No new dependency. Not yet seen on a device.
 
 ---
 

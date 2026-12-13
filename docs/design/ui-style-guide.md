@@ -155,6 +155,16 @@ Most tests run with motion off, so anything animated also needs a case in
 - Motion: tiles fade and rise, done within 300 ms (`features/home/TileEnter.tsx`); numbers count,
   rings and bars fill, once. Under the splash a tile only rises. Reduce motion: all of it in place.
 
+## Money
+
+- Month switcher, then the big ring (the month's spend, "x% of budget used"), then Income, Budget
+  and "Safe to spend ₹/din" in whole rupees. Everything below follows the chosen month.
+- Over budget: the ring turns gold (the theme has no red) and the words say "over" as well.
+- Donut and per-category rings take `chart.palette`, in order. Every slice is also listed with its
+  name, percent and amount.
+- Hide amounts: every amount goes through `useAmounts()` (`lib/privacy.ts`), which shows "₹ ••••"
+  and reads "amount hidden". A new screen with money uses it. Fields being typed in are not masked.
+
 ## The Assistant
 
 - The orb lives here and nowhere else (`features/assistant/Orb.tsx`): idle it breathes (scale 1 to
