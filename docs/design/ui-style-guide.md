@@ -121,6 +121,8 @@ money carries `-` or `+`, selection has a filled shape, errors have an icon and 
 - Lists: a small stagger on the first 6 rows only. Never animate every row of a long list.
 - Every pressable gives feedback: it squishes a little. The main button also gives a light haptic.
   Tiles squish and tighten their corners.
+- A `Row` takes a flat `raised` tint while pressed. No Android ripple anywhere: Android 12 draws it
+  with a speckled sparkle.
 - Animate on the UI thread with Reanimated. `BigNumber` is the one exception (it redraws one text).
 - `useMotion()` is false under reduce-motion and in tests. Check it before animating.
 

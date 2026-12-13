@@ -10,6 +10,7 @@ import { PlusIcon, TrashIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import { Mascot } from '@/components/ui/Mascot';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Row } from '@/components/ui/Row';
 import { Tile } from '@/components/ui/Tile';
 import { formatINR } from '@/lib/dates';
 import { color, size } from '@/theme/theme';
@@ -149,5 +150,21 @@ describe('ProgressBar', () => {
   it('has a track that shows on the page, so an empty bar is not invisible', async () => {
     await render(<ProgressBar testID="bar" label="Paani" percent={0} tone="green" />);
     expect(StyleSheet.flatten(screen.getByTestId('bar').props.style).backgroundColor).toBe(color.border);
+  });
+});
+
+describe('Row', () => {
+  const rowStyle = () => StyleSheet.flatten(screen.getByTestId('row').props.style);
+
+  it('tints flat while the finger is down, and clears after', async () => {
+    await render(
+      <Row testID="row" onPress={() => {}}>
+        {null}
+      </Row>,
+    );
+    await fireEvent(screen.getByTestId('row'), 'pressIn');
+    expect(rowStyle().backgroundColor).toBe(color.raised);
+    await fireEvent(screen.getByTestId('row'), 'pressOut');
+    expect(rowStyle().backgroundColor).toBeUndefined();
   });
 });

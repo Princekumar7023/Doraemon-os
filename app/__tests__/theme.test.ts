@@ -133,6 +133,11 @@ describe('the banned list (docs/design/ui-style-guide.md)', () => {
     expect(offenders(/\b(className|contentContainerClassName)=/)).toEqual([]);
   });
 
+  // Android 12 draws its ripple with a speckled sparkle. A press is a flat tint instead.
+  it('has no Android ripple', () => {
+    expect(offenders(/android_ripple|TouchableNativeFeedback/)).toEqual([]);
+  });
+
   it('has no blur, glass or shadows', () => {
     expect(offenders(/expo-blur|expo-glass-effect|shadowColor|shadowRadius|textShadow|boxShadow|elevation:/)).toEqual([]);
   });
