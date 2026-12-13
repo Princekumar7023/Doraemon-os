@@ -7,6 +7,7 @@ import { Orb } from '@/features/assistant/Orb';
 import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
 import { Ring, SpendBars } from '@/features/home/charts';
+import { Donut } from '@/features/money/Donut';
 import { TileEnter } from '@/features/home/TileEnter';
 import { formatINR } from '@/lib/dates';
 
@@ -200,5 +201,26 @@ describe('the Assistant orb with motion on', () => {
     expect(screen.queryByText('Saved: 500 ml paani')).toBeNull();
     await act(() => jest.advanceTimersByTime(2000));
     expect(screen.getByText('Saved: 500 ml paani')).toBeVisible();
+  });
+});
+
+describe('Money charts with motion on', () => {
+  it('uncovers the donut once over its slices', async () => {
+    await render(
+      <Donut
+        slices={[
+          { key: 'Food', value: 1, colour: 'a' },
+          { key: 'Rent', value: 3, colour: 'b' },
+        ]}
+        diameter={200}
+        thickness={28}
+        label="donut">
+        <Text>total</Text>
+      </Donut>,
+    );
+    await countUp();
+    expect(screen.getByTestId('donut-cover', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('slice-Food', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('slice-Rent', { includeHiddenElements: true })).toBeTruthy();
   });
 });

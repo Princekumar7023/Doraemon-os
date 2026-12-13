@@ -11,8 +11,8 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
-  /** `radio` where exactly one of a group is chosen. */
-  accessibilityRole?: 'button' | 'radio';
+  /** `radio` where exactly one of a group is chosen; `tab` for a choice of view. */
+  accessibilityRole?: 'button' | 'radio' | 'tab';
 };
 
 /** One choice among a few. Chosen is solid cream with dark text, so it reads without colour. */

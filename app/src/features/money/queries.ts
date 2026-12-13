@@ -13,19 +13,28 @@ const KEY = ['transactions'] as const;
 const COLUMNS = 'id, kind, amount, category, note, occurred_on, source';
 const WRITE = { mutationKey: KEY, scope: { id: 'transactions' } };
 
-// Newest first, so a cap only ever cuts the oldest rows.
-const MAX_ROWS = 1000;
+// Read page by page: the month views and the six-month trend need every entry, not the newest
+// thousand. The page is the server's own row limit; the page cap only stops a runaway loop.
+const PAGE = 1000;
+const MAX_PAGES = 30;
 
 async function fetchTransactions(): Promise<Transaction[]> {
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(COLUMNS)
-    .is('deleted_at', null)
-    .order('occurred_on', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(MAX_ROWS);
-  if (error) throw error;
-  return data as Transaction[];
+  const rows: Transaction[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(COLUMNS)
+      .is('deleted_at', null)
+      .order('occurred_on', { ascending: false })
+      .order('created_at', { ascending: false })
+      // Entries saved together share their time, so pages need a last word on the order.
+      .order('id')
+      .range(page * PAGE, (page + 1) * PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data as Transaction[]));
+    if (data.length < PAGE) break;
+  }
+  return rows;
 }
 
 export function useTransactions() {

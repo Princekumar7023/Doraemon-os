@@ -130,6 +130,7 @@ export function createFakeAssistantDb() {
         lt: () => query,
         order: () => query,
         limit: () => query,
+        range: () => query,
         single() {
           single = true;
           return query;

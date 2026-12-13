@@ -19,7 +19,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 /** Goes from 0 to 1 once, from the moment the shape is on screen. */
-function useFill(moving: boolean) {
+export function useFill(moving: boolean) {
   const progress = useSharedValue(moving ? 0 : 1);
   useEffect(() => {
     progress.set(moving ? withTiming(1, { duration: motion.countUpMs }) : 1);
@@ -31,6 +31,8 @@ type RingProps = PropsWithChildren<{
   /** 0 to 1. */
   share: number;
   tone: Accent;
+  /** A theme colour to draw with instead of the tone's (a chart palette colour). */
+  paint?: string;
   diameter: number;
   thickness: number;
   /** The figure in words, for screen readers. */
@@ -39,7 +41,7 @@ type RingProps = PropsWithChildren<{
 }>;
 
 /** A ring that fills clockwise from the top, with its figure in the middle. */
-export function Ring({ share, tone, diameter, thickness, label, testID, children }: RingProps) {
+export function Ring({ share, tone, paint, diameter, thickness, label, testID, children }: RingProps) {
   const moving = useMotion();
   const fill = useFill(moving);
   const centre = diameter / 2;
@@ -49,7 +51,7 @@ export function Ring({ share, tone, diameter, thickness, label, testID, children
     strokeDashoffset: around - (around - gap) * fill.get(),
   }));
 
-  const circle = { cx: centre, cy: centre, r: radius, fill: 'none', stroke: color[tone], strokeWidth: thickness };
+  const circle = { cx: centre, cy: centre, r: radius, fill: 'none', stroke: paint ?? color[tone], strokeWidth: thickness };
   const arc = {
     ...circle,
     testID: `${testID}-arc`,
@@ -101,7 +103,12 @@ export function SpendBars({ days, amounts, today }: SpendBarsProps) {
             accessible
             accessibilityLabel={`${name}, ${shortDay(day)}: ${money.say(amounts[index])}`}
             style={styles.column}>
-            <Bar day={day} height={heights[index]} today={isToday} />
+            <Bar
+              testID={`spend-fill-${day}`}
+              height={heights[index]}
+              chart={size.spendChart}
+              fill={isToday ? color.pink : color.pinkDim}
+            />
             <AppText
               variant="caption"
               tone={isToday ? 'text' : 'text2'}
@@ -117,21 +124,24 @@ export function SpendBars({ days, amounts, today }: SpendBarsProps) {
   );
 }
 
-function Bar({ day, height, today }: { day: string; height: number; today: boolean }) {
+type BarProps = {
+  testID: string;
+  height: number;
+  /** The chart's measurements, from the theme. */
+  chart: { height: number; bar: number; barRadius: number; baseline: number };
+  fill: string;
+};
+
+/** One upright bar on its floor, growing once. */
+export function Bar({ testID, height, chart: measure, fill: paint }: BarProps) {
   const moving = useMotion();
   const fill = useFill(moving);
-  const { height: tall, bar: width, barRadius, baseline } = size.spendChart;
+  const { height: tall, bar: width, barRadius, baseline } = measure;
   const drawn = useAnimatedProps(() => ({
     height: height * fill.get(),
     y: tall - height * fill.get(),
   }));
-  const shape = {
-    testID: `spend-fill-${day}`,
-    x: 0,
-    width,
-    rx: barRadius,
-    fill: today ? color.pink : color.pinkDim,
-  };
+  const shape = { testID, x: 0, width, rx: barRadius, fill: paint };
 
   return (
     <Svg width={width} height={tall + baseline}>

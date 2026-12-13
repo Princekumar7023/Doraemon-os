@@ -69,6 +69,7 @@ export function createFakeTransactionsTable() {
       const call: Call = { op: 'select', filters: [] };
       let single = false;
       let limit = Infinity;
+      let from = 0;
 
       const run = (): { data: unknown; error: Failure | null } => {
         table.calls.push(call);
@@ -110,7 +111,7 @@ export function createFakeTransactionsTable() {
           return { data: null, error: { message: 'connection lost' } };
         }
 
-        const data = found.slice(0, limit).map((row) => ({ ...row }));
+        const data = found.slice(from, from + limit).map((row) => ({ ...row }));
         if (!single) return { data, error: null };
         return data.length === 1
           ? { data: data[0], error: null }
@@ -145,6 +146,11 @@ export function createFakeTransactionsTable() {
         order: () => query,
         limit(count: number) {
           limit = count;
+          return query;
+        },
+        range(start: number, end: number) {
+          from = start;
+          limit = end - start + 1;
           return query;
         },
         single() {

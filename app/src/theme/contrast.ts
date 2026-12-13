@@ -1,4 +1,4 @@
-import { color, dayTint, tile } from './theme';
+import { chart, color, dayTint, tile } from './theme';
 
 /** WCAG relative luminance of a #RRGGBB colour. */
 function luminance(hex: string): number {
@@ -55,6 +55,14 @@ export const CONTRAST_PAIRS: Pair[] = [
   ),
   // The quieter bars of the spending chart, on the money tile.
   ...pairs({ 'dim pink': color.pinkDim }, { 'pink tile': tile.pink }, MIN.edge),
+  // The donut's slices and the category rings, on the page and on a card.
+  ...pairs(
+    Object.fromEntries(chart.palette.map((value, index) => [`slice ${index + 1}`, value])),
+    { base: color.base, surface: color.surface },
+    MIN.edge,
+  ),
+  // The quieter bars of the six-month chart, on the page.
+  ...pairs({ 'dim pink': color.pinkDim }, { base: color.base }, MIN.edge),
   // Words and icons on the main button, the send circle and the selected tab; on a chosen chip.
   ...pairs({ onGold: color.onGold }, { gold: color.gold }, MIN.body),
   ...pairs({ base: color.base }, { 'selected chip': color.text }, MIN.body),

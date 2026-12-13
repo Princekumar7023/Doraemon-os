@@ -5,7 +5,7 @@ import { inflateSync } from 'node:zlib';
 import { CONTRAST_PAIRS, contrastRatio, MIN } from '@/theme/contrast';
 import { dayPartIST } from '@/theme/dayPart';
 import * as theme from '@/theme/theme';
-import { color, dayTint, motion, radius, size, tile } from '@/theme/theme';
+import { chart, color, dayTint, motion, radius, size, tile } from '@/theme/theme';
 
 const appRoot = resolve(__dirname, '..');
 
@@ -59,6 +59,41 @@ describe('contrast', () => {
       ...Object.values(dayTint).flatMap((tint) => [tint.background, tint.accent]),
     ];
     expect(used.filter((value) => !measured.has(value))).toEqual([]);
+  });
+});
+
+/** CIE L*a*b*, for how different two colours look (not just how bright). */
+function lab(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const distance = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+
+describe('the chart palette', () => {
+  const palette: readonly string[] = chart.palette;
+
+  it('has enough colours, all different', () => {
+    expect(palette.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(palette).size).toBe(palette.length);
+  });
+
+  it('keeps neighbouring slices clearly apart, round the whole circle', () => {
+    palette.forEach((value, index) => {
+      expect(distance(value, palette[(index + 1) % palette.length])).toBeGreaterThan(30);
+      // A wrapped-round donut may meet the middle colour instead of the first.
+      expect(distance(value, palette[(index + Math.floor(palette.length / 2)) % palette.length])).toBeGreaterThan(30);
+    });
+  });
+
+  it('never looks like the gold that says "over"', () => {
+    for (const value of palette) expect(distance(value, color.gold)).toBeGreaterThan(30);
   });
 });
 

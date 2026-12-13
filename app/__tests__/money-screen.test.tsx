@@ -7,13 +7,17 @@ import { Alert, BackHandler, type AlertButton } from 'react-native';
 import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } from '@/lib/ai';
 
 import MoneyTab from '../app/(tabs)/money';
+import { createFakeMoneyTables } from '../test-utils/fake-money-tables';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
 import { DENIED_ERROR } from '../test-utils/errors';
 import { glows } from '../test-utils/glows';
 
 const mockTable = createFakeTransactionsTable();
+const mockMoney = createFakeMoneyTables();
 jest.mock('@/lib/supabase', () => ({
-  supabase: { from: (name: string) => mockTable.from(name) },
+  supabase: {
+    from: (name: string) => (name === 'transactions' ? mockTable.from(name) : mockMoney.from(name)),
+  },
 }));
 
 const mockCallAi = jest.fn();
@@ -93,11 +97,12 @@ async function renderScreen() {
     },
   );
   await waitFor(() => expect(screen.getByTestId('money-text')).toBeOnTheScreen());
-  await waitFor(() => expect(screen.queryByTestId('money-loading')).toBeNull());
+  await waitFor(() => expect(screen.queryAllByTestId(/-loading$/)).toEqual([]));
 }
 
 beforeEach(() => {
   mockTable.reset();
+  mockMoney.reset();
   mockCallAi.mockReset();
   mockPicker = null;
   jest.useFakeTimers({ now: NOW });
@@ -136,12 +141,15 @@ describe('totals and list', () => {
     shows('total-spent', '₹1,500');
     shows('total-income', '₹1,00,000');
     shows('total-net', '₹98,500');
-    // Older entries stay in the list, under their own day.
-    expect(screen.getByText('last month')).toBeOnTheScreen();
     expect(screen.getByText('Today')).toBeOnTheScreen();
-    expect(screen.getByText('30 Nov')).toBeOnTheScreen();
     expect(screen.getByText('+₹1,00,000')).toBeOnTheScreen();
-    expect(screen.getByText('-₹700')).toBeOnTheScreen();
+    // Older entries are in their own month, under their own day.
+    expect(screen.queryByText('last month')).toBeNull();
+    await press('month-prev');
+    expect(screen.getByText('last month')).toBeOnTheScreen();
+    expect(screen.getByText('30 Nov')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('edit-tx-3')).getByText('-₹700')).toBeOnTheScreen();
+    shows('total-spent', '₹700');
   });
 
   it('deletes only after confirming, and only softly', async () => {
@@ -462,10 +470,15 @@ describe('editing a saved entry', () => {
       note: 'chai',
       source: 'ai',
     });
+  /** The chai is in November; today is 1 December. */
+  const openNovember = async () => {
+    await renderScreen();
+    await press('month-prev');
+  };
 
   it('opens the entry filled in, as a saved entry and not a suggestion', async () => {
     chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
 
     expect(value('entry-amount-0')).toBe('120');
@@ -480,7 +493,7 @@ describe('editing a saved entry', () => {
 
   it('updates the same row: kind, amount, category, note and date', async () => {
     chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
 
     await press('entry-kind-income-0');
@@ -506,13 +519,16 @@ describe('editing a saved entry', () => {
       }),
     ]);
     expect(mockTable.writes().map((call) => call.op)).toEqual(['update']);
+    // It moved to December with its new date.
+    await press('month-next');
     expect(screen.getByText('+₹1,250.50')).toBeOnTheScreen();
-    shows('total-income', '₹1,250.50');
+    // The summary is in whole rupees.
+    shows('total-income', '₹1,251');
   });
 
   it.each(['', '0', '-5', 'abc', '99999999999'])('refuses the amount "%s"', async (amount) => {
     chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
     await type('entry-amount-0', amount);
 
@@ -523,7 +539,7 @@ describe('editing a saved entry', () => {
 
   it('writes nothing when nothing changed, or on Cancel and back', async () => {
     chai();
-    await renderScreen();
+    await openNovember();
     await type('money-text', 'half typed');
 
     await press('edit-tx-1');
@@ -545,7 +561,7 @@ describe('editing a saved entry', () => {
 
   it('saves once on a double tap', async () => {
     chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
     await type('entry-amount-0', '130');
 
@@ -562,7 +578,7 @@ describe('editing a saved entry', () => {
   it('keeps what was typed and says why when saving fails', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
     await type('entry-amount-0', '130');
     mockTable.error = DENIED_ERROR;
@@ -581,7 +597,7 @@ describe('editing a saved entry', () => {
   it('does not bring back an entry that was deleted meanwhile', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     const row = chai();
-    await renderScreen();
+    await openNovember();
     await press('edit-tx-1');
     await type('entry-amount-0', '130');
     row.deleted_at = NOW.toISOString();

@@ -1,24 +1,28 @@
 import { useCallback, useState } from 'react';
 import { Alert, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 
-import { AppText, type TextTone } from '@/components/ui/AppText';
+import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { BigNumber } from '@/components/ui/BigNumber';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
-import { TrashIcon } from '@/components/ui/icons';
+import { EyeIcon, EyeSlashIcon, TrashIcon } from '@/components/ui/icons';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { monthOf, OVERALL } from '@/features/budgets/logic';
+import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { formatDay } from '@/features/tasks/logic';
-import { formatINR } from '@/lib/dates';
 import { failureKind, failureText } from '@/lib/errors';
+import { setHideAmounts, useAmounts } from '@/lib/privacy';
 import { useToday } from '@/lib/useToday';
 import { color, space, stroke } from '@/theme/theme';
 
 import { AddByText } from './AddByText';
+import { CategoriesTab } from './CategoriesTab';
 import {
   blankDraft,
   EntryEditor,
@@ -28,9 +32,19 @@ import {
   type EntrySource,
 } from './EntryEditor';
 import { groupByDay, monthTotals, totals, type Transaction } from './logic';
+import { MonthSwitcher } from './MonthSwitcher';
 import { useDeleteTransaction, useTransactions } from './queries';
+import { SpendSummary } from './SpendSummary';
+import { TrendsTab } from './TrendsTab';
 
 type Editing = { drafts: Draft[]; source: EntrySource; skipped: number };
+
+const TABS = [
+  { key: 'transactions', label: 'Transactions' },
+  { key: 'categories', label: 'Categories' },
+  { key: 'trends', label: 'Trends' },
+] as const;
+type Tab = (typeof TABS)[number]['key'];
 
 export function MoneyScreen() {
   const today = useToday();
@@ -38,7 +52,12 @@ export function MoneyScreen() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const list = useTransactions();
   const remove = useDeleteTransaction();
+  const budgets = useBudgets();
+  const money = useAmounts();
   const entering = useEntering(list.data !== undefined);
+  const [tab, setTab] = useState<Tab>('transactions');
+  // null follows the current month, so a new month is shown as it starts.
+  const [picked, setPicked] = useState<string | null>(null);
 
   const close = useCallback(() => setEditing(null), []);
   const saved = () => {
@@ -60,38 +79,115 @@ export function MoneyScreen() {
   }
 
   const rows = list.data;
-  const month = rows && monthTotals(rows, today.slice(0, 7));
+  const current = monthOf(today);
+  const month = picked ?? current;
+  const sums = rows && monthTotals(rows, month);
   const day = rows && totals(rows.filter((row) => row.occurred_on === today));
+  const monthRows = rows?.filter((row) => monthOf(row.occurred_on) === month);
+  // The ring arrives once both have answered, so it fills with its real figures.
+  const settling = (!rows && !list.isError) || (!budgets.data && !budgets.isError);
 
   const confirmDelete = (row: Transaction) =>
-    Alert.alert('Delete entry?', `${row.note || row.category} · ${formatINR(row.amount)}`, [
+    Alert.alert('Delete entry?', `${row.note || row.category} · ${money.show(row.amount)}`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(row) },
     ]);
 
+  const loadFailed = (
+    <EmptyState
+      mascot="sleepy"
+      title="Entries load nahi hui."
+      action={
+        <Button testID="money-retry" variant="ghost" label="Phir try karo" onPress={() => void list.refetch()} />
+      }
+    />
+  );
+
   // Scrolls with the list, so large font sizes and the keyboard never squeeze the entries out.
   const header = (
     <View>
-      <View testID="total-today" style={styles.hero}>
-        <AppText variant="label" tone="text2">
-          Aaj ka kharch
-        </AppText>
-        <BigNumber value={day?.expense} format={formatINR} tone="pink" />
-      </View>
-      <View style={styles.month}>
-        <Total testID="total-spent" label="Is mahine kharch" value={month?.expense} tone="pink" />
-        <Total testID="total-income" label="Is mahine kamai" value={month?.income} tone="green" />
-        <Total testID="total-net" label="Is mahine bacha" value={month?.net} tone="text" />
+      <MonthSwitcher
+        month={month}
+        today={today}
+        onChange={(next) => setPicked(next >= current ? null : next)}
+      />
+      {settling ? (
+        <Skeleton testID="summary-loading" />
+      ) : (
+        <SpendSummary
+          month={month}
+          today={today}
+          spent={sums?.expense}
+          income={sums?.income}
+          limit={limitOf(budgets.data, OVERALL)}
+          budgetKnown={budgets.data !== undefined}
+        />
+      )}
+      {budgets.isError && (
+        <View style={styles.budgetError}>
+          <Banner testID="budget-error" tone={failureKind(budgets.error) === 'network' ? 'offline' : 'warning'}>
+            {failureText(budgets.error, 'Budget load nahi hua.', 'Net nahi hai. Budget load nahi hua.')}
+          </Banner>
+          <Button testID="budget-retry" variant="ghost" label="Budget phir load karo" onPress={() => void budgets.refetch()} />
+        </View>
+      )}
+
+      <View style={styles.actions}>
+        <Button
+          testID="toggle-hide"
+          variant="ghost"
+          icon={money.hidden ? EyeIcon : EyeSlashIcon}
+          label={money.hidden ? 'Amount dikhao' : 'Amount chhupao'}
+          accessibilityLabel={money.hidden ? 'Amount dikhao' : 'Amount chhupao'}
+          onPress={() => setHideAmounts(!money.hidden)}
+        />
       </View>
 
-      <AddByText
-        text={text}
-        onChangeText={setText}
-        onParsed={(entries, skipped) =>
-          setEditing({ drafts: entries.map(toDraft), source: 'ai', skipped })
-        }
-        onManual={() => setEditing({ drafts: [blankDraft(today)], source: 'manual', skipped: 0 })}
-      />
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map(({ key, label }) => (
+          <Chip
+            key={key}
+            testID={`tab-${key}`}
+            accessibilityRole="tab"
+            label={label}
+            selected={tab === key}
+            onPress={() => setTab(key)}
+          />
+        ))}
+      </View>
+
+      {/* Kept mounted on the other tabs, so an answer on its way from the AI is not lost. */}
+      <View style={tab !== 'transactions' && styles.away}>
+        {month === current && (
+          <View testID="total-today" style={styles.hero}>
+            <AppText variant="label" tone="text2">
+              Aaj ka kharch
+            </AppText>
+            <BigNumber
+              value={day?.expense}
+              format={money.show}
+              say={money.say}
+              tone="pink"
+            />
+          </View>
+        )}
+        <View style={styles.month}>
+          <Total testID="total-net" label="Bacha (kamai − kharch)" value={sums?.net} />
+        </View>
+
+        <AddByText
+          text={text}
+          onChangeText={setText}
+          onParsed={(entries, skipped) =>
+            setEditing({ drafts: entries.map(toDraft), source: 'ai', skipped })
+          }
+          onManual={() => setEditing({ drafts: [blankDraft(today)], source: 'manual', skipped: 0 })}
+        />
+      </View>
+
+      {tab !== 'transactions' && !rows && (list.isError ? loadFailed : <Skeleton testID="money-loading" />)}
+      {tab === 'categories' && rows && <CategoriesTab rows={rows} month={month} budgets={budgets.data} />}
+      {tab === 'trends' && rows && <TrendsTab rows={rows} month={month} today={today} />}
 
       {remove.isError && (
         <Banner>
@@ -109,7 +205,7 @@ export function MoneyScreen() {
   return (
     <Screen title="Kharcha">
       <SectionList
-        sections={rows ? groupByDay(rows) : []}
+        sections={tab === 'transactions' && monthRows ? groupByDay(monthRows) : []}
         keyExtractor={(row) => row.id}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
@@ -124,21 +220,13 @@ export function MoneyScreen() {
         }
         ListHeaderComponent={header}
         ListEmptyComponent={
-          rows ? (
-            <EmptyState mascot="happy" title="Abhi koi entry nahi hai." />
-          ) : list.isError ? (
+          tab !== 'transactions' ? undefined : rows ? (
             <EmptyState
-              mascot="sleepy"
-              title="Entries load nahi hui."
-              action={
-                <Button
-                  testID="money-retry"
-                  variant="ghost"
-                  label="Phir try karo"
-                  onPress={() => void list.refetch()}
-                />
-              }
+              mascot="happy"
+              title={month === current ? 'Abhi koi entry nahi hai.' : 'Is mahine koi entry nahi thi.'}
             />
+          ) : list.isError ? (
+            loadFailed
           ) : (
             <Skeleton testID="money-loading" />
           )
@@ -148,14 +236,7 @@ export function MoneyScreen() {
             <AppText variant="label" tone="text2">
               {section.day === today ? 'Today' : dayLabel(section.day, today)}
             </AppText>
-            <AppText variant="caption" tone="text2">
-              {[
-                section.expense > 0 ? `Spent ${formatINR(section.expense)}` : null,
-                section.income > 0 ? `Got ${formatINR(section.income)}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </AppText>
+            <DayTotals expense={section.expense} income={section.income} />
           </View>
         )}
         renderItem={({ item, index }) => (
@@ -178,23 +259,42 @@ function dayLabel(day: string, today: string): string {
   return day.slice(0, 4) === today.slice(0, 4) ? label.slice(0, -5) : label;
 }
 
-type TotalProps = { testID: string; label: string; value: number | undefined; tone: TextTone };
+type TotalProps = { testID: string; label: string; value: number | undefined };
 
-function Total({ testID, label, value, tone }: TotalProps) {
+function Total({ testID, label, value }: TotalProps) {
+  const money = useAmounts();
   return (
     <View testID={testID} style={styles.total}>
       <AppText variant="label" tone="text2" style={styles.fill}>
         {label}
       </AppText>
-      <BigNumber variant="amount" value={value} format={formatINR} tone={tone} />
+      <BigNumber variant="amount" value={value} format={money.show} say={money.say} tone="text" />
     </View>
+  );
+}
+
+/** What went out and came in on one day. */
+function DayTotals({ expense, income }: { expense: number; income: number }) {
+  const money = useAmounts();
+  const shown = [
+    expense > 0 ? `Spent ${money.show(expense)}` : null,
+    income > 0 ? `Got ${money.show(income)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <AppText variant="caption" tone="text2" accessibilityLabel={money.spoken(shown)}>
+      {shown}
+    </AppText>
   );
 }
 
 type EntryRowProps = { row: Transaction; onEdit: () => void; onDelete: () => void };
 
 function EntryRow({ row, onEdit, onDelete }: EntryRowProps) {
+  const money = useAmounts();
   const income = row.kind === 'income';
+  const amount = `${income ? '+' : '-'}${money.show(row.amount)}`;
   return (
     <Row
       testID={`edit-${row.id}`}
@@ -213,8 +313,8 @@ function EntryRow({ row, onEdit, onDelete }: EntryRowProps) {
           {row.category}
         </AppText>
       </View>
-      <AppText variant="amount" tone={income ? 'green' : 'pink'}>
-        {`${income ? '+' : '-'}${formatINR(row.amount)}`}
+      <AppText variant="amount" tone={income ? 'green' : 'pink'} accessibilityLabel={money.spoken(amount)}>
+        {amount}
       </AppText>
     </Row>
   );
@@ -223,7 +323,11 @@ function EntryRow({ row, onEdit, onDelete }: EntryRowProps) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingBottom: space.xl },
-  hero: { paddingHorizontal: space.xl, paddingTop: space.sm },
+  away: { display: 'none' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, padding: space.md },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl },
+  budgetError: { paddingTop: space.sm, gap: space.sm, alignItems: 'center' },
+  hero: { paddingHorizontal: space.xl, paddingTop: space.md },
   month: { paddingHorizontal: space.xl, paddingBottom: space.md },
   total: {
     flexDirection: 'row',

@@ -56,10 +56,17 @@ export const dayTint = {
   raat: { background: color.surface, accent: color.text2 },
 } as const;
 
-/** Charts on Home. */
+/** Charts on Home and Money. */
 export const chart = {
   /** The unfilled part of a ring: the ring's own colour, faint. Decoration only. */
   trackOpacity: 0.22,
+  /**
+   * The donut's slices and the category rings, in this order; neighbours are far apart in hue.
+   * Never gold or yellow: gold is what says a budget is over.
+   */
+  palette: [color.pink, color.blue, color.green, '#C3A6F5', '#E8906F', '#5CC8D0'],
+  /** The surface showing between two slices. */
+  sliceGap: 3,
 } as const;
 
 /** The soft gold glow: only behind the orb and the one main button showing. */
@@ -88,6 +95,13 @@ export const size = {
   /** A goal ring on Home, and the small one for today's tasks. */
   ring: { large: 124, small: 56 },
   ringStroke: { large: 10, small: 6 },
+  /** The Money screen's big spend ring and category donut. */
+  spendRing: { diameter: 216, stroke: 16 },
+  donut: { diameter: 200, stroke: 28 },
+  /** The colour key beside a name in the donut's legend. */
+  swatch: 14,
+  /** The six-month trend chart. */
+  trendChart: { height: 120, bar: 24, barMin: 4, barRadius: 4, baseline: 2 },
   /** The seven-day spending chart. */
   spendChart: { height: 72, bar: 18, barMin: 4, barRadius: 4, baseline: 2 },
   /** The robot on a Home card. */
