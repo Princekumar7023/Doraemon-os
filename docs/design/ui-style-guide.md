@@ -19,7 +19,7 @@ Style with `StyleSheet` and these tokens, not Tailwind classes.
 | `base`       | `#07080C` | the page, sheets, the splash                                       |
 | `surface`    | `#101218` | cards and the tab bar                                              |
 | `raised`     | `#161923` | inputs, chips, banners, toasts, your messages                      |
-| `border`     | `#262B38` | 1px decoration only: card edges, row lines                         |
+| `border`     | `#262B38` | decoration only: card edges, row lines, an empty progress track    |
 | `edge`       | `#666C80` | outline of a control (inputs, chips, quiet buttons)                |
 | `goldBorder` | `#8A6A2A` | the proposal card's outline                                        |
 | `text`       | `#F5F1E8` | text                                                               |

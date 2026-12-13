@@ -9,6 +9,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PlusIcon, TrashIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import { Mascot } from '@/components/ui/Mascot';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Tile } from '@/components/ui/Tile';
 import { formatINR } from '@/lib/dates';
 import { color, size } from '@/theme/theme';
@@ -141,5 +142,12 @@ describe('touch targets', () => {
     expect(StyleSheet.flatten(screen.getByTestId('field').props.style).borderColor).toBe(color.edge);
     await fireEvent(screen.getByTestId('field'), 'focus');
     expect(StyleSheet.flatten(screen.getByTestId('field').props.style).borderColor).toBe(color.gold);
+  });
+});
+
+describe('ProgressBar', () => {
+  it('has a track that shows on the page, so an empty bar is not invisible', async () => {
+    await render(<ProgressBar testID="bar" label="Paani" percent={0} tone="green" />);
+    expect(StyleSheet.flatten(screen.getByTestId('bar').props.style).backgroundColor).toBe(color.border);
   });
 });
