@@ -277,3 +277,25 @@ describe('note hooks', () => {
     expect(titles(result.current.list.data)).toEqual(['stays']);
   });
 });
+
+describe('the title of a captured note', () => {
+  it('skips generic headings and takes the first useful line', () => {
+    expect(noteFromText('Proposal Note\nDentist ko call karna\nshaam ko')).toEqual(
+      expect.objectContaining({ title: 'Dentist ko call karna', body: 'shaam ko' }),
+    );
+    expect(noteFromText('# Note:\n\n- milk\n- eggs')).toEqual(
+      expect.objectContaining({ title: 'milk', body: '- eggs' }),
+    );
+    expect(noteFromText('Note: gas cylinder book karo')).toEqual(
+      expect.objectContaining({ title: 'gas cylinder book karo', body: '' }),
+    );
+  });
+
+  it('keeps a note that is only a generic word, without calling it that', () => {
+    expect(noteFromText('notes')).toEqual(expect.objectContaining({ title: '', body: 'notes' }));
+  });
+
+  it('keeps real titles that merely contain the word', () => {
+    expect(noteFromText('Note on taxes')).toEqual(expect.objectContaining({ title: 'Note on taxes' }));
+  });
+});

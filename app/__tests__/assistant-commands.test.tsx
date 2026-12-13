@@ -7,6 +7,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import type { PropsWithChildren } from 'react';
 import { Alert, type AlertButton } from 'react-native';
 
+import { validateActions } from '@/features/assistant/actions';
 import { newChatCommand, noteCommand } from '@/features/assistant/commands';
 
 import AssistantRoute from '../app/(tabs)/assistant';
@@ -183,5 +184,20 @@ describe('on the screen', () => {
 
     await act(async () => buttons.find((button) => button.text === 'Nayi chat')?.onPress?.());
     expect(screen.queryByTestId('proposal')).toBeNull();
+  });
+});
+
+describe('the title of a note the model proposes', () => {
+  it('replaces a generic title with the first useful line', () => {
+    const [made] = validateActions(
+      [{ type: 'create_note', title: 'Proposal Note', body: 'Wifi password badalna hai\nrouter ke peeche' }],
+      '2026-12-14',
+    );
+    expect(made).toEqual({ type: 'create_note', title: 'Wifi password badalna hai', body: 'router ke peeche' });
+  });
+
+  it('keeps a title that says something', () => {
+    const [made] = validateActions([{ type: 'create_note', title: 'Grocery', body: 'milk' }], '2026-12-14');
+    expect(made).toEqual({ type: 'create_note', title: 'Grocery', body: 'milk' });
   });
 });

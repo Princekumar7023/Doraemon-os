@@ -1,6 +1,6 @@
 /** The briefing and learning card without their pictures: what goes in, what comes out, the cache. */
 import { getOrCreateDaily, latestDaily } from '@/features/daily/cache';
-import { briefingInput, isQuiet, spendWord, usualDaily } from '@/features/daily/logic';
+import { briefingInput, isQuiet, looksJunk, sentenceCase, spendWord, usualDaily } from '@/features/daily/logic';
 import { nextLearnPayload, RECENT_TITLES } from '@/features/daily/learn';
 import { validateBriefing, validateLearnPayload, validateLearningCard } from '@/features/daily/validators';
 import type { Transaction } from '@/features/money/logic';
@@ -150,5 +150,22 @@ describe('what the briefing is told', () => {
     // A task for another day is not something for today.
     const later = briefingInput({ ...nothing, goals, budgetUsed: null, tasks: [task('x', '2026-12-30T05:00:00Z')] });
     expect(isQuiet(later)).toBe(true);
+  });
+});
+
+describe('words on the daily cards', () => {
+  it('puts a Title Case heading in sentence case and leaves the rest', () => {
+    expect(sentenceCase('Compound Interest Ki Taakat')).toBe('Compound interest ki taakat');
+    expect(sentenceCase('UPI Se Paisa: Safe Kaise Rahein')).toBe('UPI se paisa: Safe kaise rahein');
+    expect(sentenceCase('Money Habits in India')).toBe('Money habits in India');
+    expect(sentenceCase('Paise ka 50-30-20 rule')).toBe('Paise ka 50-30-20 rule');
+    expect(sentenceCase('Why India matters')).toBe('Why India matters');
+  });
+
+  it('spots titles that are only try-outs', () => {
+    for (const junk of ['test', 'Test 2', 'asdfgh', 'aaaa', 'xyz', 'hi', '12']) expect(looksJunk(junk)).toBe(true);
+    for (const real of ['Gym', 'DBMS revision', 'Bank jana', 'Test series dena hai', 'बिल भरना']) {
+      expect(looksJunk(real)).toBe(false);
+    }
   });
 });

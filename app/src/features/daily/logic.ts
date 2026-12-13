@@ -42,6 +42,50 @@ function topCategory(rows: Transaction[]): string | undefined {
   return [...spent].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+const PROPER = new Set(
+  ('India Indian Hindi English Android Google Delhi Mumbai Bharat Rupee Rupees January February March April May June ' +
+    'July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday').split(' '),
+);
+// Words that a Title Case title may leave small.
+const MINOR = new Set('a an the of in on to for and or vs ka ki ke ko se aur hai par mein'.split(' '));
+const PLAIN_CAPITAL = /^[A-Z][a-z'’-]*$/;
+const bare = (word: string) => word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9'’]+$/g, '');
+
+/**
+ * A Title Case heading in sentence case; anything else as it came. Acronyms (UPI), mixed words
+ * (iPhone), common proper names and the first word of a sentence keep their capitals.
+ */
+export function sentenceCase(title: string): string {
+  const words = title.split(' ');
+  const rest = words
+    .slice(1)
+    .map(bare)
+    .filter((word) => /^[A-Za-z]/.test(word) && !MINOR.has(word.toLowerCase()));
+  if (rest.length === 0 || !rest.every((word) => /^[A-Z]/.test(word))) return title;
+  return words
+    .map((word, index) => {
+      const plain = bare(word);
+      const starts = index === 0 || /[.:?!–—]$/.test(words[index - 1]);
+      return starts || !PLAIN_CAPITAL.test(plain) || PROPER.has(plain) ? word : word.toLowerCase();
+    })
+    .join(' ');
+}
+
+const KEYBOARD_MASH = /asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|zxcv|xcvb/i;
+const TEST_WORDS = /^(?:test(?:ing)?|abc+|xyz|demo|sample|temp|untitled|hello|hi)[\s\d.!?-]*$/i;
+
+/** A title that looks like a try-out or random typing: not worth talking about. */
+export function looksJunk(title: string): boolean {
+  const letters = title.replace(/[^A-Za-z\u0900-\u097F]/g, '');
+  return (
+    letters.length < 3 ||
+    /(.)\1{3,}/i.test(title) ||
+    /^(.)\1+$/i.test(letters) ||
+    TEST_WORDS.test(title.trim()) ||
+    KEYBOARD_MASH.test(letters)
+  );
+}
+
 type Facts = {
   tasks: Task[];
   transactions: Transaction[];
@@ -56,8 +100,10 @@ type Facts = {
 
 export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part }: Facts) {
   const home = homeTasks(tasks, today);
+  const named = home.open.filter((entry) => !looksJunk(entry.task.title));
+  const unnamed = home.open.length - named.length;
   const titles = (late: boolean) =>
-    home.open
+    named
       .filter((entry) => entry.overdue === late)
       .slice(0, TITLES_MAX)
       .map((entry) => cut(entry.task.title, TITLE_CHARS));
@@ -69,7 +115,13 @@ export function briefingInput({ tasks, transactions, water, meals, goals, budget
   return {
     today,
     partOfDay: part,
-    tasks: { today: titles(false), overdue: titles(true), doneToday: home.done },
+    tasks: {
+      today: titles(false),
+      overdue: titles(true),
+      doneToday: home.done,
+      // Open tasks whose titles are not worth sending.
+      ...(unnamed > 0 && { unnamed }),
+    },
     money: {
       yesterdaySpent,
       yesterdayAgainstUsual: spendWord(yesterdaySpent, usualDaily(transactions, today)),
@@ -88,7 +140,7 @@ export type BriefingInput = ReturnType<typeof briefingInput>;
 /** Nothing to say anything about: no AI call is spent on it. */
 export function isQuiet({ tasks, money, water, calories }: BriefingInput): boolean {
   return (
-    tasks.today.length + tasks.overdue.length + tasks.doneToday === 0 &&
+    tasks.today.length + tasks.overdue.length + tasks.doneToday + (tasks.unnamed ?? 0) === 0 &&
     money.yesterdaySpent === 0 &&
     money.monthSpent === 0 &&
     water.drunkMl === 0 &&

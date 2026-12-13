@@ -45,17 +45,42 @@ export function cleanDraft(draft: NoteDraft, folders: readonly string[]): NoteDr
   };
 }
 
-/** A quick capture: the first line is the title, the rest is the body. Null if blank. */
+// Words that name the thing and say nothing about it: "Note", "Proposal Note", "Mera note 2".
+const GENERIC =
+  /^(?:(?:my|new|naya|nayi|quick|proposal|proposed|untitled|mera|meri|ek) )*(?:note|notes|proposal|untitled|title|memo|no title)(?: \d+)?$/;
+
+/** True when a line cannot serve as a title: nothing but punctuation, or a generic word. */
+export function isGenericTitle(text: string): boolean {
+  const bare = text.toLowerCase().replace(/[\s:;.,!?\-–—_#*•()[\]{}"'`|~<>=+/\\]+/g, ' ').trim();
+  return bare === '' || GENERIC.test(bare);
+}
+
+/** A line without list marks and labels such as "Note:", as it would read in a title. */
+export function usefulLine(line: string): string {
+  return line
+    .trim()
+    .replace(/^(?:(?:#{1,6}|[-*•–—>])\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)+/, '')
+    .replace(/^(?:(?:new|quick|proposal|my) )?(?:notes?|title)\s*[:\-–—]\s+/i, '')
+    .trim();
+}
+
+/**
+ * A quick capture: the first useful line is the title, what follows is the body. Generic lines
+ * above it are only headings and are left out. Null if blank.
+ */
 export function noteFromText(text: string): NoteDraft | null {
   // Blank lines before and after go, but the indentation of the lines that stay is kept.
   const kept = text.replace(/\r\n?/g, '\n').replace(/^\s*\n/, '').trimEnd();
   if (kept === '') return null;
 
-  const [first, ...rest] = kept.split('\n');
-  const title = first.trim();
-  // A first line too long to be a title stays whole in the body, so nothing is lost.
+  const lines = kept.split('\n');
+  const at = lines.findIndex((line) => !isGenericTitle(usefulLine(line)));
+  if (at === -1) return { title: '', body: kept.trim(), folder: DEFAULT_FOLDER };
+
+  const title = usefulLine(lines[at]);
+  // A line too long to be a title stays whole in the body, so nothing is lost.
   const body =
-    title.length > TITLE_MAX ? kept.trim() : rest.join('\n').replace(/^\s*\n/, '');
+    title.length > TITLE_MAX ? kept.trim() : lines.slice(at + 1).join('\n').replace(/^\s*\n/, '');
   return { title: cut(title, TITLE_MAX), body, folder: DEFAULT_FOLDER };
 }
 

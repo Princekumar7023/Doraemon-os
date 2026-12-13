@@ -167,6 +167,8 @@ export const family = {
 export const type = {
   hero: { fontSize: 48, lineHeight: 62, family: family.display, weight: '700' },
   title: { fontSize: 32, lineHeight: 44, family: family.display, weight: '700' },
+  /** The learning card's title: the title size, set tighter. */
+  cardTitle: { fontSize: 32, lineHeight: 38, family: family.display, weight: '700' },
   heading: { fontSize: 22, lineHeight: 32, family: family.display, weight: '700' },
   amount: { fontSize: 22, lineHeight: 30, family: family.display, weight: '700' },
   body: { fontSize: 16, lineHeight: 24, family: family.body, weight: '400' },

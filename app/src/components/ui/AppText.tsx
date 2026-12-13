@@ -10,7 +10,7 @@ type Props = TextProps & { variant?: TextVariant; tone?: TextTone };
 /** All text in the app, so that size, face and colour always come from the theme. */
 export function AppText({ variant = 'body', tone = 'text', style, ...props }: Props) {
   const font = useTextStyle(variant);
-  const large = variant === 'hero' || variant === 'title';
+  const large = variant === 'hero' || variant === 'title' || variant === 'cardTitle';
   return (
     <Text
       maxFontSizeMultiplier={large ? maxFontScale.display : undefined}

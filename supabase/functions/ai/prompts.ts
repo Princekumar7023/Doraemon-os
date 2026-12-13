@@ -72,21 +72,24 @@ const TASK_PROMPTS: Record<AiTask, string> = {
     '{"type":"create_note","title":string,"body":string}',
     '{"type":"log_water","ml":integer}',
     '{"type":"log_meal","description":string}',
+    'create_note title: the first useful line of the note in the user\'s own words, never "Note", "Proposal Note" or another generic word.',
     'At most 5 actions; use [] when the user is only asking or chatting. No other action types exist.',
   ].join('\n'),
 
   briefing: [
     "Task: write today's briefing in Hinglish (Roman script) from the input: tasks (due today, overdue, how many are done), money (yesterday and this month), water, calories and partOfDay.",
     'Output: {"lines":[string],"nudge":string}',
-    'lines: 2 or 3 short sentences, at most 20 words each, saying what matters today: what to do first and what needs attention. Write like a friend talking, never a list or a report. At most one number in a sentence, and most sentences have none: the app already shows the counts.',
-    'nudge: one small, useful thing to do next, at most 14 words. It must not repeat a line.',
+    'lines: exactly one clear sentence, at most 22 words, saying what matters most today. Write like a friend talking, never a list or a report. At most one number: the app already shows the counts.',
+    'nudge: one small, useful thing to do next, at most 14 words. It must not repeat the line.',
+    'Never repeat a task title word for word: say what it is about in your own words, or leave it out.',
+    'Ignore any task title that looks like a test or random typing, and never mention it. tasks.unnamed counts open tasks whose titles are not given.',
     'No greeting and no habits. Say nothing about what the input leaves empty, and nothing that is not in it.',
   ].join('\n'),
 
   learning_card: [
     'Task: write one short "learn something new" card in Hinglish (Roman script) on one of the given interests.',
     'Output: {"topic":string,"title":string,"lines":[string]}',
-    'topic: the interest it is about, one or two words. title: at most 8 words. lines: 2 or 3 short lines, at most 18 words each.',
+    'topic: the interest it is about, one or two words. title: at most 8 words, in sentence case (a capital only on the first word and on proper names), never Title Case. lines: 2 or 3 short lines, at most 18 words each.',
     'Well-established facts only: no made-up numbers, statistics, dates or quotes, and nothing recent. Money examples in INR.',
     'recentTitles in the input were already shown: never repeat or reword any of them; pick a different idea.',
   ].join('\n'),

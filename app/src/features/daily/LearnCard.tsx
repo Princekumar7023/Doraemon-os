@@ -21,6 +21,7 @@ import { useToday } from '@/lib/useToday';
 import { color, motion, radius, size, space, stroke, tile } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
+import { sentenceCase } from './logic';
 import { cardStyle, Problem, problemText, Shimmer } from './parts';
 import { useLearnCard } from './queries';
 import type { LearnCard as Card } from './validators';
@@ -128,8 +129,8 @@ function Words({ card }: { card: Card }) {
           <AppText variant="label">{card.topic}</AppText>
         </View>
       </View>
-      <AppText variant="title" accessibilityRole="header">
-        {card.title}
+      <AppText variant="cardTitle" accessibilityRole="header">
+        {sentenceCase(card.title)}
       </AppText>
       {card.lines.map((line, index) => (
         <AppText key={`${index} ${line}`}>{line}</AppText>

@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { cleanDescription, MAX_MEAL_CALORIES } from '@/features/health/validators';
 import type { SavedItem } from '@/features/health/meal';
 import { validateParsedEntries, type Kind } from '@/features/money/validators';
-import { cut, DEFAULT_FOLDER } from '@/features/notes/logic';
+import { cut, DEFAULT_FOLDER, isGenericTitle, noteFromText, usefulLine } from '@/features/notes/logic';
 import { istDayRange, todayIST } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -126,12 +126,25 @@ export function validateAction(raw: unknown, today: string): ProposedAction | nu
   }
 }
 
+/**
+ * A note from the model called "Proposal Note" or the like takes its title from the note's first
+ * useful line instead. Not applied to what Prince types into the preview.
+ */
+function titled(raw: unknown): unknown {
+  const note = raw as { type?: unknown; title?: unknown; body?: unknown } | null;
+  if (note?.type !== 'create_note') return raw;
+  const title = typeof note.title === 'string' ? note.title : '';
+  if (!isGenericTitle(usefulLine(title))) return raw;
+  const made = noteFromText(cleanText(note.body, NOTE_BODY_MAX));
+  return { type: note.type, title: made?.title ?? '', body: made?.body ?? '' };
+}
+
 /** The model's `actions`: invalid ones are dropped, and at most MAX_ACTIONS are kept. */
 export function validateActions(raw: unknown, today: string): ProposedAction[] {
   if (!Array.isArray(raw)) return [];
   const kept: ProposedAction[] = [];
   for (const item of raw) {
-    const action = validateAction(item, today);
+    const action = validateAction(titled(item), today);
     if (action) kept.push(action);
     if (kept.length === MAX_ACTIONS) break;
   }

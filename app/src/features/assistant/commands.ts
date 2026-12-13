@@ -3,7 +3,7 @@
  * The model used to make a task out of "Note: ..." and to say a new chat had started; neither is
  * left to it now.
  */
-import { cut } from '@/features/notes/logic';
+import { cut, isGenericTitle, usefulLine } from '@/features/notes/logic';
 
 import { TITLE_MAX, validateAction, type ProposedAction } from './actions';
 
@@ -34,8 +34,10 @@ export function noteCommand(message: string): { body: string } | null {
 /** The proposal for a note command; null when there is nothing to note. */
 export function noteProposal(body: string, today: string): ProposedAction | null {
   const short = body.length <= SHORT_NOTE && !body.includes('\n');
-  const title = short ? body : cut(body.split('\n')[0].trim(), Math.min(SHORT_NOTE, TITLE_MAX));
-  return validateAction({ type: 'create_note', title, body: short ? '' : body }, today);
+  const first = body.split('\n').map(usefulLine).find((line) => !isGenericTitle(line)) ?? '';
+  const title = cut(first, Math.min(SHORT_NOTE, TITLE_MAX));
+  // A short note is all in its title; without a title it must stay in the body.
+  return validateAction({ type: 'create_note', title, body: short && title ? '' : body }, today);
 }
 
 const NEW_CHAT =
