@@ -78,23 +78,31 @@ async function save({ user_id: _owner, ...row }: PendingSession) {
   return error;
 }
 
+// Saving has a queue of its own: offline a request can take long, and reading or changing the
+// timer must never wait for it.
+let sending: Promise<unknown> = Promise.resolve();
+
 /** Saves this user's waiting sessions; what cannot be saved now waits. Returns how many went. */
 export function flush(userId: string): Promise<number> {
-  return inOrder(async () => {
+  const run = sending.then(async () => {
     let saved = 0;
-    for (const session of await readPending()) {
+    for (const session of await inOrder(readPending)) {
       if (session.user_id !== userId) continue;
       try {
         if (await save(session)) continue;
       } catch {
         continue;
       }
-      await writePending((await readPending()).filter((other) => other.id !== session.id));
+      await inOrder(async () =>
+        writePending((await readPending()).filter((other) => other.id !== session.id)),
+      );
       saved += 1;
     }
     if (saved > 0) emit();
     return saved;
   });
+  sending = run.catch(() => {});
+  return run;
 }
 
 /** On sign-out. */

@@ -23,6 +23,8 @@ import { __notifications } from '../__mocks__/expo-notifications';
 type Row = Record<string, unknown>;
 const mockRows: Row[] = [];
 let mockError: { message: string; code?: string } | null = null;
+/** A save that never answers, as on a dead connection. */
+let mockHang = false;
 jest.mock('@/lib/supabase', () => ({
   supabase: {
     from: (name: string) => {
@@ -30,6 +32,7 @@ jest.mock('@/lib/supabase', () => ({
       const run = () => {
         if (name === 'tasks') return { data: [], error: null };
         if (mockError) return { data: null, error: mockError };
+        if (payload && mockHang) return new Promise<never>(() => {});
         if (!payload) return { data: [...mockRows], error: null };
         if (!mockRows.some((row) => row.id === payload!.id)) mockRows.push(payload);
         return { data: null, error: null };
@@ -81,6 +84,7 @@ const clock = () => screen.getByTestId('focus-clock').props.children;
 beforeEach(async () => {
   mockRows.length = 0;
   mockError = null;
+  mockHang = false;
   mockAwake.mockClear();
   mockSleep.mockClear();
   await AsyncStorage.clear();
@@ -230,5 +234,19 @@ describe('the screen', () => {
     expect(mockRows).toHaveLength(0);
     expect(__notifications.ids()).toEqual([]);
     alert.mockRestore();
+  });
+});
+
+// Last in the file: the save it leaves hanging holds up every later one.
+describe('a save that hangs', () => {
+  it('lets the timer be read and changed while a save hangs', async () => {
+    mockHang = true;
+    await saveTimer({ ...timer(), id: 'stuck' });
+    jest.setSystemTime(NOW.getTime() + 60 * MINUTE);
+    await settle();
+    void flush('me');
+    await jest.advanceTimersByTimeAsync(0);
+    await saveTimer(timer());
+    expect(await loadTimer()).toMatchObject({ id: 's1' });
   });
 });

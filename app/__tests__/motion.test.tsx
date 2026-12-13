@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { BigNumber } from '@/components/ui/BigNumber';
 import { SavedMark } from '@/features/assistant/ActionPreview';
 import { Orb } from '@/features/assistant/Orb';
+import { Celebration } from '@/features/habits/Celebration';
 import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
 import { Ring, SpendBars } from '@/features/home/charts';
@@ -246,7 +247,23 @@ describe('the briefing and learning cards with motion on', () => {
     expect(screen.getByText('ek line')).toBeVisible();
   });
 
-  it('has Home’s six tiles all in within 300 ms', () => {
-    expect(5 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
+  it('has Home’s seven tiles all in within 300 ms', () => {
+    expect(6 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('the habit celebration with motion on', () => {
+  const shown = () => screen.queryByTestId('celebration', { includeHiddenElements: true });
+
+  it('bursts once for a new run, for one second', async () => {
+    await render(<Celebration run={0} />);
+    expect(shown()).toBeNull();
+
+    await screen.rerender(<Celebration run={1} />);
+    expect(shown()).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(motion.celebrateMs));
+    expect(shown()).toBeNull();
+    await screen.rerender(<Celebration run={1} />);
+    expect(shown()).toBeNull();
   });
 });

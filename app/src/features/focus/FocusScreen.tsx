@@ -9,6 +9,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PauseIcon, PlayIcon, StopIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
+import { Mascot } from '@/components/ui/Mascot';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Bar, Ring } from '@/features/home/charts';
@@ -175,7 +176,7 @@ function TimerCard() {
 
       {waiting > 0 && (
         <AppText testID="focus-waiting" variant="caption" tone="text2" style={styles.center}>
-          {`${waiting} session abhi save nahi hua. Internet aate hi ho jayega.`}
+          {`${waiting} session save hona baaki hai. Net ho to apne aap ho jayega.`}
         </AppText>
       )}
     </View>
@@ -243,9 +244,12 @@ function History() {
         })}
       </View>
       {sessions.data.length === 0 && (
-        <AppText variant="label" tone="text2">
-          Pichhle 7 din mein koi session nahi. Pehla 25 minute aaj karo.
-        </AppText>
+        <View style={styles.none}>
+          <Mascot mood="happy" size={size.mascotCard} />
+          <AppText variant="label" tone="text2" style={styles.fill}>
+            Pichhle 7 din mein koi session nahi. Pehla 25 minute aaj karo.
+          </AppText>
+        </View>
       )}
     </View>
   );
@@ -262,6 +266,8 @@ const styles = StyleSheet.create({
   },
   history: { backgroundColor: color.surface, borderRadius: radius.card, padding: space.xl, gap: space.md },
   center: { textAlign: 'center' },
+  none: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  fill: { flex: 1 },
   stretch: { alignSelf: 'stretch', gap: space.sm },
   buttons: { alignSelf: 'stretch', flexDirection: 'row', gap: space.sm },
   wide: { flex: 1 },
