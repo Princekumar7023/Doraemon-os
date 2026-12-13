@@ -360,9 +360,9 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [x] **Step 2: Implement** the screen and a quick-capture button (Task 7).
 - [x] **Step 3: Verify:** `npm test` → PASS.
 - [x] **Step 4: Commit** `feat(home): core home screen`
-- [ ] **Phone check** (Prince).
+- [x] **Phone check** (Prince). Passed on the device on 2026-12-13.
 
-- **Done as built (Prince's Task 10 run rules added to the above):** `npx jest --maxWorkers=4` (1007), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. No table, migration, dependency, Edge Function or prompt change, and no AI call on Home. Not yet seen on a device. Home has a greeting with today's date; today's and overdue open tasks (overdue means due on an earlier India day) with a done/total ring; today's and this month's spending with a seven-day chart; water and calorie rings; the latest two notes; and the "+". The tests run against in-memory tables, not mocked hooks. There is a fourth card, `NotesCard`, and `charts.tsx`, `logic.ts` and `TileEnter.tsx`. Under the splash the tiles only rise, never fade, so a cold start stays fully visible.
+- **Done as built (Prince's Task 10 run rules added to the above):** `npx jest --maxWorkers=4` (1007), typecheck, `npx expo-doctor` (20/20) and the Android bundle pass. No table, migration, dependency, Edge Function or prompt change, and no AI call on Home. Home has a greeting with today's date; today's and overdue open tasks (overdue means due on an earlier India day) with a done/total ring; today's and this month's spending with a seven-day chart; water and calorie rings; the latest two notes; and the "+". The tests run against in-memory tables, not mocked hooks. There is a fourth card, `NotesCard`, and `charts.tsx`, `logic.ts` and `TileEnter.tsx`. Under the splash the tiles only rise, never fade, so a cold start stays fully visible.
 - **Fixed in the same run:** `formatINR` shows paise only when there are some; Notes has no "New note" button (the "+" saves into the folder being viewed, and the folder is changed by opening the note); the empty progress track is lighter; rows press with a flat tint (no Android ripple); the unselected Assistant tab shows the whole head.
 
 ---
