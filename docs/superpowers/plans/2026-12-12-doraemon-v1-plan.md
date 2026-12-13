@@ -16,7 +16,7 @@
 
 This order replaces any order suggested by task numbers: they are labels only.
 
-- **(a) AI bundle:** briefing and learning card (Task 15), the two assistant fixes (Task 15: "Note: ..." must create a note, not a task; typing "New chat" must not claim a new chat started), web search with Tavily (no task section yet; its key is a Supabase secret, never in the app).
+- **(a) AI bundle:** briefing and learning card (Task 15), the two assistant fixes (Task 15: "Note: ..." must create a note, not a task; typing "New chat" must not claim a new chat started), web search with Tavily (Task 15b; its key is a Supabase secret, never in the app).
 - **(b) Notes, Tasks, Habits and Focus pack:** habits and focus (Task 14); the Notes and Tasks additions have no task section yet.
 - **(c) Money pack** (no task section yet): bills and due reminders, accounts, tags, split, merchants, category sparkline.
 - **(d) Integrations:** News (Task 16), Gmail and Calendar (Task 17).
@@ -457,18 +457,50 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 ### Task 15: Daily briefing, learning card and two assistant fixes
 
+**Claude Code run: Model: Sonnet 5.5 · High** (updated 2026-12-14 to match Prince's prompt)
+
+**Files:** Create `app/src/features/daily/{cache,validators,logic,queries}.ts`, `{BriefingCard,LearnCard,LearnScreen}.tsx`, `app/src/features/assistant/commands.ts`, `supabase/functions/ai/learning.ts`; modify Home, Settings, `ReminderSync`, `AssistantScreen`, `prompts.ts`; `app/app/more/learn.tsx` shows the learning card. Tests: `app/__tests__/{daily,daily-cards,assistant-commands}.test.ts(x)`, Deno tests beside the function.
+
+**Daily briefing:**
+- Inputs: today's and overdue tasks (titles), yesterday's and this month's money, water and calories. No habits.
+- Output `{ lines: string[] (1-3 short sentences), nudge: string }`: what matters today plus one useful nudge, never a list of raw numbers.
+- Cached for the IST day in `daily_cache`; a refresh button forces a new one. A day with no tasks, money, water or food makes no AI call and shows a friendly empty card.
+- Home hero card: day-part header and icon; three chips with mini rings (tasks left, spent today against usual, water) that open their screens; lines fade in one by one; a gold nudge; shimmer skeleton; error (mascot, "Dobara try karo"), offline and empty states.
+- Settings loses "Briefing card abhi aana baaki hai"; tapping the briefing reminder opens Home.
+
+**Learning card:**
+- Output `{ topic, title, lines: string[] (2-3) }` from `user_settings.interests` and the last 7 titles (kept in the cached payload). The function asks once more if a title repeats, then fails (quota refunded).
+- One per day, "Aur ek" makes another within the daily AI quota. Teal tile with a Phosphor icon, topic chip, Rozha One title, "din ka card" label; old card slides out left, new one in from the right.
+
+**Assistant fixes (committed on their own, both handled in the app with no AI call):**
+- "Note: ...", "note karo ...", "yaad rakhna ..." (and Hinglish variants) propose a `create_note` from the user's own words.
+- "New chat" / "naya chat" typed alone runs the real "Nayi chat" action (which asks first if a proposal is open).
+
+- [ ] **Step 1: Write failing tests:** note and new-chat commands with Hinglish variants and near misses; `getOrCreateDaily` calls `generate` once per kind and day, `force: true` calls it again; validators reject wrong shapes; the cards' states; the repeated-title retry (Deno).
+- [ ] **Step 2: Implement.** AI failure on a card leaves the rest of Home working.
+- [ ] **Step 3: Verify:** `npm test`, `npm run typecheck`, `deno test supabase/functions` → PASS. A prompt change needs `supabase functions deploy ai`.
+- [ ] **Step 4: Commit** per logical part.
+
+---
+
+### Task 15b: Web search
+
 **Claude Code run: Model: Sonnet 5.5 · High**
 
-**Files:** Create `app/src/features/daily/{cache.ts,validators.ts,BriefingCard.tsx,LearnCard.tsx}`, `app/app/more/learn.tsx`; modify Home to show both cards; test `app/__tests__/daily.test.ts`. For the assistant fixes: `supabase/functions/ai/prompts.ts`, `app/src/features/assistant/`.
+**Files:** Create `supabase/functions/_shared/tavily.ts`, `supabase/functions/ai/web.ts` (with Deno tests), `supabase/migrations/20261214000001_search_quota.sql`, `supabase/tests/06_search_quota.test.sql`, `app/src/features/assistant/{web.ts,WebAnswerCard.tsx}`, `app/__tests__/assistant-web.test.tsx`; modify the AI handler, prompts and `AssistantScreen`.
 
-**Interfaces:** `getOrCreateDaily<T>(kind: 'briefing'|'learning_card', day: string, generate: () => Promise<T>, opts?: { force?: boolean }): Promise<T>` (reads `daily_cache`; on miss or `force` calls `generate` once and upserts); `validateBriefing(raw): { greeting: string; priorities: string[]; summary: string } | null` (at most 3 priorities, strings only); `validateLearningCard(raw): { title: string; body: string; tryIt: string } | null`. Briefing input: today's open tasks, yesterday's spend by category, water and calorie progress, today's meetings (empty until Task 17), `today`. Learning input: `user_settings.interests`, `today`, and the last 7 titles to avoid repeats.
+**Flow:**
+1. The `assistant` task answers with `live: true` only when the question needs live facts (score, news, price, weather, current facts). The app ignores it for questions about the user's own tasks, money, notes or water.
+2. The app then shows "Web par dekh raha hoon..." and calls the `web_search` task with `{ question, today }` only: the question is the current message, at most 200 characters. No notes, tasks, money or chat history.
+3. The function counts the search (900 a month, IST months, in the database), asks Tavily (8 second timeout), and has Groq answer from the results alone. It returns `{ status: 'ok'|'capped'|'failed', answer, sources: [{ name, url }] }`; source names and links come from Tavily's URLs, never from the model.
+4. Web text can never create or change an action: the web answer carries none, and later turns see only "(web se jawab diya)" in its place.
+5. Over the cap: answer without search and say so. Tavily or the answer fails: refund both counts and say honestly that search failed.
+6. The answer is its own card: "Web se" label, text, tappable source chips (48dp).
 
-**Assistant fixes (same task, committed on their own):** a message like "Note: ..." must become a `create_note` proposal, not a task; typing "New chat" must not make the reply claim a new chat has started (only the "Nayi chat" button clears the chat). Write failing tests for both first; a prompt change needs `supabase functions deploy ai`.
-
-- [ ] **Step 1: Write failing tests:** a second `getOrCreateDaily` call for the same kind and day does not call `generate`; `force: true` does; `validateBriefing` with 5 priorities returns 3; with `priorities: 'x'` returns `null`; `validateLearningCard({title:'a'})` is `null`.
-- [ ] **Step 2: Implement** cards with a "Refresh" button; when AI fails, the card shows a quiet "Unavailable right now" and the rest of Home is unaffected.
-- [ ] **Step 3: Verify:** `npm test` → PASS.
-- [ ] **Step 4: Commit** `feat(daily): cached AI briefing and learning card`
+- [ ] **Step 1: Write failing tests** (Deno: adapter, timeout, query length, cap, refunds; pgTAP: cap and RLS; Jest: what is sent, card states, no actions from the web).
+- [ ] **Step 2: Implement.** Secret `TAVILY_API_KEY` is read only with `Deno.env` in the function.
+- [ ] **Step 3: Verify:** tests pass; `npx supabase db push --dry-run --remote` lists only the new migration. Prince pushes the migration, then deploys `ai`.
+- [ ] **Step 4: Commit** per logical part.
 
 ---
 
