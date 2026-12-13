@@ -1,6 +1,5 @@
-import { uuid } from 'expo';
-import { useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Banner } from '@/components/ui/Banner';
 import { Chip } from '@/components/ui/Chip';
@@ -20,37 +19,30 @@ import { closeUnlessDirty, NoteSheet } from './NoteSheet';
 import { useSaveNote } from './queries';
 
 type Props = {
-  /** null for a new note. */
-  note: Note | null;
-  /** The folder a new note starts in. */
-  initialFolder: string;
+  note: Note;
   folders: string[];
   onClose: () => void;
 };
 
-export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
+export function NoteEditor({ note, folders, onClose }: Props) {
   const save = useSaveNote();
-  const [id] = useState(() => note?.id ?? uuid.v4());
-  const [title, setTitle] = useState(note?.title ?? '');
-  const [body, setBody] = useState(note?.body ?? '');
-  const [folder, setFolder] = useState(note?.folder ?? initialFolder);
-  const titleInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const [title, setTitle] = useState(note.title);
+  const [body, setBody] = useState(note.body);
+  const [folder, setFolder] = useState(note.folder);
   // Set before React re-renders, so a second tap on Save is ignored.
   const saving = useRef(false);
 
   const draft = { title, body, folder };
   const problem = noteProblem(draft);
-  const dirty = note
-    ? title !== note.title || body !== note.body || folder !== note.folder
-    : title.trim() !== '' || body.trim() !== '';
+  const dirty = title !== note.title || body !== note.body || folder !== note.folder;
   const canSave = problem === null && !save.isPending;
 
   const submit = () => {
     if (!canSave || saving.current) return;
-    if (note && !dirty) return onClose();
+    if (!dirty) return onClose();
     saving.current = true;
     save.mutate(
-      { id, ...cleanDraft(draft, folders) },
+      { id: note.id, ...cleanDraft(draft, folders) },
       {
         onSuccess: onClose,
         onError: () => {
@@ -63,15 +55,11 @@ export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
   return (
     <NoteSheet
       testIDs={{ sheet: 'note-editor', save: 'save-note', cancel: 'cancel-note' }}
-      title={note ? 'Edit note' : 'New note'}
+      title="Edit note"
       canSave={canSave}
       saving={save.isPending}
       onSave={submit}
-      onCancel={() => closeUnlessDirty(dirty, onClose)}
-      // autoFocus does not open the keyboard inside an Android Modal.
-      onShow={() => {
-        if (!note) setTimeout(() => titleInput.current?.focus(), 100);
-      }}>
+      onCancel={() => closeUnlessDirty(dirty, onClose)}>
       {save.isError && (
         <Banner testID="note-error">
           {failureText(
@@ -82,13 +70,12 @@ export function NoteEditor({ note, initialFolder, folders, onClose }: Props) {
         </Banner>
       )}
       {problem === 'too-long' && <Banner>{tooLongMessage(body.length)}</Banner>}
-      {problem === 'empty' && note && (
+      {problem === 'empty' && (
         <Banner tone="warning">Note mein title ya kuch text chahiye.</Banner>
       )}
 
       <View style={styles.fields}>
         <Input
-          ref={titleInput}
           testID="note-title"
           accessibilityLabel="Title"
           variant="heading"

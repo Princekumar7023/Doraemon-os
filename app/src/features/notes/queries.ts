@@ -66,10 +66,14 @@ async function saveNote({ id, ...draft }: NoteInput): Promise<Note> {
   return data as Note;
 }
 
-/** Saves text into Inbox, its first line as the title. Blank text saves nothing. */
-export async function quickCapture(text: string, id: string = uuid.v4()): Promise<Note | null> {
+/** Saves text, its first line as the title, into Inbox unless told otherwise. Blank saves nothing. */
+export async function quickCapture(
+  text: string,
+  id: string = uuid.v4(),
+  folder?: string,
+): Promise<Note | null> {
   const draft = noteFromText(text);
-  return draft && saveNote({ id, ...draft });
+  return draft && saveNote({ id, ...draft, ...(folder && { folder }) });
 }
 
 /** Changes the cached list, if it has been loaded. */
@@ -102,7 +106,9 @@ export function useSaveNote() {
 }
 
 export function useQuickCapture() {
-  return useNoteWrite(({ text, id }: { text: string; id: string }) => quickCapture(text, id));
+  return useNoteWrite(({ text, id, folder }: { text: string; id: string; folder?: string }) =>
+    quickCapture(text, id, folder),
+  );
 }
 
 /** Soft delete: the row stays in the database with `deleted_at` set. */

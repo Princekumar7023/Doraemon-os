@@ -178,9 +178,22 @@ describe('list', () => {
 });
 
 describe('editor', () => {
-  it('creates a note in a new folder', async () => {
+  /** Opens a saved note: notes are added with the "+" button and filled out here. */
+  const openNote = async (note: Parameters<typeof mockTable.add>[0] = { id: 'a', title: 'first' }) => {
+    mockTable.add({ updated_at: '2026-01-01T00:00:00Z', ...note });
     await renderNotes();
-    await press('new-note');
+    await press(`note-row-${note.id}`);
+  };
+
+  it('has one way to add a note: the "+" button', async () => {
+    await renderNotes();
+    expect(screen.queryByTestId('new-note')).toBeNull();
+    expect(screen.queryByText('New note')).toBeNull();
+    expect(screen.getByLabelText('Quick capture')).toBeOnTheScreen();
+  });
+
+  it('moves a note into a new folder', async () => {
+    await openNote();
     await type('note-title', '  Reading list ');
     await type('note-folder', 'Books');
     await type('note-body', 'Deep Work');
@@ -194,24 +207,18 @@ describe('editor', () => {
     expect(screen.getByTestId('filter-folder-Books')).toBeOnTheScreen();
   });
 
-  it('starts a note in the folder being viewed, and lets another be picked', async () => {
-    mockTable.add({ title: 'a', folder: 'Work' });
-    await renderNotes();
-    await press('filter-folder-Work');
-    await press('new-note');
-
+  it('lets another folder be picked', async () => {
+    await openNote({ id: 'a', title: 'a', folder: 'Work' });
     expect(value('note-folder')).toBe('Work');
     await press('pick-folder-Inbox');
     expect(value('note-folder')).toBe('Inbox');
   });
 
-  it('does not save an empty or whitespace-only note', async () => {
-    await renderNotes();
-    await press('new-note');
-    expect(screen.getByTestId('save-note')).toBeDisabled();
-
+  it('does not save a note that has been emptied', async () => {
+    await openNote();
     await type('note-title', '   ');
     await type('note-body', ' \n\n ');
+    expect(screen.getByText('Note mein title ya kuch text chahiye.')).toBeOnTheScreen();
     expect(screen.getByTestId('save-note')).toBeDisabled();
     await press('save-note');
 
@@ -219,8 +226,7 @@ describe('editor', () => {
   });
 
   it('saves once on a double tap', async () => {
-    await renderNotes();
-    await press('new-note');
+    await openNote();
     await type('note-title', 'once');
     await doubleTap('save-note');
 
@@ -230,8 +236,7 @@ describe('editor', () => {
   });
 
   it('keeps what was typed when saving fails, and saves it on the next try', async () => {
-    await renderNotes();
-    await press('new-note');
+    await openNote();
     await type('note-title', 'T');
     await type('note-folder', 'Work');
     await type('note-body', 'long thought');
@@ -253,8 +258,7 @@ describe('editor', () => {
 
   it('does not blame the internet when the server refuses a note', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    await renderNotes();
-    await press('new-note');
+    await openNote();
     await type('note-body', 'long thought');
     mockTable.error = DENIED_ERROR;
     await press('save-note');
@@ -264,24 +268,8 @@ describe('editor', () => {
     expect(value('note-body')).toBe('long thought');
   });
 
-  it('does not duplicate when the reply was lost and the text was then changed', async () => {
-    await renderNotes();
-    await press('new-note');
-    await type('note-body', 'first');
-    mockTable.loseNextReply = true;
-    await press('save-note');
-    await waitFor(() => expect(screen.getByTestId('note-error')).toBeOnTheScreen());
-
-    await type('note-body', 'first and more');
-    await press('save-note');
-
-    await waitFor(() => expect(editor()).toBeNull());
-    expect(mockTable.rows).toMatchObject([{ body: 'first and more' }]);
-  });
-
   it('keeps over-long text on screen and explains why it cannot be saved', async () => {
-    await renderNotes();
-    await press('new-note');
+    await openNote();
     await type('note-body', 'x'.repeat(100_001));
 
     expect(screen.getByText('Bahut lamba hai: 1,00,001 / 1,00,000 characters.')).toBeOnTheScreen();
@@ -326,8 +314,7 @@ describe('editor', () => {
   });
 
   it.each(['the back button', 'Cancel'])('asks before throwing away typing on %s', async (how) => {
-    await renderNotes();
-    await press('new-note');
+    await openNote();
     await type('note-body', 'do not lose me');
     const close = () => (how === 'Cancel' ? press('cancel-note') : androidBack('note-editor'));
 
@@ -360,6 +347,35 @@ describe('quick capture', () => {
       { title: 'Idea: app', body: 'more text', folder: 'Inbox' },
     ]);
     await waitFor(() => expect(screen.getByText('Idea: app')).toBeOnTheScreen());
+  });
+
+  it('saves into the folder being viewed, and says so', async () => {
+    mockTable.add({ title: 'a', folder: 'Work' });
+    await renderNotes();
+    await press('filter-folder-Work');
+    await open();
+    await type('capture-text', 'standup');
+    await press('capture-save');
+
+    await waitFor(() => expect(sheet()).toBeNull());
+    expect(mockTable.rows[1]).toMatchObject({ title: 'standup', folder: 'Work' });
+    expect(screen.getByText('Saved to Work')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText('standup')).toBeOnTheScreen());
+  });
+
+  it('does not duplicate when the reply was lost and the text was then changed', async () => {
+    await renderNotes();
+    await open();
+    await type('capture-text', 'first');
+    mockTable.loseNextReply = true;
+    await press('capture-save');
+    await waitFor(() => expect(screen.getByTestId('capture-error')).toBeOnTheScreen());
+
+    await type('capture-text', 'first and more');
+    await press('capture-save');
+
+    await waitFor(() => expect(sheet()).toBeNull());
+    expect(mockTable.rows).toMatchObject([{ title: 'first and more' }]);
   });
 
   it('does not save blank text', async () => {

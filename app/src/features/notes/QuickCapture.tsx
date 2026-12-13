@@ -17,13 +17,14 @@ import { useQuickCapture } from './queries';
  * The floating "+" button and the box it opens. Put it last inside a screen.
  * `inset` lifts it above the system navigation bar on screens without a tab bar.
  */
-export function QuickCapture({ inset = 0 }: { inset?: number }) {
+export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: number; folder?: string }) {
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // The folder the last capture went to, while the message about it shows.
+  const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
     if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), motion.toastMs);
+    const timer = setTimeout(() => setSaved(null), motion.toastMs);
     return () => clearTimeout(timer);
   }, [saved]);
 
@@ -31,7 +32,7 @@ export function QuickCapture({ inset = 0 }: { inset?: number }) {
     <>
       {saved && (
         <View style={[styles.toast, { bottom: space.xl + inset }]}>
-          <Toast>{`Saved to ${DEFAULT_FOLDER}`}</Toast>
+          <Toast>{`Saved to ${saved}`}</Toast>
         </View>
       )}
       <Fab
@@ -39,7 +40,7 @@ export function QuickCapture({ inset = 0 }: { inset?: number }) {
         icon={PlusIcon}
         label="Quick capture"
         onPress={() => {
-          setSaved(false);
+          setSaved(null);
           setOpen(true);
         }}
         style={[styles.fab, { bottom: space.lg + inset }]}
@@ -47,10 +48,11 @@ export function QuickCapture({ inset = 0 }: { inset?: number }) {
       {open && (
         // Unmounted on close, so the next capture starts empty with a new id.
         <CaptureSheet
+          folder={folder}
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
-            setSaved(true);
+            setSaved(folder);
           }}
         />
       )}
@@ -58,7 +60,9 @@ export function QuickCapture({ inset = 0 }: { inset?: number }) {
   );
 }
 
-function CaptureSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+type SheetProps = { folder: string; onClose: () => void; onSaved: () => void };
+
+function CaptureSheet({ folder, onClose, onSaved }: SheetProps) {
   const capture = useQuickCapture();
   const [id] = useState(() => uuid.v4());
   const [text, setText] = useState('');
@@ -74,7 +78,7 @@ function CaptureSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     if (!canSave || saving.current) return;
     saving.current = true;
     capture.mutate(
-      { text, id },
+      { text, id, folder },
       {
         onSuccess: onSaved,
         onError: () => {

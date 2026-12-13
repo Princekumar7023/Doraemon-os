@@ -30,8 +30,8 @@ export function NotesScreen() {
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<string>();
-  // null while closed; `note` is null for a new one.
-  const [editing, setEditing] = useState<{ note: Note | null } | null>(null);
+  // The note open in the editor. New notes are added with the "+" button.
+  const [editing, setEditing] = useState<Note | null>(null);
   const folders = useFolders().data ?? [DEFAULT_FOLDER];
   // A folder that has just been emptied is gone, so fall back to all of them.
   const folder = picked !== undefined && folders.includes(picked) ? picked : undefined;
@@ -49,20 +49,12 @@ export function NotesScreen() {
   return (
     <Screen topInset={false}>
       <View style={styles.top}>
-        <View style={styles.fill}>
-          <Input
-            testID="notes-search"
-            accessibilityLabel="Search notes"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search"
-          />
-        </View>
-        <Button
-          testID="new-note"
-          variant="ghost"
-          label="New note"
-          onPress={() => setEditing({ note: null })}
+        <Input
+          testID="notes-search"
+          accessibilityLabel="Search notes"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search"
         />
       </View>
 
@@ -126,7 +118,7 @@ export function NotesScreen() {
               <NoteRow
                 note={item}
                 today={today}
-                onOpen={() => setEditing({ note: item })}
+                onOpen={() => setEditing(item)}
                 onDelete={() => confirmDelete(item)}
               />
             </Enter>
@@ -153,16 +145,10 @@ export function NotesScreen() {
         </View>
       )}
 
-      <QuickCapture inset={insets.bottom} />
+      {/* A new note joins the folder being looked at, so that it does not seem to vanish. */}
+      <QuickCapture inset={insets.bottom} folder={folder} />
 
-      {editing && (
-        <NoteEditor
-          note={editing.note}
-          initialFolder={folder ?? DEFAULT_FOLDER}
-          folders={folders}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing && <NoteEditor note={editing} folders={folders} onClose={() => setEditing(null)} />}
     </Screen>
   );
 }
@@ -202,13 +188,7 @@ function NoteRow({ note, today, onOpen, onDelete }: RowProps) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingTop: space.sm,
-  },
+  top: { paddingHorizontal: space.xl, paddingTop: space.sm },
   folders: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md },
 });
