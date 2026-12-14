@@ -22,6 +22,7 @@ async function ask(replies: unknown[]) {
       consumeSearch: () => Promise.resolve(true),
       refundSearch: () => Promise.resolve(),
       search: () => Promise.resolve([]),
+      fetchText: () => Promise.reject(new Error('unused')),
       groq: (_m: ChatMessage[]) => Promise.resolve(replies[calls++]),
     },
   );

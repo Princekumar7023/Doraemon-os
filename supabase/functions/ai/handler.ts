@@ -4,7 +4,9 @@
 
 import type { ChatMessage } from '../_shared/groq.ts';
 import { repeatsTitle } from './learning.ts';
+import { NewsUnavailable, runNewsDigest, type NewsDeps } from './news.ts';
 import { buildMessages, isAiTask, temperatureFor } from './prompts.ts';
+import { cardsOf, itemsOf } from './suggest.ts';
 import { buildTips, withLevers } from './tips.ts';
 import { questionOf, runWebSearch, type WebDeps } from './web.ts';
 
@@ -12,7 +14,7 @@ export const MAX_INPUT_CHARS = 20_000;
 /** Raw body cap, checked before parsing; generous for JSON escaping of a 20 000-char input. */
 const MAX_BODY_CHARS = 100_000;
 
-export type Deps = WebDeps & {
+export type Deps = WebDeps & NewsDeps & {
   /** Verifies the JWT with Supabase Auth; null when it is not a valid, current session. */
   getUserId(jwt: string): Promise<string | null>;
   /** consume_ai_quota() as the user: true when a call was counted, false when the cap is reached. */
@@ -73,8 +75,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   const asked = body.task === 'web_search' ? questionOf(body.input) : null;
   if (body.task === 'web_search' && !asked) return fail(400, 'bad_request');
+  const suggestion = body.task === 'suggest' ? itemsOf(body.input) : null;
+  if (body.task === 'suggest' && !suggestion) return fail(400, 'bad_request');
   const tips = body.task === 'saving_tips';
-  const messages = buildMessages(body.task, tips ? withLevers(body.input) : body.input);
+  const messages = buildMessages(
+    body.task,
+    suggestion ?? (tips ? withLevers(body.input) : body.input),
+  );
 
   let allowed: boolean;
   try {
@@ -87,13 +94,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   try {
     if (asked) return reply(200, { data: await runWebSearch(asked, jwt, deps) });
+    if (body.task === 'news_digest') return reply(200, { data: await runNewsDigest(body.input, deps) });
 
     let data = await deps.groq(messages, temperatureFor(body.task));
     if (body.task === 'learning_card' && repeatsTitle(data, body.input)) {
       data = await deps.groq(messages, temperatureFor(body.task));
       if (repeatsTitle(data, body.input)) throw new Error('repeated title');
     }
-    // An answer that is not a list of tips fails here, and so is refunded like any other.
+    // An answer that is not a list of tips or cards fails here, and so is refunded like any other.
+    if (suggestion) return reply(200, { data: { cards: cardsOf(data, suggestion.items) } });
     return reply(200, { data: tips ? buildTips(data, body.input) : data });
   } catch (err) {
     // Log the error class only: messages could in theory echo upstream text.
@@ -103,6 +112,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     } catch {
       console.error('ai: quota refund failed');
     }
-    return fail(503, 'ai_unavailable');
+    return fail(503, err instanceof NewsUnavailable ? 'news_unavailable' : 'ai_unavailable');
   }
 }

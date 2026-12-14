@@ -31,6 +31,7 @@ function makeDeps(over: Partial<{
     consumeSearch: () => Promise.resolve(true),
     refundSearch: () => Promise.resolve(),
     search: () => Promise.resolve([]),
+    fetchText: () => Promise.reject(new Error('offline')),
     groq: (m: ChatMessage[]) => {
       calls.groq.push(m);
       return over.groq ? over.groq(m) : Promise.resolve({ ok: true });

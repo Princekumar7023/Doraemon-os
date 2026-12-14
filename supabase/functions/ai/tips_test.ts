@@ -157,6 +157,7 @@ const call = async (answer: unknown) => {
       consumeSearch: () => Promise.resolve(true),
       refundSearch: () => Promise.resolve(),
       search: () => Promise.resolve([]),
+      fetchText: () => Promise.reject(new Error('unused')),
       groq: (messages) => {
         sent = messages[1].content;
         return Promise.resolve(answer);

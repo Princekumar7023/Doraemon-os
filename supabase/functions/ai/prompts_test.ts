@@ -2,15 +2,17 @@ import { assert, assertEquals, assertThrows } from 'jsr:@std/assert@1';
 
 import { AI_TASKS, buildMessages, isAiTask, temperatureFor } from './prompts.ts';
 
-Deno.test('the eight tasks shared with the app', () => {
+Deno.test('the ten tasks shared with the app', () => {
   assertEquals([...AI_TASKS].sort(), [
     'assistant',
     'briefing',
     'estimate_meal',
     'learning_card',
     'mail_digest',
+    'news_digest',
     'parse_expenses',
     'saving_tips',
+    'suggest',
     'web_search',
   ]);
   assert(isAiTask('briefing'));
@@ -29,6 +31,8 @@ Deno.test('every task: system prompt asks for JSON, INR, no invented data; input
     saving_tips: ['tips'],
     mail_digest: ['items', 'importance', 'needsAction', 'summary'],
     web_search: ['answer'],
+    suggest: ['cards', 'ref', 'title', 'why', 'steps', 'facts', 'starts_on'],
+    news_digest: ['items', 'line'],
   };
   for (const task of AI_TASKS) {
     const msgs = buildMessages(task, { today: '2026-12-12', text: 'chai 20' });

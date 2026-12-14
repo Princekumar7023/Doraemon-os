@@ -10,6 +10,7 @@
     "create-user": "node scripts/create-user.mjs"
   },
   "devDependencies": {
-    "supabase": "^3.6.0"
+    "supabase": "^3.6.0",
+    "zod": "^4.6.7"
   }
 }

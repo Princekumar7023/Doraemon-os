@@ -46,6 +46,7 @@ function makeDeps(over: Over = {}) {
       calls.refundSearch++;
       return Promise.resolve();
     },
+    fetchText: () => Promise.reject(new Error('unused')),
     search: (query: string) => {
       calls.queries.push(query);
       const found = over.results ?? RESULTS;
