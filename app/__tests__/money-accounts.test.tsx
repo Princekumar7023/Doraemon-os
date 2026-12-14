@@ -9,6 +9,7 @@ import { setHideAmounts } from '@/lib/privacy';
 import MoneyTab from '../app/(tabs)/money';
 import { CASH_ID, createFakeMoneyTables } from '../test-utils/fake-money-tables';
 import { createFakeTransactionsTable } from '../test-utils/fake-transactions-table';
+import { glows } from '../test-utils/glows';
 
 jest.setTimeout(30_000);
 
@@ -154,6 +155,7 @@ describe('accounts', () => {
     await type('account-name', ' Paytm ');
     await press('account-kind-wallet');
     await type('account-opening', '200');
+    expect(glows()).toHaveLength(1);
     await press('account-save');
     await waitFor(() => expect(screen.getByTestId('balance-Paytm')).toHaveTextContent('₹200'));
     const added = mockMoney.rows.accounts[1];

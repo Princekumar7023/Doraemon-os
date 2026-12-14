@@ -22,16 +22,19 @@ import { useAmounts } from '@/lib/privacy';
 import { chart, color, maxFontScale, radius, size, space, stroke } from '@/theme/theme';
 
 import { categoryIcon } from './categoryIcons';
+import { CategoryTrend } from './CategoryTrend';
 import { Donut } from './Donut';
+import { categoryTrend, lastMonthSpend, monthChange, sixMonths, type Change } from './insights';
 import type { Transaction } from './logic';
 
 type Props = {
   rows: Transaction[];
   month: string;
   budgets: Budget[] | undefined;
+  today: string;
 };
 
-export function CategoriesTab({ rows, month, budgets }: Props) {
+export function CategoriesTab({ rows, month, budgets, today }: Props) {
   const money = useAmounts();
   const { width, fontScale } = useWindowDimensions();
   const scale = Math.min(maxFontScale.chart, Math.max(1, fontScale));
@@ -43,6 +46,7 @@ export function CategoriesTab({ rows, month, budgets }: Props) {
   const colours = sliceColours(spending.length, chart.palette);
   const colourOf = new Map(spending.map((item, index) => [item.category, colours[index]]));
   const totalShown = money.show(Math.round(total));
+  const months = sixMonths(month);
 
   return (
     <View style={styles.box}>
@@ -95,17 +99,24 @@ export function CategoriesTab({ rows, month, budgets }: Props) {
       <AppText variant="heading" accessibilityRole="header" style={styles.heading}>
         Budget ke saath
       </AppText>
-      {inOrder(spending, budgets).map((category) => (
-        <CategoryRow
-          key={category}
-          category={category}
-          spent={spending.find((item) => item.category === category)?.amount ?? 0}
-          limit={limitOf(budgets, category)}
-          known={budgets !== undefined}
-          // The same colour as its slice; a category with no spending has only an empty ring.
-          colour={colourOf.get(category) ?? color.text2}
-        />
-      ))}
+      {inOrder(spending, budgets).map((category) => {
+        const spent = spending.find((item) => item.category === category)?.amount ?? 0;
+        const values = categoryTrend(rows, category, months);
+        return (
+          <CategoryRow
+            key={category}
+            category={category}
+            spent={spent}
+            limit={limitOf(budgets, category)}
+            known={budgets !== undefined}
+            // The same colour as its slice; a category with no spending has only an empty ring.
+            colour={colourOf.get(category) ?? color.text2}
+            // A category untouched for six months has no line to draw.
+            values={values.some((value) => value > 0) ? values : null}
+            change={monthChange(spent, lastMonthSpend(rows, category, month, today))}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -124,9 +135,11 @@ type RowProps = {
   limit: number | undefined;
   known: boolean;
   colour: string;
+  values: number[] | null;
+  change: Change | null;
 };
 
-function CategoryRow({ category, spent, limit, known, colour }: RowProps) {
+function CategoryRow({ category, spent, limit, known, colour, values, change }: RowProps) {
   const money = useAmounts();
   const percent = percentUsed(spent, limit);
   const over = limit !== undefined && spent > limit;
@@ -147,32 +160,35 @@ function CategoryRow({ category, spent, limit, known, colour }: RowProps) {
       : `budget ${money.say(limit!)}, ${percent}% used${word ? `, ${word}` : ''}`);
 
   return (
-    <View testID={`category-row-${category}`} accessible accessibilityLabel={label} style={styles.row}>
-      <IconShape size={size.icon} color={colour} />
-      <View style={styles.fill}>
-        <AppText variant="strong">{category}</AppText>
-        <AppText variant="label" tone="text2">
-          {amounts}
-        </AppText>
-        <View style={styles.status}>
-          {word && <WarningCircleIcon size={size.iconSmall} color={over ? color.danger : color.gold} weight="fill" />}
-          <AppText variant="caption" tone={over ? 'danger' : word ? 'text' : 'text2'} style={styles.shrink}>
-            {status}
+    <View style={styles.entry}>
+      <View testID={`category-row-${category}`} accessible accessibilityLabel={label} style={styles.row}>
+        <IconShape size={size.icon} color={colour} />
+        <View style={styles.fill}>
+          <AppText variant="strong">{category}</AppText>
+          <AppText variant="label" tone="text2">
+            {amounts}
           </AppText>
+          <View style={styles.status}>
+            {word && <WarningCircleIcon size={size.iconSmall} color={over ? color.danger : color.gold} weight="fill" />}
+            <AppText variant="caption" tone={over ? 'danger' : word ? 'text' : 'text2'} style={styles.shrink}>
+              {status}
+            </AppText>
+          </View>
         </View>
+        {percent !== null && (
+          <Ring
+            testID={`category-ring-${category}`}
+            share={ringShare(spent, limit)}
+            tone="pink"
+            // Over budget turns the ring red; the words say "over" too.
+            paint={over ? color.danger : colour}
+            diameter={size.ring.small}
+            thickness={size.ringStroke.small}
+            label={`${category}: ${status}`}
+          />
+        )}
       </View>
-      {percent !== null && (
-        <Ring
-          testID={`category-ring-${category}`}
-          share={ringShare(spent, limit)}
-          tone="pink"
-          // Over budget turns the ring red; the words say "over" too.
-          paint={over ? color.danger : colour}
-          diameter={size.ring.small}
-          thickness={size.ringStroke.small}
-          label={`${category}: ${status}`}
-        />
-      )}
+      {values && <CategoryTrend category={category} values={values} change={change} colour={colour} />}
     </View>
   );
 }
@@ -186,13 +202,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   heading: { paddingTop: space.lg },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
+  entry: {
+    gap: space.xs,
     paddingVertical: space.sm,
     borderBottomWidth: stroke.divider,
     borderBottomColor: color.border,
   },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
 });

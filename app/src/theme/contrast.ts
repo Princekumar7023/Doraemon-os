@@ -14,6 +14,17 @@ export function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** A #RRGGBB colour laid over another at `alpha`, as the screen mixes them. */
+export function blend(top: string, under: string, alpha: number): string {
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  const mixed = [1, 3, 5].map((at) =>
+    Math.round(channel(top, at) * alpha + channel(under, at) * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return `#${mixed.join('')}`;
+}
+
 /** WCAG minimums: small text, large text, and the edge of a control. */
 export const MIN = { body: 4.5, large: 3, edge: 3 } as const;
 
@@ -80,6 +91,12 @@ export const CONTRAST_PAIRS: Pair[] = [
   ),
   // The quieter bars of the six-month chart, on the page.
   ...pairs({ 'dim pink': color.pinkDim }, { base: color.base }, MIN.edge),
+  // The spend calendar's day numbers: cream on the faint steps, dark on the strong ones.
+  ...chart.heat.flatMap((alpha, index) =>
+    index + 1 < chart.heatDarkFrom
+      ? pairs({ text: color.text }, { [`heat step ${index + 1}`]: blend(color.pink, color.base, alpha) }, MIN.body)
+      : pairs({ base: color.base }, { [`heat step ${index + 1}`]: blend(color.pink, color.base, alpha) }, MIN.body),
+  ),
   // Words and icons on the main button, the send circle and the selected tab; on a chosen chip.
   ...pairs({ onGold: color.onGold }, { gold: color.gold }, MIN.body),
   ...pairs({ base: color.base }, { 'selected chip': color.text }, MIN.body),

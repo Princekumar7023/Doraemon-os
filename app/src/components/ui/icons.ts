@@ -73,4 +73,6 @@ export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 export { StopIcon } from 'phosphor-react-native/src/icons/Stop';
+export { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
+export { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
 export type { Icon } from 'phosphor-react-native';

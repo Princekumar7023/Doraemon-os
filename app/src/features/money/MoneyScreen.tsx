@@ -40,11 +40,14 @@ import {
 } from './EntryEditor';
 import { EntryRow } from './EntryRow';
 import { groupByDay, monthTotals, totals, type Transaction } from './logic';
+import { MerchantsTab } from './MerchantsTab';
 import { MonthSwitcher } from './MonthSwitcher';
 import { useDeleteTransaction, useTransactions } from './queries';
+import { SpendCalendar } from './SpendCalendar';
 import { SpendSummary } from './SpendSummary';
 import { TagFilter } from './TagFilter';
 import { withTag } from './tags';
+import { TopExpenses } from './TopExpenses';
 import { TrendsTab } from './TrendsTab';
 
 type Editing = { drafts: Draft[]; source: EntrySource; skipped: number };
@@ -53,6 +56,7 @@ const TABS = [
   { key: 'transactions', label: 'Transactions' },
   { key: 'categories', label: 'Categories' },
   { key: 'trends', label: 'Trends' },
+  { key: 'merchants', label: 'Merchants' },
   { key: 'bills', label: 'Bills' },
   { key: 'accounts', label: 'Accounts' },
 ] as const;
@@ -75,6 +79,9 @@ export function MoneyScreen() {
   const [planning, setPlanning] = useState(false);
   const closePlanning = useCallback(() => setPlanning(false), []);
   const [tagPicked, setTag] = useState<string | null>(null);
+  // Kept here, so that they are still open after an entry has been changed.
+  const [merchant, setMerchant] = useState<string | null>(null);
+  const [calendarDay, setCalendarDay] = useState<string | null>(null);
   // Set while an account is being added (null) or changed.
   const [account, setAccount] = useState<{ account: Account | null } | null>(null);
   const closeAccount = useCallback(() => setAccount(null), []);
@@ -126,6 +133,12 @@ export function MoneyScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(row) },
     ]);
+
+  const editRow = (row: Transaction) => setEditing({ drafts: [savedDraft(row)], source: 'saved', skipped: 0 });
+  // The same line as in Transactions, for the lists inside Merchants and the calendar.
+  const renderEntry = (row: Transaction) => (
+    <EntryRow key={row.id} row={row} onEdit={() => editRow(row)} onDelete={() => confirmDelete(row)} />
+  );
 
   const loadFailed = (
     <EmptyState
@@ -244,8 +257,26 @@ export function MoneyScreen() {
           onEdit={(picked) => setAccount({ account: picked })}
         />
       )}
-      {tab === 'categories' && rows && <CategoriesTab rows={rows} month={month} budgets={budgets.data} />}
-      {tab === 'trends' && rows && <TrendsTab rows={rows} month={month} today={today} />}
+      {tab === 'categories' && rows && (
+        <CategoriesTab rows={rows} month={month} budgets={budgets.data} today={today} />
+      )}
+      {tab === 'trends' && rows && (
+        <>
+          <TrendsTab rows={rows} month={month} today={today} />
+          <TopExpenses rows={rows} month={month} />
+          <SpendCalendar
+            rows={rows}
+            month={month}
+            today={today}
+            selected={calendarDay}
+            onSelect={setCalendarDay}
+            renderEntry={renderEntry}
+          />
+        </>
+      )}
+      {tab === 'merchants' && rows && (
+        <MerchantsTab rows={rows} month={month} open={merchant} onOpen={setMerchant} renderEntry={renderEntry} />
+      )}
 
       {remove.isError && (
         <Banner>
@@ -301,7 +332,7 @@ export function MoneyScreen() {
           <Enter index={index} entering={entering}>
             <EntryRow
               row={item}
-              onEdit={() => setEditing({ drafts: [savedDraft(item)], source: 'saved', skipped: 0 })}
+              onEdit={() => editRow(item)}
               onDelete={() => confirmDelete(item)}
             />
           </Enter>

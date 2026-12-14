@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlusIcon, WarningCircleIcon } from '@/components/ui/icons';
 import { Panel } from '@/components/ui/Panel';
-import { tick } from '@/components/ui/Press';
-import { Row } from '@/components/ui/Row';
+import { Press, tick } from '@/components/ui/Press';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TileEnter } from '@/features/home/TileEnter';
 import { formatDay } from '@/features/tasks/logic';
@@ -88,10 +87,12 @@ export function BillsTab({ today, onEdit, onPay }: Props) {
           const amount = bill.amount === null ? 'Amount nahi' : money.show(bill.amount);
           return (
             <View key={bill.id} style={styles.bill}>
-              <Row
+              {/* Not a `Row`: its divider would cut a bill off from its own button. */}
+              <Press
                 testID={`bill-${bill.name}`}
                 accessibilityLabel={`${bill.name}, ${money.spoken(amount) ?? amount}, ${when}, ${formatDay(bill.due_on)}. Badalne ke liye dabao`}
-                onPress={() => onEdit(bill)}>
+                onPress={() => onEdit(bill)}
+                style={styles.main}>
                 <View style={styles.fill}>
                   <AppText variant="strong">{bill.name}</AppText>
                   <AppText variant="caption" tone="text2">
@@ -111,7 +112,7 @@ export function BillsTab({ today, onEdit, onPay }: Props) {
                   </View>
                 </View>
                 <AppText variant="amount">{amount}</AppText>
-              </Row>
+              </Press>
               <View style={styles.pay}>
                 <Button
                   testID={`bill-pay-${bill.name}`}
@@ -140,6 +141,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1, gap: space.xs },
   shrink: { flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  bill: { paddingBottom: space.sm, borderBottomWidth: stroke.divider, borderBottomColor: color.border },
-  pay: { paddingHorizontal: space.xl, paddingTop: space.sm, alignItems: 'flex-start' },
+  bill: {
+    marginHorizontal: space.xl,
+    paddingVertical: space.sm,
+    borderBottomWidth: stroke.divider,
+    borderBottomColor: color.border,
+  },
+  main: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
+  pay: { paddingTop: space.sm, alignItems: 'flex-start' },
 });

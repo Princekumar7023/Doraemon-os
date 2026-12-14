@@ -26,7 +26,7 @@ export const color = {
   gold: '#F5B83D',
   onGold: '#14110A',
 
-  /** Over budget, and only that. Always with the word "over", never colour alone. */
+  /** Over budget, or spending up on last month. Always with the word, never colour alone. */
   danger: '#FF5A4F',
 
   /** What the orb is drawn with. */
@@ -84,6 +84,10 @@ export const chart = {
   palette: [color.pink, color.blue, color.green, color.purple, '#E8906F', color.teal],
   /** The surface showing between two slices. */
   sliceGap: 3,
+  /** The spend calendar: how strong the pink is on each of the five steps. */
+  heat: [0.15, 0.3, 0.45, 0.75, 1],
+  /** From this step the day's number is dark, to stay readable. */
+  heatDarkFrom: 4,
 } as const;
 
 /** The soft gold glow: only behind the orb and the one main button showing. */
@@ -98,6 +102,8 @@ export const radius = {
   composer: 28,
   button: 18,
   input: 16,
+  /** A day in the spend calendar. */
+  heat: 8,
   pill: 999,
 } as const;
 
@@ -122,6 +128,8 @@ export const size = {
   donut: { diameter: 200, stroke: 28 },
   /** The colour key beside a name in the donut's legend. */
   swatch: 14,
+  /** A category's six months as a small line. */
+  sparkline: { width: 72, height: 24, line: 2 },
   /** The six-month trend chart. */
   trendChart: { height: 120, bar: 24, barMin: 4, barRadius: 4, baseline: 2 },
   /** The seven-day spending chart. */

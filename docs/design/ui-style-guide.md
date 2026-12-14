@@ -26,7 +26,7 @@ Style with `StyleSheet` and these tokens, not Tailwind classes.
 | `text2`      | `#A8ADBD` | secondary text, unselected icons                                   |
 | `gold`       | `#F5B83D` | the one accent: main button, send, selected tab, focus, the orb    |
 | `onGold`     | `#14110A` | text and icons on gold                                             |
-| `danger`     | `#FF5A4F` | over budget only, always with the word "over"                      |
+| `danger`     | `#FF5A4F` | over budget, or spending up on last month; always with the word    |
 
 `border` is never the only edge of a control; `edge` is, because it reaches 3:1 on every surface.
 
@@ -204,6 +204,15 @@ Most tests run with motion off, so anything animated also needs a case in
   name, percent and amount.
 - Hide amounts: every amount goes through `useAmounts()` (`lib/privacy.ts`), which shows "₹ ••••"
   and reads "amount hidden". A new screen with money uses it. Fields being typed in are not masked.
+- Tabs: Transactions, Categories, Trends, Merchants, Bills, Accounts. Bills and Accounts are about
+  now, so they drop the month switcher and the ring.
+- `Panel` is the still version of `Tile`, for a total: balances (green), bills due this week (blue),
+  top 3 expenses (pink). `Badge` is a small word on a line ("Split", "Default"), never a control.
+- Category trend: a six-month line and a chip that says "Up" (danger, arrow up), "Down" (green,
+  arrow down) or "Same". The words carry it; the colour only repeats them.
+- Spend calendar: pink at five strengths (`chart.heat`), the day's number dark from the fourth.
+  Every day says its amount and level to a screen reader.
+- Overdue bills are words with a warning icon, not red.
 
 ## The Assistant
 

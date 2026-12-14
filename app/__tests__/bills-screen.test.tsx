@@ -69,6 +69,7 @@ it('shows the mascot when there is none, and adds one', async () => {
   await press('bill-new');
   await type('bill-name', ' Bijli ');
   await type('bill-amount', '850');
+  expect(glows()).toHaveLength(1);
   await press('bill-save');
 
   await waitFor(() => expect(screen.getByTestId('bill-Bijli')).toBeOnTheScreen());
@@ -112,6 +113,7 @@ it('saves the expense only on Confirm, and moves a month-end bill on', async () 
   expect(screen.getByTestId('pay-note').props.value).toBe('EMI');
   expect(screen.getByTestId('pay-next')).toHaveTextContent('Agla due: 31 Jan 2027');
   expect(mockTable.rows).toHaveLength(0);
+  expect(glows()).toHaveLength(1);
 
   await press('pay-confirm');
   await waitFor(() => expect(screen.getByTestId('bill-EMI')).toBeOnTheScreen());
