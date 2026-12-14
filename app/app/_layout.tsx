@@ -12,6 +12,7 @@ import { GoogleSync } from '@/features/google/GoogleSync';
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
 import { ReminderSync } from '@/features/notifications/ReminderSync';
+import { ShareSync } from '@/features/share/ShareSync';
 import { TrashSync } from '@/features/trash/TrashSync';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { queryClient } from '@/lib/queryClient';
@@ -75,14 +76,18 @@ function RootNavigator() {
   // Any route not listed under a guard is open to everyone, so new signed-in screens
   // belong inside (tabs) or more.
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.base }, animation: 'fade' }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="more" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)/sign-in" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.base }, animation: 'fade' }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="more" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)/sign-in" />
+        </Stack.Protected>
+      </Stack>
+      {/* Text or a link shared from another app becomes a suggestion card, once signed in. */}
+      {signedIn && <ShareSync />}
+    </>
   );
 }

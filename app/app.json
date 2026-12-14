@@ -45,6 +45,13 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.950153486435-um7lsdels1e5d9b3b9p7dsfm1i37edcq"
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": ["text/*"],
+          "disableIOS": true
+        }
       ]
     ],
     "experiments": {
