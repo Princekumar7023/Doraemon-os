@@ -17,6 +17,8 @@ export const GOOGLE_SCOPES = [
 export type GoogleStatus = 'unknown' | 'unavailable' | 'disconnected' | 'connected' | 'expired';
 export type GoogleState = { status: GoogleStatus; email: string | null };
 
+const RESTORE_MS = 8000;
+
 export const UNAVAILABLE_TEXT = 'Ye APK mein chalega. Expo Go mein Google sign-in nahi hota.';
 export const EXPIRED_TEXT = 'Google se dobara jodo. Mail aur Calendar tab tak band hain; baaki app chal raha hai.';
 
@@ -88,7 +90,11 @@ export async function restoreGoogle(): Promise<GoogleState> {
       set({ status: 'disconnected', email: null });
       return googleState();
     }
-    const result = await library.GoogleSignin.signInSilently();
+    // A restore that never answers must not hold up the briefing, which waits for it.
+    const result = await Promise.race([
+      library.GoogleSignin.signInSilently(),
+      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('restore timed out')), RESTORE_MS)),
+    ]);
     if (result.type !== 'success') set({ status: 'expired', email: null });
     else if (!hasScopes(result.data.scopes)) set({ status: 'expired', email: result.data.user.email });
     else set({ status: 'connected', email: result.data.user.email });

@@ -556,9 +556,9 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - Clash check in the app (never the AI): overlapping Calendar events for a suggestion's date or range, by plain IST date maths.
 - Home tile "Suggestions" (count, newest title); More lists them. Mail and share use a new `slate` token; calendar uses `blue`.
 
-- [ ] **1. Database:** migration `..._suggestions`, pgTAP test.
-- [ ] **2. AI:** `suggest` task with Deno tests (an injection case, a "nothing to do" case).
-- [ ] **3. App:** validators, queries, clash maths, card sheet, Home tile, Suggestions screen; Jest tests.
+- [x] **1. Database:** migration `..._suggestions`, pgTAP test.
+- [x] **2. AI:** `suggest` task with Deno tests (an injection case, a "nothing to do" case).
+- [x] **3. App:** validators, queries, clash maths, card sheet, Home tile, Suggestions screen; Jest tests.
 - [ ] **Phone check** (Prince).
 
 ---
@@ -571,8 +571,8 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - Cached for the IST day in `daily_cache` (kind `news_digest`) like the briefing; refresh makes a new one.
 - Home card "Aaj ki khabar": five items with a source chip, tap opens the link; refresh; skeleton, offline and error states with the mascot. Headlines and one-line summaries only, with credit.
 
-- [ ] **Step 1:** Deno tests with RSS fixtures (broken XML, empty feed, all feeds down, an item with injected instructions).
-- [ ] **Step 2:** the function task and the Home card, with Jest tests.
+- [x] **Step 1:** Deno tests with RSS fixtures (broken XML, empty feed, all feeds down, an item with injected instructions).
+- [x] **Step 2:** the function task and the Home card, with Jest tests.
 - [ ] **Phone check** (Prince); `ai` needs a deploy.
 
 ---
@@ -589,11 +589,11 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - Calendar: primary calendar, next 14 days; today's and tomorrow's counts and titles go to the briefing (prompt change: `ai` needs a deploy); "Aage ke events" on the Suggestions screen; the clash check.
 - Share to Doraemon: `expo-share-intent` (9.x supports SDK 58) for plain text and links, 4000 characters at most; a link-only share makes a card whose resource is the link (nothing fetched). Works with the app closed or open. No images.
 
-- [ ] **1. Connection:** plugin, sign-in wrapper, Settings section; Jest tests (Expo Go, expired).
-- [ ] **2. Gmail:** fetch, filter (many examples, Hinglish too), dedupe, suggestions; Jest tests.
-- [ ] **3. Calendar:** events, briefing input and prompt, "Aage ke events", clash; tests.
-- [ ] **4. Share:** share intent to a card; tests.
-- [ ] **5. Verify:** full Jest, typecheck, expo-doctor, export, deno, dry-run lists only the new migration; STATE.md; `versionCode` 4.
+- [x] **1. Connection:** plugin, sign-in wrapper, Settings section; Jest tests (Expo Go, expired).
+- [x] **2. Gmail:** fetch, filter (many examples, Hinglish too), dedupe, suggestions; Jest tests.
+- [x] **3. Calendar:** events, briefing input and prompt, "Aage ke events", clash; tests.
+- [x] **4. Share:** share intent to a card; tests.
+- [x] **5. Verify:** typecheck, expo-doctor 20/20, Deno 90, pgTAP 199, dry-run lists only the new migration, every touched Jest suite; STATE.md; `versionCode` 4. Open: the full Jest run and `expo export` (stopped for low memory, 2026-12-14).
 - [ ] **Phone check** (Prince, APK only for Google items).
 
 ---

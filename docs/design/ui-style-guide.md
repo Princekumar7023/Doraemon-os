@@ -47,6 +47,9 @@ the focus chart's earlier days. A habit streak's flame is gold, on its tile or a
 `teal` (`#5CC8D0`, tile `#0C2A2E`) is the learning card's topic picture and one of the chart
 colours; it is not a category.
 
+`slate` (`#9DB4CF`, tile `#17202B`) is where a suggestion came from: a mail or a shared text, and
+the news card's icon. A calendar source keeps `blue`. It is not a category and never a button.
+
 `pinkDim` (`#9C5A74`) is only for the spending chart's bars that are not today's, on the pink tile.
 `edge` does not reach 3:1 on the green or yellow tile, so a button never sits on a coloured tile.
 
@@ -177,6 +180,9 @@ Most tests run with motion off, so anything animated also needs a case in
   else on the Today card when nothing is left to do.
 - Habits tile: the best current streak, today's ring, one motivation line, a tickable chip per habit
   (solid purple with a check once done) and a quiet "Focus timer" button.
+- Suggestions tile (slate): the count, counted up once, and the newest title. Then, after notes,
+  "Aaj ki khabar": five one-line items, each with its source as a chip and opening the story; a
+  refresh icon; shimmer while loading; the robot when it cannot load if the briefing does not have it.
 - Overdue is the word "Overdue" with an icon. Today's bar is brighter and labelled "Aaj".
 - Rings (`features/home/charts.tsx`): the figure in the middle, the name under it, full at 100% or
   more. They grow with the font size up to 1.4 and wrap to one above the other.
@@ -206,6 +212,15 @@ Most tests run with motion off, so anything animated also needs a case in
 - A folder is made only from a "Naya folder" control, never from typed text.
 - Recently Deleted (notes and tasks) is a full-screen sheet; a row has restore and a "⋮" with
   "Delete forever".
+
+## Suggestions
+
+- A card opens as a bottom sheet on `base`: source tile, title (Rozha One), the why, "Noticed ...",
+  "Suggested steps" (dashed circles), "Decisions and updates" (arrows, each with its source),
+  "Resources" (a row that opens the mail, event or link, or shows the shared text), and a bar with
+  the bin and the one gold "Task banao". "Task banao" opens the usual preview, whose Confirm is then
+  the one glow. Clashes are a `raised` box with a warning icon: "N events clash karte hain".
+- Sharing into the app shows the thinking robot with "Soch raha hoon...", then the card.
 
 ## Money
 

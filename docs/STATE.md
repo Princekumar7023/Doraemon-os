@@ -5,18 +5,36 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 ## Routes (`app/app/`)
 
 - `_layout.tsx`: the gesture root (swipes need it), providers (query client, auth, fonts, theme),
-  `ReminderSync`, `BudgetSync`, `TrashSync`, `FocusSync`, `LaunchGate`, and the signed-in /
-  signed-out guard.
+  `ReminderSync`, `BudgetSync`, `TrashSync`, `FocusSync`, `GoogleSync`, `LaunchGate`, the signed-in /
+  signed-out guard, and `ShareSync` (signed in only).
 - `(auth)/sign-in.tsx`: email and password, no signup.
 - `(tabs)/`: `index` (Home), `tasks`, `money`, `assistant`, `more`.
-- `more/`: built: `notes`, `health`, `habits`, `focus`, `learn`, `settings`. Placeholders: `news`,
-  `mail`. Listed in `@/lib/more-screens.ts` (one entry per file). `notes` hides the stack's header
+- `more/`: `notes`, `health`, `habits`, `focus`, `learn`, `news`, `suggestions`, `settings`. Listed
+  in `@/lib/more-screens.ts` (one entry per file). `notes` hides the stack's header
   and draws `ScreenHeader`.
 
 ## Feature folders (`src/features/`)
 
-- `home`: `HomeScreen` (briefing card, the five cards: tasks, habits, spending, water and
-  calories, notes, then the learning card; quick capture; pull to refresh), `cards`, `charts`, `TileEnter`, `logic`.
+- `home`: `HomeScreen` (briefing card, tasks, suggestions, habits, spending, water and calories,
+  notes, the news card, then the learning card; quick capture; pull to refresh, which also checks
+  mail), `cards`, `charts`, `TileEnter`, `logic`.
+- `suggestions`: cards from a mail, a share or Calendar. `SuggestionsScreen` (More), `SuggestionSheet`
+  (title, why, "Noticed ...", steps, "Decisions and updates", resource, a clash list, the bin and
+  "Task banao", which opens the Assistant's `ActionPreview`; Confirm saves the task, then the card is
+  done), `queries` (`makeSuggestions` calls `suggest` and upserts; `findSuggestion`, `knownRefs`),
+  `validators` (zod), `logic` (IST clash maths, `taskFrom`: due 09:00 IST on the deadline),
+  `sharedText` (a shared text, in memory only), `parts` (source tiles: slate mail/share, blue calendar).
+- `google`: read-only Gmail and Calendar from the phone. `native` (the library, or null in Expo Go),
+  `connection` (state, connect, restore, disconnect; the access token only in memory; a second 401
+  or a 403 is "expired"), `prefs` (on the phone: mail off, calendar on), `ConnectionsSection`
+  (Settings), `GoogleSync` (restore and `checkMail` on open and return), `gmail` (3 days, no
+  Promotions or Social, 40 at most, metadata and snippet; `mailFilter` drops OTP, password, bank,
+  card and payment mail first; seen ids on the phone; once per 30 minutes), `calendar` (primary,
+  14 days; briefing counts and titles; `useUpcomingEvents`), `UpcomingEvents`, `GoogleBanner`.
+- `news`: `NewsCard` ("Aaj ki khabar", Home and More > News), `queries` (`news_digest`, cached in
+  `daily_cache`), `validators`.
+- `share`: `ShareSync` (`expo-share-intent`, text and links only: "Soch raha hoon...", then the
+  card; a plain card when the AI sees nothing), `logic` (4000 characters, a link alone keeps the link).
 - `daily`: `BriefingCard`, `LearnCard`, `LearnScreen`, `parts` (shimmer, could-not-load), `queries`,
   `cache` (`getOrCreateDaily` over `daily_cache`), `logic` (the AI's input, chip figures), `learn`,
   `validators`.
@@ -86,7 +104,6 @@ line; `Tile` category block; `Panel` the same block with nothing to press; `Badg
 `Toast` (may carry an action, such as "Undo"); `ChipRow` the one sideways strip; `ActionSheet` the
 "⋮" and long-press choices; `ScreenHeader` back, title and one control; `Skeleton`; `Enter`/`useEntering` list stagger; `Glow` gold glow; `Mascot` robot (renders
 nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launching.ts` context.
-`components/Placeholder.tsx` stands in for unbuilt screens.
 
 ## Theme and contrast (`src/theme/`)
 
@@ -123,7 +140,7 @@ nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launc
 
 Tables: `user_settings` (goals, briefing_time, interests, ai_daily_cap, reminder switches),
 `tasks`, `transactions`, `budgets`, `savings_goals`, `notes`, `note_folders`, `water_logs`,
-`meal_logs`, `habits`, `habit_logs`, `focus_sessions`, `accounts`, `bills`, `daily_cache`, `ai_usage_daily`, `search_usage_monthly`,
+`meal_logs`, `habits`, `habit_logs`, `focus_sessions`, `accounts`, `bills`, `suggestions`, `daily_cache`, `ai_usage_daily`, `search_usage_monthly`,
 `news_digests`.
 Not used by the app yet: `news_digests`.
 
@@ -143,9 +160,10 @@ Not used by the app yet: `news_digests`.
 | `20261214000005_focus_sessions` | soft delete on focus sessions |
 | `20261214000006_accounts_tags_splits` | `accounts` (a default Cash for every user), `account_id`, `tags` and `splits` on transactions |
 | `20261214000007_bills` | `bills` and `pay_bill` |
+| `20261214000008_suggestions` | `suggestions` (one card per source item; never the mail or shared text) |
 
-The last two are **not pushed yet** (2026-12-14). Push them before running or building this app: it
-reads the new columns. The installed app keeps working after the push.
+`20261214000008_suggestions` is **not pushed yet** (2026-12-14). Push it before running or building
+this app. The installed app keeps working after the push.
 
 - `anon` has no access. A new table needs RLS, policies and its own `grant` (none is automatic).
   `user_settings` updates are granted column by column. `ai_usage_daily`, `search_usage_monthly` and
@@ -164,7 +182,9 @@ reads the new columns. The installed app keeps working after the push.
 | `briefing` | `daily/queries` | `validateBriefing` |
 | `learning_card` (asked again if a title repeats) | `daily/learn` | `validateLearningCard` |
 | `web_search` (temperature 0) | `AssistantScreen` | `parseWebAnswer` |
-| `mail_digest` | none yet (prompt only) | none yet |
+| `mail_digest` | none (prompt only, unused) | none |
+| `suggest` | `suggestions/queries` (Gmail, Share) | `validateCards` (server: `suggest.ts`) |
+| `news_digest` | `news/queries` | `validateNews` (server: `news.ts`) |
 
 - Prompts are server-side (`prompts.ts`); `tips.ts` builds the tip text and comparisons itself.
 - Models `openai/gpt-oss-120b`, then `-20b`. Input cap 20,000 characters. Daily cap per user
@@ -181,7 +201,14 @@ reads the new columns. The installed app keeps working after the push.
   never amounts (this prompt change needs `ai` deployed).
 - The briefing also gets habit counts (total, left today, best streak), never habit names; task
   titles that look like junk are left out of it.
-- No `news-digest` function exists yet.
+- `suggest`: at most 10 items (snippet 300, a share 4000); the server keeps a card only for an item
+  that was sent, one each, with the card's fields only, and sets each fact's source itself.
+- `news_digest`: six public RSS feeds (5 s, 512 KB each, a feed down is skipped); the model picks by
+  number, so links and source names always come from the feeds. 503 `news_unavailable` when no feed
+  answers (refunded). No separate `news-digest` function.
+- The briefing also gets Calendar's today and tomorrow (counts and up to 5 titles), when connected
+  and switched on (prompt change: `ai` needs a deploy).
+- `zod` is a root dev dependency so `deno test` resolves `npm:zod@4`; Deno runs as `npx deno`.
 
 ## Notifications and reminders
 
@@ -210,8 +237,10 @@ reads the new columns. The installed app keeps working after the push.
 
 ## Builds and config
 
-- `eas.json` has one profile, `preview` (internal APK); Supabase values come from the EAS
-  environment. `app.json` holds `versionCode` (2): raise it for each new APK.
+- `eas.json` has one profile, `preview` (internal APK); Supabase values and
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` come from the EAS environment. `app.json` holds `versionCode`
+  (4): raise it for each new APK. Plugins include Google sign-in (an `iosUrlScheme` only because the
+  plugin requires one) and `expo-share-intent` (`text/*`, iOS off).
 
 ## Known quirks
 
@@ -222,7 +251,8 @@ reads the new columns. The installed app keeps working after the push.
   Reanimated's mock shared values (see `notes-layout.test.tsx`).
 - Development builds and Expo Go draw a floating gear: the Assistant header leaves room for it.
 - `npm run lint` is declared but ESLint is not installed or configured.
-- `@react-native-google-signin/google-signin` is installed, not yet imported.
+- Google sign-in and sharing are native: they need the new APK; Expo Go says "Ye APK mein chalega"
+  and sharing is simply off there.
 - `expo-local-authentication` is native: the lock needs a new APK.
 - The untracked root `app.json` (`{"expo": {}}`) is not the app's; `app/app.json` is.
 - Before any Play Store release: remove `USE_EXACT_ALARM` (see Task 12 in the plan).

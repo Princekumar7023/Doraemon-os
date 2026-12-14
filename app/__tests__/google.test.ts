@@ -125,6 +125,16 @@ describe('the connection', () => {
     await expect(restoreGoogle()).resolves.toMatchObject({ status: 'expired' });
   });
 
+  it('a restore that never answers ends as "expired" instead of waiting forever', async () => {
+    jest.useFakeTimers();
+    mockLibrary.GoogleSignin.hasPreviousSignIn.mockReturnValue(true);
+    mockLibrary.GoogleSignin.signInSilently.mockReturnValue(new Promise(() => {}));
+    const restored = restoreGoogle();
+    await jest.advanceTimersByTimeAsync(8000);
+    await expect(restored).resolves.toMatchObject({ status: 'expired' });
+    jest.useRealTimers();
+  });
+
   it('keeps the token in memory only, and sends it only to Google', async () => {
     mockLibrary.GoogleSignin.signIn.mockResolvedValue(user());
     await connectGoogle();
