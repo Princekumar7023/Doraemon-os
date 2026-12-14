@@ -20,15 +20,20 @@ jest.mock('@/lib/supabase', () => ({
 }));
 
 // The finger's part of a swipe is the library's; here opening is called as it would call it.
+const mockClosed: string[] = [];
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const { useImperativeHandle } = require('react');
   const { View } = require('react-native');
   return {
     __esModule: true,
-    default: ({ testID, onSwipeableOpen, children }: Record<string, never>) => (
-      <View testID={testID} {...{ onSwipeableOpen }}>
-        {children}
-      </View>
-    ),
+    default: ({ ref, testID, onSwipeableOpen, children }: Record<string, never>) => {
+      useImperativeHandle(ref, () => ({ close: () => mockClosed.push(testID) }), [testID]);
+      return (
+        <View testID={testID} {...{ onSwipeableOpen }}>
+          {children}
+        </View>
+      );
+    },
   };
 });
 
@@ -117,6 +122,7 @@ async function renderNotes() {
 
 beforeEach(() => {
   mockTable.reset();
+  mockClosed.length = 0;
   __auth.reset();
   jest.useFakeTimers({ now: NOW });
   client = new QueryClient({
@@ -254,6 +260,8 @@ describe('list', () => {
     );
     expect(listed()).toEqual(['a']);
     expect(screen.queryByTestId('undo-delete')).toBeNull();
+    // Not left swiped open.
+    expect(mockClosed).toEqual(['swipe-a']);
   });
 
   it('says so when "Undo" fails', async () => {

@@ -1,6 +1,7 @@
 /** One note in the list. Swiped left it is deleted; held, it opens its menu. */
+import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
@@ -27,6 +28,7 @@ type Props = {
 
 export function NoteCard({ note, today, onOpen, onDelete, onLock, onMove, onMenu }: Props) {
   const locked = note.locked ?? false;
+  const swipe = useRef<SwipeableMethods>(null);
   // A locked note's text is never drawn or read out here.
   const preview = locked ? '' : cut(note.body, PREVIEW);
   const title = note.title || (locked ? 'Locked note' : '(No title)');
@@ -47,15 +49,20 @@ export function NoteCard({ note, today, onOpen, onDelete, onLock, onMove, onMenu
   return (
     <View style={styles.wrap}>
       <ReanimatedSwipeable
+        ref={swipe}
         testID={`swipe-${note.id}`}
         friction={1}
         rightThreshold={size.swipeThreshold}
         overshootRight={false}
         // A drag to the right never starts: there is nothing on that side.
         dragOffsetFromLeft={Number.MAX_SAFE_INTEGER}
-        renderRightActions={DeletePanel}
+        renderRightActions={deletePanel}
         // There is only the right side, so opening at all is a swipe to the left.
-        onSwipeableOpen={onDelete}>
+        onSwipeableOpen={() => {
+          // Closed again, so that a note which could not be deleted is not left swiped open.
+          swipe.current?.close();
+          onDelete();
+        }}>
         <Press
           testID={`note-row-${note.id}`}
           accessibilityLabel={spoken}
@@ -111,8 +118,11 @@ export function NoteCard({ note, today, onOpen, onDelete, onLock, onMove, onMenu
   );
 }
 
-/** What the swipe uncovers. Screen readers use the card's own "Delete" action instead. */
-function DeletePanel() {
+/**
+ * What the swipe uncovers. Screen readers use the card's own "Delete" action instead.
+ * A plain function, lower case: the swipeable calls it, so it must not be compiled as a component.
+ */
+function deletePanel() {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.panel}>
       <TrashIcon size={size.icon} color={color.text} />
