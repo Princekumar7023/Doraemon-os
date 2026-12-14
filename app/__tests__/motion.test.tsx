@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { ActionSheet } from '@/components/ui/ActionSheet';
 import { BigNumber } from '@/components/ui/BigNumber';
 import { SavedMark } from '@/features/assistant/ActionPreview';
 import { Orb } from '@/features/assistant/Orb';
@@ -265,5 +266,12 @@ describe('the habit celebration with motion on', () => {
     expect(shown()).toBeNull();
     await screen.rerender(<Celebration run={1} />);
     expect(shown()).toBeNull();
+  });
+});
+
+describe('the bottom sheet with motion on', () => {
+  it('fades in', async () => {
+    await render(<ActionSheet testID="sheet" sections={[]} onClose={() => {}} />);
+    expect(screen.getByTestId('sheet').props.animationType).toBe('fade');
   });
 });

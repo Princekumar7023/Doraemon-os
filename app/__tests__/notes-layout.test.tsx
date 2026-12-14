@@ -9,9 +9,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { PropsWithChildren } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import NotesRoute from '../app/more/notes';
 import { createFakeNotesTable } from '../test-utils/fake-notes-table';
+
+// Reanimated's Jest mock has no listeners on a shared value, and the real swipe adds one.
+// Patched here rather than with jest.mock: expo-router's testing library mocks it again.
+const Reanimated = require('react-native-reanimated');
+const plainSharedValue = Reanimated.useSharedValue;
+const none = () => {};
+Reanimated.useSharedValue = (initial: unknown) =>
+  new Proxy(plainSharedValue(initial), {
+    get: (target, prop) =>
+      prop === 'addListener' || prop === 'removeListener' ? none : Reflect.get(target, prop),
+  });
 
 const mockTable = createFakeNotesTable();
 jest.mock('@/lib/supabase', () => ({
@@ -44,8 +56,11 @@ async function renderNotes() {
   await renderRouter(
     { index: NotesRoute },
     {
+      // As the root layout does: the cards' swipe needs it. These tests draw the real one.
       wrapper: ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        <GestureHandlerRootView>
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        </GestureHandlerRootView>
       ),
     },
   );
@@ -78,6 +93,11 @@ it('keeps the folder strip of quick capture full height too', async () => {
   await waitFor(() => expect(screen.getByTestId('capture-folder-row')).toBeOnTheScreen());
 
   expect(styleOf('capture-folder-row')).toMatchObject({ flexGrow: 0, flexShrink: 0 });
+});
+
+it('has the gesture root that swiping a card needs, at the top of the app', () => {
+  const layout = readFileSync(resolve(__dirname, '../app/_layout.tsx'), 'utf8');
+  expect(layout).toMatch(/<GestureHandlerRootView[\s\S]*<RootNavigator \/>[\s\S]*<\/GestureHandlerRootView>/);
 });
 
 /** Every sideways strip goes through `ChipRow`, so the rule above cannot be forgotten. */

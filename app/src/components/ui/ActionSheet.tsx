@@ -53,7 +53,8 @@ export function ActionSheet({ testID, title, sections, onClose }: Props) {
           style={styles.scrim}>
           <View style={styles.dim} />
         </Pressable>
-        <View accessibilityViewIsModal style={[styles.panel, { paddingBottom: space.md + insets.bottom }]}>
+        {/* The Modal keeps a screen reader in here; the dimmed page stays reachable to close it. */}
+        <View style={[styles.panel, { paddingBottom: space.md + insets.bottom }]}>
           {title !== undefined && (
             <AppText variant="heading" accessibilityRole="header" numberOfLines={2} style={styles.title}>
               {title}

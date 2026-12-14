@@ -30,6 +30,11 @@ export function cut(text: string, max: number): string {
   return text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 }
 
+/** A folder's name kept short enough for a chip. */
+export function shortName(name: string): string {
+  return name.length > 24 ? `${cut(name, 24)}…` : name;
+}
+
 /** Why the note cannot be saved, or null if it can. */
 export function noteProblem(draft: NoteDraft): 'empty' | 'too-long' | null {
   if (draft.title.trim() === '' && draft.body.trim() === '') return 'empty';
@@ -122,7 +127,7 @@ export type NoteSort = (typeof SORTS)[number];
 export const SORT_LABELS: Record<NoteSort, string> = {
   latest: 'Latest',
   oldest: 'Oldest',
-  reminder: 'Reminder',
+  reminder: 'Reminder time',
   title: 'A to Z',
 };
 

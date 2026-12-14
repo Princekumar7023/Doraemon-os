@@ -62,7 +62,8 @@ export function FolderNameSheet({ folder, folders, onDone, onClose }: Props) {
           {failureText(write.error, 'Folder save nahi hua.', 'Folder save nahi hua. Internet check karo.')}
         </Banner>
       )}
-      {problem && dirty && <Banner tone="warning">{problem}</Banner>}
+      {/* Not while saving: the new folder is then in the list, and would be called taken. */}
+      {problem && dirty && !write.isPending && !write.isSuccess && <Banner tone="warning">{problem}</Banner>}
       <View style={styles.box}>
         <Input
           ref={input}

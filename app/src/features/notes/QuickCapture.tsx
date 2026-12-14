@@ -14,12 +14,26 @@ import { DEFAULT_FOLDER, folderLabel, noteFromText, noteProblem, tooLongMessage 
 import { closeUnlessDirty, NoteSheet } from './NoteSheet';
 import { useFolders, useQuickCapture } from './queries';
 
+type Props = {
+  inset?: number;
+  folder?: string;
+  /** True when something else on the screen asks for the box; `onClose` then puts it back. */
+  open?: boolean;
+  onClose?: () => void;
+};
+
 /**
  * The floating "+" button and the box it opens. Put it last inside a screen.
  * `inset` lifts it above the system navigation bar on screens without a tab bar.
  */
-export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: number; folder?: string }) {
-  const [open, setOpen] = useState(false);
+export function QuickCapture(props: Props) {
+  const { inset = 0, folder = DEFAULT_FOLDER, open: asked = false, onClose } = props;
+  const [tapped, setTapped] = useState(false);
+  const open = tapped || asked;
+  const close = () => {
+    setTapped(false);
+    onClose?.();
+  };
   // The folder the last capture went to, while the message about it shows.
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -42,7 +56,7 @@ export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: n
         label="Quick capture"
         onPress={() => {
           setSaved(null);
-          setOpen(true);
+          setTapped(true);
         }}
         style={[styles.fab, { bottom: space.lg + inset }]}
       />
@@ -50,9 +64,9 @@ export function QuickCapture({ inset = 0, folder = DEFAULT_FOLDER }: { inset?: n
         // Unmounted on close, so the next capture starts empty with a new id.
         <CaptureSheet
           folder={folder}
-          onClose={() => setOpen(false)}
+          onClose={close}
           onSaved={(into) => {
-            setOpen(false);
+            close();
             setSaved(into);
           }}
         />

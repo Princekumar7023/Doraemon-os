@@ -37,6 +37,13 @@ export function useDeleted(kind: TrashKind) {
   return useQuery({ queryKey: [TRASH_KEY, kind], queryFn: () => fetchDeleted(kind), staleTime: 0 });
 }
 
+/** How many are in Recently Deleted; 0 while that is not known. */
+export function useDeletedCount(): number {
+  const notes = useDeleted('note');
+  const tasks = useDeleted('task');
+  return (notes.data?.length ?? 0) + (tasks.data?.length ?? 0);
+}
+
 function useTrashWrite(write: (item: Trashed) => PromiseLike<{ error: unknown }>) {
   const client = useQueryClient();
   return useMutation({

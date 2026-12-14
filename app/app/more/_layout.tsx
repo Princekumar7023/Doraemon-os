@@ -21,7 +21,8 @@ export default function MoreLayout() {
         animation: 'fade',
       }}>
       {MORE_SCREENS.map(({ name, title }) => (
-        <Stack.Screen key={name} name={name} options={{ title }} />
+        // Notes draws its own header, with the "⋮" menu on the right.
+        <Stack.Screen key={name} name={name} options={{ title, headerShown: name !== 'notes' }} />
       ))}
     </Stack>
   );

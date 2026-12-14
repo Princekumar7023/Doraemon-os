@@ -161,6 +161,46 @@ export function useDeleteNote() {
   });
 }
 
+/** Brings a just-deleted note back: the "Undo" of a delete. */
+export function useRestoreNote() {
+  const client = useQueryClient();
+  return useMutation({
+    ...WRITE,
+    mutationFn: async (note: Note) => {
+      const { error } = await supabase
+        .from('notes')
+        .update({ deleted_at: null })
+        .eq('id', note.id)
+        .select('id')
+        .single();
+      if (error) throw error;
+    },
+    onMutate: async (note) => {
+      await client.cancelQueries({ queryKey: KEY });
+      edit(client, (notes) => [...notes.filter((n) => n.id !== note.id), note]);
+    },
+    onError: (_error, note) => edit(client, (notes) => notes.filter((n) => n.id !== note.id)),
+    onSettled: () => {
+      reloadWhenIdle(client);
+      void client.invalidateQueries({ queryKey: [TRASH_KEY] });
+    },
+  });
+}
+
+/** Changes only the lock or the folder, leaving the words as the database has them. */
+export function useEditNote() {
+  return useNoteWrite(async ({ id, ...patch }: { id: string; locked?: boolean; folder?: string }) => {
+    const { data, error } = await supabase
+      .from('notes')
+      .update(patch)
+      .eq('id', id)
+      .select(COLUMNS)
+      .single();
+    if (error) throw error;
+    return data as Note;
+  });
+}
+
 function useFolderWrite<V>(write: (variables: V) => PromiseLike<{ error: unknown }>) {
   const client = useQueryClient();
   return useMutation({

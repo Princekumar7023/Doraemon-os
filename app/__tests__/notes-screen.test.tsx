@@ -19,6 +19,19 @@ jest.mock('@/lib/supabase', () => ({
   },
 }));
 
+// The finger's part of a swipe is the library's; here opening is called as it would call it.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ testID, onSwipeableOpen, children }: Record<string, never>) => (
+      <View testID={testID} {...{ onSwipeableOpen }}>
+        {children}
+      </View>
+    ),
+  };
+});
+
 // The first test compiles the screen, which takes longer than 5 s on a cold Jest cache.
 jest.setTimeout(30_000);
 
@@ -53,6 +66,22 @@ const answerAlert = async (label: string) => {
 const value = (testID: string) => screen.getByTestId(testID).props.value;
 const listed = () =>
   screen.queryAllByTestId(/^note-row-/).map((row) => row.props.testID.slice('note-row-'.length));
+const swipe = async (id: string) => {
+  await fireEvent(screen.getByTestId(`swipe-${id}`), 'swipeableOpen');
+};
+const hold = async (id: string) => {
+  await fireEvent(screen.getByTestId(`note-row-${id}`), 'longPress');
+};
+/** A choice from a screen reader's actions menu. */
+const action = async (id: string, actionName: string) => {
+  await fireEvent(screen.getByTestId(`note-row-${id}`), 'accessibilityAction', {
+    nativeEvent: { actionName },
+  });
+};
+const menu = async (choice: string) => {
+  await press('notes-menu');
+  await press(choice);
+};
 const editor = () => screen.queryByTestId('note-editor');
 const sheet = () => screen.queryByTestId('capture-sheet');
 
@@ -98,6 +127,13 @@ describe('list', () => {
   it('starts empty', async () => {
     await renderNotes();
     expect(screen.getByText('Abhi koi note nahi hai.')).toBeOnTheScreen();
+    expect(screen.getByTestId('mascot-happy')).toBeOnTheScreen();
+
+    await press('empty-write');
+    expect(screen.getByText('Pehla note likho')).toBeOnTheScreen();
+    expect(sheet()).toBeOnTheScreen();
+    await press('capture-cancel');
+    expect(sheet()).toBeNull();
   });
 
   it('shows the newest first, with IST dates', async () => {
@@ -135,25 +171,62 @@ describe('list', () => {
     await type('notes-search', 'yoga');
     expect(screen.getByText('Koi note match nahi hua.')).toBeOnTheScreen();
 
-    await type('notes-search', '');
+    await press('clear-search');
+    expect(value('notes-search')).toBe('');
     await press('filter-all');
     expect(listed()).toHaveLength(3);
   });
 
-  it('deletes only after confirming, only softly, and leaves an emptied folder', async () => {
+  it('deletes on a swipe, only softly, and leaves an emptied folder', async () => {
     mockTable.add({ id: 'a', title: 'keep' });
     mockTable.add({ id: 'b', title: 'bye', folder: 'Temp' });
     await renderNotes();
     await press('filter-folder-Temp');
 
-    await press('delete-b');
-    expect(mockTable.writes()).toEqual([]);
-    await answerAlert('Delete');
+    await swipe('b');
 
     await waitFor(() => expect(listed()).toEqual(['a']));
+    expect(alertTitle).toBeUndefined();
     expect(screen.queryByTestId('filter-folder-Temp')).toBeNull();
     expect(mockTable.rows).toHaveLength(2);
     expect(mockTable.rows[1].deleted_at).not.toBeNull();
+    expect(screen.getByText('Note delete hua')).toBeOnTheScreen();
+  });
+
+  it('brings the note back with "Undo", which stays for 5 seconds', async () => {
+    mockTable.add({ id: 'a', title: 'oops' });
+    await renderNotes();
+    await swipe('a');
+    await waitFor(() => expect(listed()).toEqual([]));
+
+    await act(async () => void jest.advanceTimersByTime(4_000));
+    await press('undo-delete');
+
+    await waitFor(() => expect(listed()).toEqual(['a']));
+    await waitFor(() => expect(mockTable.rows[0].deleted_at).toBeNull());
+    expect(screen.queryByText('Note delete hua')).toBeNull();
+
+    await swipe('a');
+    await waitFor(() => expect(screen.getByTestId('undo-delete')).toBeOnTheScreen());
+    await act(async () => void jest.advanceTimersByTime(5_000));
+    expect(screen.queryByTestId('undo-delete')).toBeNull();
+    expect(mockTable.rows[0].deleted_at).not.toBeNull();
+  });
+
+  it.each(['the menu', 'a screen reader'])('deletes from %s too', async (how) => {
+    mockTable.add({ id: 'a', title: 'bye' });
+    await renderNotes();
+
+    if (how === 'the menu') {
+      await hold('a');
+      await press('menu-delete');
+    } else {
+      await action('a', 'delete');
+    }
+
+    await waitFor(() => expect(listed()).toEqual([]));
+    expect(mockTable.rows[0].deleted_at).not.toBeNull();
+    expect(screen.getByTestId('undo-delete')).toBeOnTheScreen();
   });
 
   it('keeps the note and says so when deleting fails', async () => {
@@ -161,13 +234,28 @@ describe('list', () => {
     await renderNotes();
     mockTable.error = NETWORK_ERROR;
 
-    await press('delete-a');
-    await answerAlert('Delete');
+    await swipe('a');
 
     await waitFor(() =>
       expect(screen.getByText('Delete nahi hua. Internet check karo.')).toBeOnTheScreen(),
     );
     expect(listed()).toEqual(['a']);
+    expect(screen.queryByTestId('undo-delete')).toBeNull();
+  });
+
+  it('says so when "Undo" fails', async () => {
+    mockTable.add({ id: 'a', title: 'gone' });
+    await renderNotes();
+    await swipe('a');
+    await waitFor(() => expect(mockTable.rows[0].deleted_at).not.toBeNull());
+
+    mockTable.error = NETWORK_ERROR;
+    await press('undo-delete');
+
+    await waitFor(() =>
+      expect(screen.getByText('Wapas nahi aaya. Recently Deleted se wapas lao.')).toBeOnTheScreen(),
+    );
+    expect(listed()).toEqual([]);
   });
 
   it('offers a retry when the list cannot load', async () => {
@@ -542,23 +630,155 @@ describe('locked notes', () => {
   });
 });
 
+describe('cards and their menu', () => {
+  it('shows the preview, folder tag, date and bell', async () => {
+    mockTable.add({
+      id: 'a',
+      title: 'Call',
+      body: 'about rent',
+      folder: 'Home',
+      updated_at: '2026-11-30T18:45:00Z',
+      remind_at: '2026-12-02T03:30:00Z',
+    });
+    await renderNotes();
+
+    const card = within(screen.getByTestId('note-row-a'));
+    expect(card.getByText('about rent')).toBeOnTheScreen();
+    expect(card.getByTestId('note-folder-tag-a')).toHaveTextContent('Home');
+    expect(card.getByText('Today, 12:15 AM')).toBeOnTheScreen();
+    expect(card.getByTestId('note-bell-a')).toBeOnTheScreen();
+    expect(screen.getByTestId('note-row-a').props.accessibilityLabel).toMatch(/Home.*Reminder/);
+  });
+
+  it('shows only the title and a lock on a locked note', async () => {
+    mockTable.add({
+      id: 'a',
+      title: 'Bank',
+      body: 'PIN 4321',
+      folder: 'Money',
+      locked: true,
+      remind_at: '2026-12-02T03:30:00Z',
+    });
+    await renderNotes();
+
+    const card = within(screen.getByTestId('note-row-a'));
+    expect(card.getByText('Bank')).toBeOnTheScreen();
+    expect(card.getByTestId('note-lock-icon')).toBeOnTheScreen();
+    expect(card.queryByText(/4321|Money|AM|PM/)).toBeNull();
+    expect(card.queryByTestId('note-bell-a')).toBeNull();
+    expect(screen.getByTestId('note-row-a').props.accessibilityLabel).toBe('Locked note, Bank');
+  });
+
+  it('offers the three actions to a screen reader', async () => {
+    mockTable.add({ id: 'a', title: 'x' });
+    await renderNotes();
+    expect(screen.getByTestId('note-row-a').props.accessibilityActions).toEqual([
+      { name: 'delete', label: 'Delete' },
+      { name: 'lock', label: 'Lock' },
+      { name: 'move', label: 'Move to folder' },
+    ]);
+  });
+
+  it('locks and unlocks from the menu, only after the phone says yes', async () => {
+    mockTable.add({ id: 'a', title: 'plain', body: 'words' });
+    await renderNotes();
+
+    await hold('a');
+    await press('menu-lock');
+    await waitFor(() => expect(mockTable.rows[0].locked).toBe(true));
+    await waitFor(() => expect(screen.queryByText('words')).toBeNull());
+
+    __auth.result = { success: false, error: 'user_cancel' };
+    await hold('a');
+    expect(screen.getByText('Unlock')).toBeOnTheScreen();
+    await press('menu-lock');
+    await waitFor(() => expect(screen.getByText('Note band hi raha.')).toBeOnTheScreen());
+    expect(mockTable.rows[0].locked).toBe(true);
+    expect(mockTable.rows[0].body).toBe('words');
+    expect(__auth.prompts).toEqual(['Note lock karo', 'Note ka lock hatao']);
+  });
+
+  it('moves a note to a folder, or to a new one', async () => {
+    mockTable.add({ id: 'a', title: 'one', body: 'keep me' });
+    mockTable.add({ id: 'b', title: 'two', folder: 'Work' });
+    await renderNotes();
+
+    await hold('a');
+    await press('menu-move');
+    await press('move-to-Work');
+    await waitFor(() => expect(mockTable.rows[0].folder).toBe('Work'));
+    expect(mockTable.rows[0].body).toBe('keep me');
+
+    await action('a', 'move');
+    await press('move-new-folder');
+    await type('folder-name', ' Ideas ');
+    await press('folder-save');
+    await waitFor(() => expect(mockTable.rows[0].folder).toBe('Ideas'));
+    expect(mockTable.folders.map((made) => made.name)).toEqual(['Ideas']);
+  });
+});
+
 describe('folders, sort and Recently Deleted', () => {
+  it('keeps only the "⋮" on the screen, and the folder actions inside it', async () => {
+    mockTable.add({ id: 'a', title: 'x', folder: 'Work' });
+    await renderNotes();
+    expect(screen.getByLabelText('More options')).toBeOnTheScreen();
+    for (const gone of ['new-folder', 'open-trash', 'rename-folder', 'delete-folder']) {
+      expect(screen.queryByTestId(gone)).toBeNull();
+    }
+
+    await press('notes-menu');
+    expect(screen.queryByTestId('rename-folder')).toBeNull();
+    expect(screen.getByTestId('sort-latest').props.accessibilityState.checked).toBe(true);
+    await press('notes-menu-sheet-scrim');
+
+    await press('filter-folder-Work');
+    await press('notes-menu');
+    expect(screen.getByTestId('rename-folder')).toBeOnTheScreen();
+    expect(screen.getByTestId('delete-folder')).toBeOnTheScreen();
+  });
+
+  it('counts what is in Recently Deleted', async () => {
+    mockTable.add({ id: 'a', deleted_at: '2026-11-29T00:00:00Z', title: 'x' });
+    mockTable.add({ id: 'b', deleted_at: '2026-11-29T00:00:00Z', title: 'y' });
+    await renderNotes();
+    await press('notes-menu');
+    await waitFor(() => expect(screen.getByTestId('open-trash-count')).toHaveTextContent('2'));
+  });
+
+  it('refuses a folder name already taken, whatever the letters', async () => {
+    mockTable.add({ id: 'a', title: 'x', folder: 'Work' });
+    await renderNotes();
+    await press('add-folder');
+
+    for (const [typed, problem] of [
+      ['  wORK ', 'Is naam ka folder pehle se hai.'],
+      ['sab notes', 'Yeh naam pehle se liya hua hai.'],
+      ['   ', 'Folder ka naam likho.'],
+    ]) {
+      await type('folder-name', typed);
+      expect(screen.getByText(problem)).toBeOnTheScreen();
+      expect(screen.getByTestId('folder-save')).toBeDisabled();
+    }
+    expect(mockTable.folders).toEqual([]);
+  });
+
   it('makes an empty folder, renames it and deletes it without losing notes', async () => {
     mockTable.add({ id: 'a', title: 'kept', folder: 'Work' });
     await renderNotes();
 
-    await press('new-folder');
+    await menu('new-folder');
     await type('folder-name', 'Ideas');
     await press('folder-save');
     await waitFor(() => expect(screen.getByText('Ideas · 0')).toBeOnTheScreen());
 
     await press('filter-folder-Work');
-    await press('rename-folder');
+    await menu('rename-folder');
     await type('folder-name', 'Office');
     await press('folder-save');
     await waitFor(() => expect(screen.getByText('Office · 1')).toBeOnTheScreen());
 
-    await press('delete-folder');
+    await menu('delete-folder');
     await answerAlert('Delete');
     await waitFor(() => expect(screen.queryByTestId('filter-folder-Office')).toBeNull());
     expect(listed()).toEqual(['a']);
@@ -585,7 +805,7 @@ describe('folders, sort and Recently Deleted', () => {
     mockTable.add({ id: 'a', title: 'back', deleted_at: '2026-11-29T00:00:00Z' });
     mockTable.add({ id: 'b', title: 'gone', body: 'hidden words', locked: true, deleted_at: '2026-11-30T00:00:00Z' });
     await renderNotes();
-    await press('open-trash');
+    await menu('open-trash');
     await waitFor(() => expect(screen.getByTestId('restore-a')).toBeOnTheScreen());
     expect(screen.queryByText(/hidden words/)).toBeNull();
 
