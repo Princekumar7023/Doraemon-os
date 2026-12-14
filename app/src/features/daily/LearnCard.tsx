@@ -5,17 +5,8 @@ import Animated, { withTiming, type EntryAnimationsValues, type ExitAnimationsVa
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import {
-  ArrowRightIcon,
-  BookOpenIcon,
-  CoinsIcon,
-  CpuIcon,
-  FlaskIcon,
-  HeartbeatIcon,
-  LightbulbIcon,
-  LightningIcon,
-  type Icon,
-} from '@/components/ui/icons';
+import { IconButton } from '@/components/ui/IconButton';
+import { ArrowRightIcon, BookmarkSimpleIcon, type Icon } from '@/components/ui/icons';
 import { tick } from '@/components/ui/Press';
 import { useToday } from '@/lib/useToday';
 import { color, motion, radius, space, stroke } from '@/theme/theme';
@@ -24,22 +15,14 @@ import { useMotion } from '@/theme/useMotion';
 import { sentenceCase } from './logic';
 import { cardStyle, Problem, problemText, Shimmer } from './parts';
 import { useLearnCard } from './queries';
+import { toggleSavedCard, useSavedCards } from './savedCards';
 import { TopicArt } from './TopicArt';
+import { TOPICS, topicIcon, type TopicId } from './topics';
 import type { LearnCard as Card } from './validators';
 
 const FAILED = 'Card load nahi hua.';
 
-const TOPIC_ICONS: [RegExp, Icon][] = [
-  [/tech|\bai\b|computer|code|internet/i, CpuIcon],
-  [/money|paisa|financ|invest|bank|tax/i, CoinsIcon],
-  [/health|sehat|body|food|sleep|fitness/i, HeartbeatIcon],
-  [/product|habit|focus|time/i, LightningIcon],
-  [/science|space|vigyan|nature/i, FlaskIcon],
-  [/history|book|language/i, BookOpenIcon],
-];
-
-export const topicIcon = (topic: string): Icon =>
-  TOPIC_ICONS.find(([pattern]) => pattern.test(topic))?.[1] ?? LightbulbIcon;
+export { topicIcon };
 
 /** "Aur ek": the new card comes in from the right... */
 function fromRight(_values: EntryAnimationsValues) {
@@ -65,10 +48,13 @@ function toLeft(_values: ExitAnimationsValues) {
   };
 }
 
-export function LearnCard() {
+/** The day's card, or with `topic` that topic's card of the day. */
+export function LearnCard({ topic }: { topic?: TopicId }) {
   const today = useToday();
   const moving = useMotion();
-  const { query, refresh } = useLearnCard(today);
+  const { query, refresh } = useLearnCard(today, topic);
+  const testID = topic ? 'learn-topic-card' : 'home-learn';
+  const chosen = TOPICS.find((one) => one.id === topic);
   // The first card arrives with its tile; only a swapped one slides in.
   const [swapped, setSwapped] = useState(false);
   const card = query.data?.card;
@@ -80,9 +66,9 @@ export function LearnCard() {
   };
 
   return (
-    <View testID="home-learn" style={cardStyle}>
+    <View testID={testID} style={cardStyle}>
       <AppText variant="caption" tone="text2">
-        Din ka card
+        {chosen ? `${chosen.label} ka card` : 'Din ka card'}
       </AppText>
 
       {card ? (
@@ -92,11 +78,11 @@ export function LearnCard() {
               key={card.title}
               entering={moving && swapped ? fromRight : undefined}
               exiting={moving ? toLeft : undefined}>
-              <Words card={card} />
+              <Words card={card} icon={chosen?.icon} />
             </Animated.View>
           </View>
           <Button
-            testID="learn-more"
+            testID={topic ? 'learn-topic-more' : 'learn-more'}
             variant="ghost"
             icon={ArrowRightIcon}
             label={refresh.isPending ? 'Soch raha hoon...' : 'Aur ek'}
@@ -110,31 +96,51 @@ export function LearnCard() {
           )}
         </>
       ) : query.isError ? (
-        <Problem testID="home-learn" error={query.error} failed={FAILED} onRetry={() => void query.refetch()} />
+        <Problem testID={testID} error={query.error} failed={FAILED} onRetry={() => void query.refetch()} />
       ) : (
-        <Shimmer testID="home-learn-loading" />
+        <Shimmer testID={`${testID}-loading`} />
       )}
     </View>
   );
 }
 
-function Words({ card }: { card: Card }) {
-  const IconShape = topicIcon(card.topic);
+/** A card's words under its drawing, with the button that keeps it. */
+export function Words({ card, icon }: { card: Card; icon?: Icon }) {
+  const saved = useSavedCards().some((one) => one.title === card.title);
   return (
     <View style={styles.words}>
-      <TopicArt testID="topic-art" icon={IconShape} />
+      <TopicArt testID="topic-art" icon={icon ?? topicIcon(card.topic)} />
       <View style={styles.head}>
         <View style={styles.topic}>
           <AppText variant="label">{card.topic}</AppText>
         </View>
+        <View style={styles.spacer} />
+        <IconButton
+          testID="learn-save"
+          icon={BookmarkSimpleIcon}
+          filled={saved}
+          label={saved ? 'Saved se hatao' : 'Card save karo'}
+          onPress={() => {
+            tick();
+            toggleSavedCard(card);
+          }}
+        />
       </View>
+      <CardText card={card} />
+    </View>
+  );
+}
+
+export function CardText({ card }: { card: Card }) {
+  return (
+    <>
       <AppText variant="cardTitle" accessibilityRole="header">
         {sentenceCase(card.title)}
       </AppText>
       {card.lines.map((line, index) => (
         <AppText key={`${index} ${line}`}>{line}</AppText>
       ))}
-    </View>
+    </>
   );
 }
 
@@ -142,7 +148,8 @@ const styles = StyleSheet.create({
   // The sliding cards stay inside this one.
   window: { overflow: 'hidden' },
   words: { gap: space.sm },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  spacer: { flex: 1 },
   topic: {
     flexShrink: 1,
     paddingHorizontal: space.md,

@@ -7,6 +7,7 @@ import { View } from 'react-native';
 
 import { topicIcon } from '@/features/daily/LearnCard';
 import { LearnScreen } from '@/features/daily/LearnScreen';
+import { forgetSavedCards } from '@/features/daily/savedCards';
 import { CoinsIcon, CpuIcon, LightbulbIcon } from '@/components/ui/icons';
 import { AiOfflineError, AiQuotaError, AiUnavailableError } from '@/lib/ai';
 import { setHideAmounts } from '@/lib/privacy';
@@ -93,6 +94,7 @@ let client: QueryClient;
 const Page = () => <View />;
 
 beforeEach(() => {
+  forgetSavedCards();
   mockTasks.reset();
   mockMoney.reset();
   mockNotes.reset();
@@ -322,7 +324,58 @@ describe('the learning card', () => {
     mockDaily.rows.push({ kind: 'learning_card', day: TODAY, payload: { card: CARD, recent: [CARD.title] } });
     ai();
     await renderRouter({ 'more/learn': LearnScreen }, { initialUrl: '/more/learn', wrapper });
-    expect(await screen.findByText(CARD.title)).toBeOnTheScreen();
+    expect(await learn().findByText(CARD.title)).toBeOnTheScreen();
+    expect(sent('learning_card')).toEqual([]);
+  });
+
+  const openLearn = () => renderRouter({ 'more/learn': LearnScreen }, { initialUrl: '/more/learn', wrapper });
+  const topicCard = () => within(screen.getByTestId('learn-topic-card'));
+
+  it('makes a topic’s card once a day, apart from the day’s own', async () => {
+    mockDaily.rows.push({ kind: 'learning_card', day: TODAY, payload: { card: CARD, recent: [CARD.title] } });
+    ai({ learning_card: [NEXT] });
+    await openLearn();
+    await learn().findByText(CARD.title);
+    expect(screen.queryByTestId('learn-topic-card')).toBeNull();
+
+    await press('learn-topic-career');
+    expect(await topicCard().findByText(NEXT.title)).toBeOnTheScreen();
+    expect(sent('learning_card')).toEqual([{ today: TODAY, interests: 'career', recentTitles: [] }]);
+    expect(mockDaily.rows.map((row) => row.kind).sort()).toEqual(['learning_card', 'learning_card:career']);
+
+    await press('learn-topic-study');
+    await waitFor(() => expect(sent('learning_card')).toHaveLength(2));
+    await press('learn-topic-career');
+    expect(await topicCard().findByText(NEXT.title)).toBeOnTheScreen();
+    expect(sent('learning_card')).toHaveLength(2);
+  });
+
+  it('says why a topic’s card could not be made, and retries', async () => {
+    mockDaily.rows.push({ kind: 'learning_card', day: TODAY, payload: { card: CARD, recent: [CARD.title] } });
+    ai({ learning_card: [new AiQuotaError(), NEXT] });
+    await openLearn();
+    await press('learn-topic-habits');
+    expect(await screen.findByTestId('learn-topic-card-error')).toBeOnTheScreen();
+    await press('learn-topic-card-retry');
+    expect(await topicCard().findByText(NEXT.title)).toBeOnTheScreen();
+  });
+
+  it('lists recent cards, and keeps the ones saved by hand', async () => {
+    mockDaily.rows.push(
+      { kind: 'learning_card', day: TODAY, payload: { card: CARD, recent: [CARD.title] } },
+      { kind: 'learning_card:study', day: '2026-12-10', payload: { card: NEXT, recent: [NEXT.title] } },
+    );
+    ai();
+    await openLearn();
+    await waitFor(() => expect(screen.getAllByTestId('bite')).toHaveLength(2));
+
+    await press('bites-saved');
+    expect(screen.getByText('Koi saved card nahi.')).toBeOnTheScreen();
+    await screen.findByTestId('learn-save');
+    await press('learn-save');
+    expect(within(screen.getByTestId('bite')).getByText(CARD.title)).toBeOnTheScreen();
+    await press('bite-save');
+    expect(screen.getByText('Koi saved card nahi.')).toBeOnTheScreen();
     expect(sent('learning_card')).toEqual([]);
   });
 

@@ -25,6 +25,8 @@ export function createFakeDailyDb() {
     from(table: 'daily_cache' | 'user_settings') {
       const where: Partial<Record<'kind' | 'day', string>> = {};
       let latest = false;
+      let prefix: string | null = null;
+      let many = false;
       let write: FakeDailyRow | null = null;
 
       const run = () => {
@@ -40,7 +42,9 @@ export function createFakeDailyDb() {
         }
         const found = db.rows
           .filter((row) => Object.entries(where).every(([key, value]) => row[key as 'kind'] === value))
+          .filter((row) => prefix === null || row.kind.startsWith(prefix))
           .sort((a, b) => (latest ? b.day.localeCompare(a.day) : 0));
+        if (many) return { data: found.map((row) => ({ payload: row.payload })), error: null };
         return { data: found[0] ? { payload: found[0].payload } : null, error: null };
       };
 
@@ -48,6 +52,11 @@ export function createFakeDailyDb() {
         select: () => query,
         eq: (column: 'kind' | 'day', value: string) => {
           where[column] = value;
+          return query;
+        },
+        like: (_column: 'kind', pattern: string) => {
+          prefix = pattern.replace(/%$/, '');
+          many = true;
           return query;
         },
         order: () => {

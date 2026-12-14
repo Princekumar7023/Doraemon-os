@@ -4,7 +4,8 @@
  */
 import { supabase } from '@/lib/supabase';
 
-export type DailyKind = 'briefing' | 'learning_card' | 'news_digest';
+/** A learning card for a topic picked by hand has its own kind: one per topic per day. */
+export type DailyKind = 'briefing' | 'learning_card' | `learning_card:${string}` | 'news_digest';
 
 async function readDaily(kind: DailyKind, day: string): Promise<unknown> {
   // RLS limits this to the signed-in user's own rows.
@@ -29,6 +30,18 @@ export async function latestDaily(kind: DailyKind): Promise<unknown> {
     .maybeSingle();
   if (error) throw error;
   return data?.payload ?? null;
+}
+
+/** The newest learning cards of every kind, the day's own and the topics'. */
+export async function recentLearnPayloads(limit: number): Promise<unknown[]> {
+  const { data, error } = await supabase
+    .from('daily_cache')
+    .select('payload')
+    .like('kind', 'learning_card%')
+    .order('day', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((row: { payload: unknown }) => row.payload);
 }
 
 type Options<T> = {

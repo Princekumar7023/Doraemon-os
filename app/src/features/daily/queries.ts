@@ -14,12 +14,15 @@ import { useTasks } from '@/features/tasks/queries';
 import { callAi } from '@/lib/ai';
 import type { DayPart } from '@/theme/dayPart';
 
-import { getOrCreateDaily, type DailyKind } from './cache';
-import { makeLearnCard } from './learn';
+import { getOrCreateDaily, recentLearnPayloads, type DailyKind } from './cache';
+import { learnKind, makeLearnCard } from './learn';
 import { briefingInput, type BriefingInput } from './logic';
-import { must, validateBriefing, validateLearnPayload } from './validators';
+import type { TopicId } from './topics';
+import { must, validateBriefing, validateLearnPayload, type LearnCard } from './validators';
 
 export const DAILY_KEY = 'daily_cache';
+const RECENT_KEY = [DAILY_KEY, 'recent'];
+const RECENT_SHOWN = 10;
 
 /**
  * Today's stored one, made when there is none. `refresh` makes another and keeps the old one on
@@ -35,7 +38,11 @@ export function useDaily<T>(
   const client = useQueryClient();
   const query = useQuery({
     queryKey: [DAILY_KEY, kind, day],
-    queryFn: () => getOrCreateDaily(kind, day, generate, { validate }),
+    queryFn: async () => {
+      const value = await getOrCreateDaily(kind, day, generate, { validate });
+      if (kind.startsWith('learning_card')) void client.invalidateQueries({ queryKey: RECENT_KEY });
+      return value;
+    },
     enabled: ready,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
@@ -43,7 +50,10 @@ export function useDaily<T>(
   const refresh = useMutation({
     mutationKey: [DAILY_KEY, kind],
     mutationFn: () => getOrCreateDaily(kind, day, generate, { validate, force: true }),
-    onSuccess: (made) => client.setQueryData([DAILY_KEY, kind, day], made),
+    onSuccess: (made) => {
+      client.setQueryData([DAILY_KEY, kind, day], made);
+      if (kind.startsWith('learning_card')) void client.invalidateQueries({ queryKey: RECENT_KEY });
+    },
   });
   return { query, refresh };
 }
@@ -56,8 +66,24 @@ export function useBriefing(today: string, input: BriefingInput | null) {
   return useDaily('briefing', today, validateBriefing, generate, input !== null);
 }
 
-export function useLearnCard(today: string) {
-  return useDaily('learning_card', today, validateLearnPayload, () => makeLearnCard(today), true);
+export function useLearnCard(today: string, topic?: TopicId) {
+  return useDaily(learnKind(topic), today, validateLearnPayload, () => makeLearnCard(today, topic), true);
+}
+
+/** The cards already made, newest day first, each once. No AI call. */
+export function useRecentCards() {
+  return useQuery({
+    queryKey: RECENT_KEY,
+    queryFn: async (): Promise<LearnCard[]> => {
+      const seen = new Set<string>();
+      return (await recentLearnPayloads(RECENT_SHOWN)).flatMap((raw) => {
+        const card = validateLearnPayload(raw)?.card;
+        if (!card || seen.has(card.title)) return [];
+        seen.add(card.title);
+        return [card];
+      });
+    },
+  });
 }
 
 /**
