@@ -146,7 +146,7 @@ function Reminders({ userId }: { userId: string }) {
       <ToggleRow
         testID="reminder-task"
         label="Task reminders"
-        hint="Due time par; sirf date ho to subah 9 baje. Notes ke reminder bhi."
+        hint="Due time par; sirf date ho to subah 9 baje. Notes aur bills ke reminder bhi."
         value={values.task_reminders}
         onChange={toggle('task_reminders')}
       />

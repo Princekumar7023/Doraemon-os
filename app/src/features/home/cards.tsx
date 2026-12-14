@@ -12,6 +12,7 @@ import {
   FlameIcon,
   LockSimpleIcon,
   NoteIcon,
+  ReceiptIcon,
   TimerIcon,
   WalletIcon,
   WarningCircleIcon,
@@ -20,6 +21,8 @@ import {
 } from '@/components/ui/icons';
 import { Mascot } from '@/components/ui/Mascot';
 import { Tile } from '@/components/ui/Tile';
+import { sortBills, whenWords } from '@/features/bills/logic';
+import { useBills } from '@/features/bills/queries';
 import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
@@ -245,6 +248,10 @@ export function TodaySpendCard({ today }: CardProps) {
   const list = useTransactions();
   const budgets = useBudgets();
   const money = useAmounts();
+  // An extra on this card: nothing is shown while the bills are unknown.
+  const bills = useBills().data;
+  const bill = bills && sortBills(bills)[0];
+  const next = bill && `${bill.name} · ${whenWords(bill.due_on, today)}`;
 
   if (!list.data) {
     if (!list.isError) return <CardLoading testID="home-money-loading" />;
@@ -297,6 +304,14 @@ export function TodaySpendCard({ today }: CardProps) {
         <BigNumber once variant="amount" value={month} format={money.show} say={money.say} tone="pink" />
       </View>
       {used !== null && <AppText variant="label">{`${used}% of budget used`}</AppText>}
+      {next && (
+        <View testID="home-next-bill" accessible accessibilityLabel={`Agla bill: ${next}`} style={styles.billChip}>
+          <ReceiptIcon size={size.iconSmall} color={color.text} />
+          <AppText variant="caption" numberOfLines={2} style={styles.shrink}>
+            {next}
+          </AppText>
+        </View>
+      )}
     </Tile>
   );
 }
@@ -550,6 +565,17 @@ function CardFailed({ testID, icon: CategoryIcon, tone, title, failed, error, on
 }
 
 const styles = StyleSheet.create({
+  billChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    borderWidth: stroke.control,
+    borderColor: color.border,
+  },
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

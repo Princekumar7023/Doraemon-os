@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useBills } from '@/features/bills/queries';
 import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
@@ -81,6 +82,7 @@ export function useDayFacts(today: string, part: DayPart) {
   const budgets = useBudgets();
   const habits = useHabits();
   const logs = useHabitLogs();
+  const bills = useBills();
 
   const retry = () => {
     for (const query of [tasks, transactions, water, meals, goals, budgets]) {
@@ -94,7 +96,12 @@ export function useDayFacts(today: string, part: DayPart) {
   const budgetsRead = budgets.data !== undefined || budgets.isError;
   // Habits are an extra: a failure to read them must not cost the briefing.
   const habitsRead = Boolean(habits.data && logs.data) || habits.isError || logs.isError;
-  if (!tasks.data || !transactions.data || !water.data || !meals.data || !goal || !budgetsRead || !habitsRead) {
+  // Bills are an extra too.
+  const billsRead = bills.data !== undefined || bills.isError;
+  if (
+    !tasks.data || !transactions.data || !water.data || !meals.data || !goal ||
+    !budgetsRead || !habitsRead || !billsRead
+  ) {
     return { input: null, figures: null, error: lost?.error ?? null, retry };
   }
 
@@ -120,6 +127,7 @@ export function useDayFacts(today: string, part: DayPart) {
     today,
     part,
     habits: summary && { total: summary.total, leftToday: summary.left, bestStreak: summary.bestCurrent },
+    bills: bills.data,
   });
   return { input, figures, error: null, retry };
 }

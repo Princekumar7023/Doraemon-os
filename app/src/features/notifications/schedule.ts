@@ -13,6 +13,7 @@
  */
 import * as Notifications from 'expo-notifications';
 
+import { billReminders, reminderText, type Bill } from '@/features/bills/logic';
 import type { Habit } from '@/features/habits/logic';
 import type { Note } from '@/features/notes/logic';
 import type { Task } from '@/features/tasks/logic';
@@ -36,6 +37,9 @@ export const WATER_HOURS = { start: 9, end: 21, every: 2 } as const;
 export const MAX_TASK_REMINDERS = 60;
 export const MAX_NOTE_REMINDERS = 30;
 export const MAX_HABIT_REMINDERS = 30;
+export const MAX_BILL_REMINDERS = 30;
+/** How many coming dates of one repeating bill are set (`bill-<id>@<due date>`). */
+export const BILL_OCCURRENCES = 3;
 /** How many coming occurrences of one repeating item are set, so that they ring unopened. */
 export const OCCURRENCES = 7;
 /** A locked note's words are never shown, so its reminder says only this. */
@@ -49,7 +53,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const BRIEFING_ID = 'briefing';
 
-type Kind = 'task' | 'note' | 'habit' | 'water' | 'briefing' | 'focus' | 'test';
+type Kind = 'task' | 'note' | 'bill' | 'habit' | 'water' | 'briefing' | 'focus' | 'test';
 type Pending = Notifications.NotificationRequest;
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -223,12 +227,14 @@ export function cancelTaskReminder(taskId: string): Promise<void> {
   });
 }
 
-/** Makes the phone's reminders of one kind match the list it is given. */
-function syncList(kind: Kind, items: Remindable[], cap: number): Promise<void> {
+type Entries = { coming: Entry[]; past: Entry | null };
+
+/** Makes the phone's reminders of one kind match what `entriesAt` says there should be. */
+function syncList(kind: Kind, entriesAt: (now: number) => Entries[], cap: number): Promise<void> {
   return inOrder(async () => {
     const pending = await pendingOf(kind);
     const now = Date.now();
-    const all = items.map((item) => entriesOf(item, now));
+    const all = entriesAt(now);
     const wanted = new Map(
       all
         .flatMap((one) => one.coming)
@@ -270,12 +276,47 @@ function syncList(kind: Kind, items: Remindable[], cap: number): Promise<void> {
  * A task that is done, deleted, moved or renamed loses or replaces its reminder.
  */
 export function syncTaskReminders(tasks: Task[], enabled: boolean): Promise<void> {
-  return syncList('task', enabled ? tasks.map(ofTask) : [], MAX_TASK_REMINDERS);
+  return syncList(
+    'task',
+    (now) => (enabled ? tasks.map((task) => entriesOf(ofTask(task), now)) : []),
+    MAX_TASK_REMINDERS,
+  );
 }
 
 /** The same for notes that have a reminder; `notes` is every note that is not deleted. */
 export function syncNoteReminders(notes: Note[], enabled: boolean): Promise<void> {
-  return syncList('note', enabled ? notes.map(ofNote) : [], MAX_NOTE_REMINDERS);
+  return syncList(
+    'note',
+    (now) => (enabled ? notes.map((note) => entriesOf(ofNote(note), now)) : []),
+    MAX_NOTE_REMINDERS,
+  );
+}
+
+const billId = (id: string, dueOn: string) => `bill-${id}@${dueOn}`;
+
+function billEntries(bill: Bill, now: number): Entries {
+  const { coming, past } = billReminders(bill, now, BILL_OCCURRENCES);
+  const entry = ({ dueOn, time }: { dueOn: string; time: number }): Entry => ({
+    identifier: billId(bill.id, dueOn),
+    title: reminderText(bill),
+    at: time,
+    style: bill.remind_style,
+  });
+  return { coming: coming.map(entry), past: past ? entry(past) : null };
+}
+
+/** The same for bills; `bills` is every bill still to be paid. */
+export function syncBillReminders(bills: Bill[], enabled: boolean): Promise<void> {
+  return syncList(
+    'bill',
+    (now) => (enabled ? bills.map((bill) => billEntries(bill, now)) : []),
+    MAX_BILL_REMINDERS,
+  );
+}
+
+/** Takes a paid date's notification out of the shade. A failure is only noted. */
+export function dismissBillReminder(id: string, dueOn: string): void {
+  inBackground(() => Notifications.dismissNotificationAsync(billId(id, dueOn)));
 }
 
 /** Android's daily trigger follows the phone's own zone, so India's time is converted to it. */

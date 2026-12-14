@@ -1,4 +1,5 @@
 /** The briefing's sums: what the AI is told about the day, and the figures on the chips. */
+import { billsDueSoon, type Bill } from '@/features/bills/logic';
 import { sumToday, type Goals, type MealLog, type WaterLog } from '@/features/health/logic';
 import { dailySpend, homeTasks, lastDays } from '@/features/home/logic';
 import { totals, type Transaction } from '@/features/money/logic';
@@ -13,6 +14,8 @@ const USUAL_DAYS = 30;
 const USUAL_BAND = 0.15;
 const TITLES_MAX = 8;
 const TITLE_CHARS = 80;
+const BILL_NAMES_MAX = 5;
+const BILL_NAME_CHARS = 40;
 
 /** An average day's spending before today, from the first spending there is; null without any. */
 export function usualDaily(rows: Transaction[], today: string): number | null {
@@ -99,9 +102,11 @@ type Facts = {
   part: DayPart;
   /** Counts only: a habit's name is never sent. Null when unknown. */
   habits?: { total: number; leftToday: number; bestStreak: number } | null;
+  /** Unpaid bills; null when unknown. Only counts and names are sent, never amounts. */
+  bills?: Bill[] | null;
 };
 
-export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part, habits }: Facts) {
+export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part, habits, bills }: Facts) {
   const home = homeTasks(tasks, today);
   const named = home.open.filter((entry) => !looksJunk(entry.task.title));
   const unnamed = home.open.length - named.length;
@@ -114,6 +119,7 @@ export function briefingInput({ tasks, transactions, water, meals, goals, budget
   const before = transactions.filter((row) => row.occurred_on === yesterday);
   const month = transactions.filter((row) => row.occurred_on.startsWith(today.slice(0, 7)));
   const yesterdaySpent = totals(before).expense;
+  const due = bills ? billsDueSoon(bills, today) : null;
 
   return {
     today,
@@ -136,15 +142,20 @@ export function briefingInput({ tasks, transactions, water, meals, goals, budget
     water: { drunkMl: sumToday(water, (row) => row.ml, today), goalMl: goals.water_goal_ml },
     calories: { eaten: sumToday(meals, (row) => row.calories, today), goal: goals.calorie_goal },
     ...(habits && habits.total > 0 && { habits }),
+    ...(due &&
+      due.dueIn3Days + due.overdue > 0 && {
+        bills: { ...due, names: due.names.slice(0, BILL_NAMES_MAX).map((name) => cut(name, BILL_NAME_CHARS)) },
+      }),
   };
 }
 
 export type BriefingInput = ReturnType<typeof briefingInput>;
 
 /** Nothing to say anything about: no AI call is spent on it. */
-export function isQuiet({ tasks, money, water, calories, habits }: BriefingInput): boolean {
+export function isQuiet({ tasks, money, water, calories, habits, bills }: BriefingInput): boolean {
   return (
     !habits &&
+    !bills &&
     tasks.today.length + tasks.overdue.length + tasks.doneToday + (tasks.unnamed ?? 0) === 0 &&
     money.yesterdaySpent === 0 &&
     money.monthSpent === 0 &&

@@ -17,7 +17,7 @@ import { greeting, longDate } from './logic';
 import { TileEnter } from './TileEnter';
 
 /** What pulling down reloads. */
-const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes', 'habits', 'habit_logs'];
+const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes', 'habits', 'habit_logs', 'bills', 'accounts'];
 
 const readDayPart = () => dayPartIST();
 

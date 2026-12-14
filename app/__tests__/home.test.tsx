@@ -39,7 +39,7 @@ jest.mock('@/lib/supabase', () => ({
       if (name === 'tasks') return mockTasks.from(name);
       if (name === 'transactions') return mockMoney.from(name);
       if (name === 'notes') return mockNotes.from(name);
-      if (name === 'budgets') return mockBudgets.from(name);
+      if (name === 'budgets' || name === 'bills') return mockBudgets.from(name);
       if (name === 'habits' || name === 'habit_logs') return mockHabits.from(name);
       return mockHealth.from(name);
     },
@@ -474,5 +474,19 @@ describe('the habits tile', () => {
     await waitFor(() => expect(label('home-habit-ring')).toBe('Aaj 2 mein se 1 habits ho gayi'));
     expect(screen.getByTestId('home-tick-water').props.accessibilityState.checked).toBe(true);
     expect(mockHabits.logs.at(-1)).toMatchObject({ habit_id: 'water', day: TODAY, deleted_at: null });
+  });
+});
+
+describe('the next bill', () => {
+  it('is a chip on the money card, the nearest one first', async () => {
+    mockBudgets.bill('Rent', '2026-12-30');
+    mockBudgets.bill('Bijli', '2026-12-15');
+    await renderHome();
+    expect(card('home-money').getByText('Bijli · 2 din mein')).toBeOnTheScreen();
+  });
+
+  it('is not there without one', async () => {
+    await renderHome();
+    expect(screen.queryByTestId('home-next-bill')).not.toBeOnTheScreen();
   });
 });

@@ -68,6 +68,12 @@ Deno.test('the briefing talks about the day, not in lists of numbers, and only c
   assert(sys.includes('never a habit by name'));
 });
 
+Deno.test('the briefing may name a bill that is due, and never an amount', () => {
+  const sys = buildMessages('briefing', {})[0].content;
+  for (const key of ['bills', 'dueIn3Days', 'overdue']) assert(sys.includes(key), key);
+  assert(sys.includes('never state or guess an amount'));
+});
+
 Deno.test('unknown task throws', () => {
   // deno-lint-ignore no-explicit-any
   assertThrows(() => buildMessages('nope' as any, {}));

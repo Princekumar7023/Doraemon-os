@@ -15,6 +15,10 @@ import { AccountForm } from '@/features/accounts/AccountForm';
 import type { Account } from '@/features/accounts/logic';
 import { AccountsTab } from '@/features/accounts/AccountsTab';
 import { useAccounts } from '@/features/accounts/queries';
+import { BillForm } from '@/features/bills/BillForm';
+import type { Bill } from '@/features/bills/logic';
+import { BillsTab } from '@/features/bills/BillsTab';
+import { PayBill } from '@/features/bills/PayBill';
 import { BudgetsScreen } from '@/features/budgets/BudgetsScreen';
 import { monthOf, OVERALL } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
@@ -49,6 +53,7 @@ const TABS = [
   { key: 'transactions', label: 'Transactions' },
   { key: 'categories', label: 'Categories' },
   { key: 'trends', label: 'Trends' },
+  { key: 'bills', label: 'Bills' },
   { key: 'accounts', label: 'Accounts' },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
@@ -73,6 +78,10 @@ export function MoneyScreen() {
   // Set while an account is being added (null) or changed.
   const [account, setAccount] = useState<{ account: Account | null } | null>(null);
   const closeAccount = useCallback(() => setAccount(null), []);
+  const [bill, setBill] = useState<{ bill: Bill | null } | null>(null);
+  const closeBill = useCallback(() => setBill(null), []);
+  const [paying, setPaying] = useState<Bill | null>(null);
+  const closePaying = useCallback(() => setPaying(null), []);
 
   const close = useCallback(() => setEditing(null), []);
   const saved = () => {
@@ -95,6 +104,8 @@ export function MoneyScreen() {
 
   if (planning) return <BudgetsScreen onClose={closePlanning} />;
   if (account) return <AccountForm account={account.account} onClose={closeAccount} />;
+  if (bill) return <BillForm bill={bill.bill} onClose={closeBill} />;
+  if (paying) return <PayBill bill={paying} onClose={closePaying} />;
 
   const rows = list.data;
   const current = monthOf(today);
@@ -106,7 +117,7 @@ export function MoneyScreen() {
   const tag = tagPicked && rows?.some((row) => row.tags?.includes(tagPicked)) ? tagPicked : null;
   const listed = tag && monthRows ? withTag(monthRows, tag) : monthRows;
   // These tabs follow the chosen month; the others are about now.
-  const monthly = tab !== 'accounts';
+  const monthly = tab !== 'accounts' && tab !== 'bills';
   // The ring arrives once both have answered, so it fills with its real figures.
   const settling = (!rows && !list.isError) || (!budgets.data && !budgets.isError);
 
@@ -222,6 +233,9 @@ export function MoneyScreen() {
       )}
 
       {monthly && tab !== 'transactions' && !rows && (list.isError ? loadFailed : <Skeleton testID="money-loading" />)}
+      {tab === 'bills' && (
+        <BillsTab today={today} onEdit={(picked) => setBill({ bill: picked })} onPay={setPaying} />
+      )}
       {tab === 'accounts' && (
         <AccountsTab
           rows={rows}

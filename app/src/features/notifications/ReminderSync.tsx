@@ -9,6 +9,7 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 
+import { useBills } from '@/features/bills/queries';
 import { useHabits } from '@/features/habits/queries';
 import { useNotes } from '@/features/notes/queries';
 import { useTasks } from '@/features/tasks/queries';
@@ -22,6 +23,7 @@ import {
   inBackground,
   onBriefingTap,
   showWhileOpen,
+  syncBillReminders,
   syncHabitReminders,
   syncNoteReminders,
   syncTaskReminders,
@@ -41,6 +43,7 @@ function Following() {
   const { data: tasks } = useTasks('all');
   const { data: notes } = useNotes();
   const { data: habits } = useHabits();
+  const { data: bills } = useBills();
   const { data: prefs } = useReminderPrefs();
   // Runs both passes again when permission may have changed.
   const wake = useWake();
@@ -69,6 +72,11 @@ function Following() {
   useEffect(() => {
     if (prefs && notes) inBackground(() => syncNoteReminders(notes, prefs.task_reminders));
   }, [notes, prefs, wake]);
+
+  // And so do the bills'.
+  useEffect(() => {
+    if (prefs && bills) inBackground(() => syncBillReminders(bills, prefs.task_reminders));
+  }, [bills, prefs, wake]);
 
   // A habit's daily reminder is its own switch: the time on the habit.
   useEffect(() => {
