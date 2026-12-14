@@ -11,7 +11,9 @@ export type AiTask =
   | 'learning_card'
   | 'saving_tips'
   | 'mail_digest'
-  | 'web_search';
+  | 'web_search'
+  | 'suggest'
+  | 'news_digest';
 
 /** Base class; screens can show `error.message` as-is (short, user-facing, no technical detail). */
 export class AiError extends Error {}

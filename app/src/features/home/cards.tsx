@@ -11,6 +11,7 @@ import {
   DropIcon,
   FlameIcon,
   LockSimpleIcon,
+  LightbulbIcon,
   NoteIcon,
   ReceiptIcon,
   TimerIcon,
@@ -39,6 +40,7 @@ import { useTransactions } from '@/features/money/queries';
 import { cut, noteName } from '@/features/notes/logic';
 import { useNotes } from '@/features/notes/queries';
 import { formatDue } from '@/features/tasks/logic';
+import { useSuggestions } from '@/features/suggestions/queries';
 import { useTasks } from '@/features/tasks/queries';
 import { failureKind, failureText } from '@/lib/errors';
 import { useAmounts } from '@/lib/privacy';
@@ -429,6 +431,54 @@ export function NotesCard() {
           )}
         </View>
       ))}
+    </Tile>
+  );
+}
+
+/** What the mails, shares and calendar suggest: how many are open, and the newest one. */
+export function SuggestionsCard() {
+  const router = useRouter();
+  const list = useSuggestions();
+
+  if (!list.data) {
+    if (!list.isError) return <CardLoading testID="home-suggestions-loading" />;
+    return (
+      <CardFailed
+        testID="home-suggestions"
+        icon={LightbulbIcon}
+        tone="slate"
+        title="Suggestions"
+        failed="Suggestions load nahi hue."
+        error={list.error}
+        onRetry={() => void list.refetch()}
+      />
+    );
+  }
+
+  const [newest] = list.data;
+  return (
+    <Tile tone="slate" testID="home-suggestions" onPress={() => router.push('/more/suggestions')}>
+      <CardHeader icon={LightbulbIcon} tone="slate" title="Suggestions" />
+      {list.isError && <Stale error={list.error} />}
+      {newest ? (
+        <View style={styles.summary}>
+          <BigNumber
+            once
+            variant="amount"
+            value={list.data.length}
+            format={(count) => String(Math.round(count))}
+            say={(count) => `${Math.round(count)} suggestions`}
+            tone="slate"
+          />
+          <AppText variant="strong" numberOfLines={2} style={styles.shrink}>
+            {newest.title}
+          </AppText>
+        </View>
+      ) : (
+        <AppText variant="label" tone="text2">
+          Abhi koi suggestion nahi. Mail ya share se yahan aayenge.
+        </AppText>
+      )}
     </Tile>
   );
 }

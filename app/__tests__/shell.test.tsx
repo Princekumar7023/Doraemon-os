@@ -32,7 +32,7 @@ function storeExpiredSession() {
 }
 
 const TABS = ['Home', 'Tasks', 'Money', 'Assistant', 'More'];
-const MORE = ['Notes', 'Health', 'Habits', 'Focus', 'Learn', 'News', 'Mail', 'Settings'];
+const MORE = ['Notes', 'Health', 'Habits', 'Focus', 'Learn', 'News', 'Suggestions', 'Settings'];
 const tabLabels = () => screen.getAllByTestId(/^tab-/).map((tab) => tab.props.testID.slice(4));
 // The visible text of each tab button, not just its testID.
 const expectTabText = () =>

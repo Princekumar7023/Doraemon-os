@@ -6,6 +6,6 @@ export const MORE_SCREENS = [
   { name: 'focus', title: 'Focus', href: '/more/focus' },
   { name: 'learn', title: 'Learn', href: '/more/learn' },
   { name: 'news', title: 'News', href: '/more/news' },
-  { name: 'mail', title: 'Mail', href: '/more/mail' },
+  { name: 'suggestions', title: 'Suggestions', href: '/more/suggestions' },
   { name: 'settings', title: 'Settings', href: '/more/settings' },
 ] as const;

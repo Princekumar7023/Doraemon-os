@@ -248,8 +248,8 @@ describe('the briefing and learning cards with motion on', () => {
     expect(screen.getByText('ek line')).toBeVisible();
   });
 
-  it('has Home’s seven tiles all in within 300 ms', () => {
-    expect(6 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
+  it('has Home’s nine tiles all in within 300 ms', () => {
+    expect(8 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
   });
 });
 

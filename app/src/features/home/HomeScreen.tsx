@@ -12,12 +12,19 @@ import { useClock, useToday } from '@/lib/useToday';
 import { dayPartIST } from '@/theme/dayPart';
 import { color, size, space } from '@/theme/theme';
 
-import { HabitsCard, NotesCard, TodaySpendCard, TodayTasksCard, WaterCaloriesCard } from './cards';
+import {
+  HabitsCard,
+  NotesCard,
+  SuggestionsCard,
+  TodaySpendCard,
+  TodayTasksCard,
+  WaterCaloriesCard,
+} from './cards';
 import { greeting, longDate } from './logic';
 import { TileEnter } from './TileEnter';
 
 /** What pulling down reloads. */
-const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes', 'habits', 'habit_logs', 'bills', 'accounts'];
+const SHOWN = ['tasks', 'transactions', 'budgets', 'water_logs', 'meal_logs', 'user_settings', 'notes', 'habits', 'habit_logs', 'bills', 'accounts', 'suggestions'];
 
 const readDayPart = () => dayPartIST();
 
@@ -67,18 +74,21 @@ export function HomeScreen() {
           <TodayTasksCard today={today} robot={!briefingRobot && !habitsRobot} />
         </TileEnter>
         <TileEnter index={2}>
-          <HabitsCard today={today} robot={!briefingRobot} />
+          <SuggestionsCard />
         </TileEnter>
         <TileEnter index={3}>
-          <TodaySpendCard today={today} />
+          <HabitsCard today={today} robot={!briefingRobot} />
         </TileEnter>
         <TileEnter index={4}>
-          <WaterCaloriesCard today={today} />
+          <TodaySpendCard today={today} />
         </TileEnter>
         <TileEnter index={5}>
-          <NotesCard />
+          <WaterCaloriesCard today={today} />
         </TileEnter>
         <TileEnter index={6}>
+          <NotesCard />
+        </TileEnter>
+        <TileEnter index={7}>
           <LearnCard />
         </TileEnter>
       </ScrollView>

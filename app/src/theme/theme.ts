@@ -51,6 +51,9 @@ export const color = {
 
   /** The bars of the spending chart that are not today's: quieter pink, still 3:1 on its tile. */
   pinkDim: '#9C5A74',
+
+  /** Steel blue: where a suggestion came from, a mail or a shared text. Calendar stays `blue`. */
+  slate: '#9DB4CF',
 } as const;
 
 /** The dark tile of each category. */
@@ -62,6 +65,7 @@ export const tile = {
   teal: '#0C2A2E',
   purple: '#221A3A',
   indigo: '#191C3F',
+  slate: '#17202B',
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
@@ -164,6 +168,9 @@ export const size = {
   send: 48,
   /** The coloured square at the top of a proposal. */
   iconTile: 40,
+  /** A suggestion's source icon tile, and a step's dashed circle. */
+  sourceTile: 40,
+  stepMark: 20,
   /** The habit screens: a streak or calendar dot, the round tick, the hero's flame, the burst. */
   dot: 8,
   tick: 32,
@@ -256,10 +263,10 @@ export const motion = {
     savedHoldMs: 900,
   },
   /**
-   * Home's tiles arriving, one a beat after another. With seven tiles the last one is done at
-   * 6 x stepMs + enterMs, which stays within 300 ms.
+   * Home's tiles arriving, one a beat after another. With nine tiles the last one is done at
+   * 8 x stepMs + enterMs, which stays within 300 ms.
    */
-  home: { stepMs: 20, enterMs: 180, rise: 12 },
+  home: { stepMs: 15, enterMs: 180, rise: 12 },
   /** The briefing and learning cards. */
   daily: {
     /** The briefing's lines fade in one after another, this far apart. */
@@ -285,5 +292,5 @@ export const motion = {
   },
 } as const;
 
-export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'indigo';
+export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'indigo' | 'slate';
 export type TileTone = keyof typeof tile;

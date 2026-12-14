@@ -6,8 +6,8 @@ import {
   BookOpenIcon,
   CaretRightIcon,
   DropIcon,
-  EnvelopeSimpleIcon,
   GearSixIcon,
+  LightbulbIcon,
   NewspaperIcon,
   NoteIcon,
   RepeatIcon,
@@ -26,7 +26,7 @@ const ICONS: Record<(typeof MORE_SCREENS)[number]['name'], Icon> = {
   focus: TimerIcon,
   learn: BookOpenIcon,
   news: NewspaperIcon,
-  mail: EnvelopeSimpleIcon,
+  suggestions: LightbulbIcon,
   settings: GearSixIcon,
 };
 
