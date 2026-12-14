@@ -119,7 +119,7 @@ const wrapper = ({ children }: PropsWithChildren) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
 const renderHome = () =>
-  renderRouter({ index: HomeTab, tasks: Page, money: Page, 'more/health': Page, 'more/notes': Page }, { wrapper });
+  renderRouter({ index: HomeTab, tasks: Page, money: Page, 'more/health': Page, 'more/notes': Page, 'more/water': Page }, { wrapper });
 const settled = () => waitFor(() => expect(screen.queryAllByTestId(/-loading$/)).toEqual([]));
 const briefing = () => within(screen.getByTestId('home-briefing'));
 const learn = () => within(screen.getByTestId('home-learn'));
@@ -156,7 +156,7 @@ describe('the briefing card', () => {
     expect(mockDaily.rows).toContainEqual({ kind: 'briefing', day: TODAY, payload: BRIEFING });
   });
 
-  it('has three live chips that open their screens', async () => {
+  it('has three live figures that open their screens', async () => {
     someDay();
     ai();
     await renderHome();
@@ -166,7 +166,7 @@ describe('the briefing card', () => {
     expect(chip('brief-tasks').getByText('1')).toBeOnTheScreen();
     expect(chip('brief-money').getByText('₹100')).toBeOnTheScreen();
     // Half of a usual day (₹200): said in words, not by colour.
-    expect(chip('brief-money').getByText('aaj, usual se kam')).toBeOnTheScreen();
+    expect(chip('brief-money').getByText('usual se kam')).toBeOnTheScreen();
     expect(chip('brief-water').getByText('25%')).toBeOnTheScreen();
 
     await press('brief-money');
@@ -175,7 +175,7 @@ describe('the briefing card', () => {
 
   it.each([
     ['brief-tasks', '/tasks'],
-    ['brief-water', '/more/health'],
+    ['brief-water', '/more/water'],
   ])('%s opens %s', async (id, path) => {
     someDay();
     ai();

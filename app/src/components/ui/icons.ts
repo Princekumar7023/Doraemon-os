@@ -90,4 +90,5 @@ export { BriefcaseIcon } from 'phosphor-react-native/src/icons/Briefcase';
 export { PlantIcon } from 'phosphor-react-native/src/icons/Plant';
 export { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';
 export { FireIcon } from 'phosphor-react-native/src/icons/Fire';
+export { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 export type { Icon } from 'phosphor-react-native';

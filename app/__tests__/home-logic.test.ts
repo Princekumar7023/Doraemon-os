@@ -2,6 +2,9 @@
 import {
   barHeights,
   dailySpend,
+  tasksOn,
+  tasksTitle,
+  weekDays,
   greeting,
   homeTasks,
   lastDays,
@@ -185,5 +188,30 @@ describe('words for the day', () => {
 describe('the entrance', () => {
   it('is over within 300 ms, counting the last of four tiles', () => {
     expect(3 * motion.home.stepMs + motion.home.enterMs).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('the week strip’s days', () => {
+  it('runs Monday to Sunday around any day of the week', () => {
+    const week = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+    expect(weekDays('2026-12-14')).toEqual(week);
+    expect(weekDays('2026-12-20')).toEqual(week);
+  });
+
+  it.each([
+    ['2026-12-15', 'Aaj ke kaam'],
+    ['2026-12-16', 'Kal ke kaam'],
+    ['2026-12-14', 'Beete kal ke kaam'],
+    ['2026-12-17', 'Parso ke kaam'],
+    ['2026-12-19', 'Saturday ke kaam'],
+  ])('heads %s as "%s"', (day, title) => {
+    expect(tasksTitle(day, '2026-12-15')).toBe(title);
+  });
+
+  it('lists a day’s tasks, the open ones first', () => {
+    const task = (id: string, due_at: string, done_at: string | null = null) =>
+      ({ id, title: id, due_at, done_at, priority: 2, notes: null }) as never;
+    const rows = [task('done', '2026-12-16T03:00:00Z', '2026-12-15T00:00:00Z'), task('open', '2026-12-16T09:00:00Z'), task('other', '2026-12-18T09:00:00Z')];
+    expect(tasksOn(rows, '2026-12-16').map((one) => one.id)).toEqual(['open', 'done']);
   });
 });

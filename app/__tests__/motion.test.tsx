@@ -8,7 +8,8 @@ import { Orb } from '@/features/assistant/Orb';
 import { Celebration } from '@/features/habits/Celebration';
 import { LaunchingContext } from '@/components/ui/launching';
 import { Screen } from '@/components/ui/Screen';
-import { Ring, SpendBars } from '@/features/home/charts';
+import { Bar, Ring } from '@/features/home/charts';
+import { size } from '@/theme/theme';
 import { Donut } from '@/features/money/Donut';
 import { TileEnter } from '@/features/home/TileEnter';
 import { Shimmer } from '@/features/daily/parts';
@@ -121,13 +122,12 @@ describe('Home with motion on', () => {
         <Ring testID="ring" share={0.5} tone="green" diameter={100} thickness={10} label="Paani">
           <Text>figure</Text>
         </Ring>
-        <SpendBars days={['2026-12-12', '2026-12-13']} amounts={[10, 20]} today="2026-12-13" />
+        <Bar testID="bar-fill" height={36} chart={size.spendChart} fill="black" />
       </>,
     );
     await countUp();
     expect(screen.getByTestId('ring-arc', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByTestId('spend-fill-2026-12-13', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByLabelText('Aaj, 13 Dec: ₹20')).toBeOnTheScreen();
+    expect(screen.getByTestId('bar-fill', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 

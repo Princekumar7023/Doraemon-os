@@ -192,9 +192,7 @@ export const size = {
   ring: { large: 124, small: 56, mini: 48 },
   ringStroke: { large: 10, small: 6, mini: 5 },
   /** The narrowest a briefing chip may be before the row wraps. */
-  briefChip: 88,
   /** The learning card's picture of its topic. */
-  topicTile: 64,
   topicIcon: 36,
   /** The Money screen's big spend ring and category donut. */
   spendRing: { diameter: 216, stroke: 16 },

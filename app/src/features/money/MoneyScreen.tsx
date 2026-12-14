@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
@@ -89,6 +90,15 @@ export function MoneyScreen() {
   const closeBill = useCallback(() => setBill(null), []);
   const [paying, setPaying] = useState<Bill | null>(null);
   const closePaying = useCallback(() => setPaying(null), []);
+
+  // "?add=1" opens a blank entry, as Home's "Add Expense" does; an open editor is left alone.
+  const router = useRouter();
+  const { add } = useLocalSearchParams<{ add?: string }>();
+  useEffect(() => {
+    if (add !== '1') return;
+    router.setParams({ add: undefined });
+    setEditing((open) => open ?? { drafts: [blankDraft(today)], source: 'manual', skipped: 0 });
+  }, [add, today, router]);
 
   const close = useCallback(() => setEditing(null), []);
   const saved = () => {

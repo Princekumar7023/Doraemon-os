@@ -103,3 +103,28 @@ export function homeTasks(tasks: Task[], today: string): HomeTasks {
     total: dueToday.length,
   };
 }
+
+/** Monday to Sunday of the week `today` is in. */
+export function weekDays(today: string): string[] {
+  const at = atNoZone(today).getTime();
+  const sinceMonday = (atNoZone(today).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) =>
+    new Date(at + (index - sinceMonday) * DAY_MS).toISOString().slice(0, 10),
+  );
+}
+
+/** The head of the tasks card for the day picked in the week strip. */
+export function tasksTitle(day: string, today: string): string {
+  const apart = Math.round((atNoZone(day).getTime() - atNoZone(today).getTime()) / DAY_MS);
+  if (apart === 0) return 'Aaj ke kaam';
+  if (apart === 1) return 'Kal ke kaam';
+  if (apart === -1) return 'Beete kal ke kaam';
+  if (apart === 2) return 'Parso ke kaam';
+  return `${WEEKDAYS[atNoZone(day).getUTCDay()]} ke kaam`;
+}
+
+/** What is due on a day that is not today: open ones first, then the done ones. */
+export function tasksOn(tasks: Task[], day: string): Task[] {
+  const due = sortTasks(tasks.filter((task) => isDueToday(task, day)));
+  return [...due.filter((task) => task.done_at === null), ...due.filter((task) => task.done_at !== null)];
+}

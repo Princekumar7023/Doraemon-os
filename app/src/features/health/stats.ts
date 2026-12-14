@@ -1,20 +1,10 @@
 /** Sums over days for the Health screens. Pure; every day is an India date. */
-import { lastDays } from '@/features/home/logic';
+import { lastDays, weekDays } from '@/features/home/logic';
 import { istDayRange, todayIST } from '@/lib/dates';
 
 import type { MealLog, WaterLog } from './logic';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const tenth = (value: number) => Math.round(value * 10) / 10;
-
-/** Monday to Sunday of the week `today` is in. */
-export function weekDays(today: string): string[] {
-  const at = Date.parse(`${today}T00:00:00Z`);
-  const sinceMonday = (new Date(at).getUTCDay() + 6) % 7;
-  return Array.from({ length: 7 }, (_, index) =>
-    new Date(at + (index - sinceMonday) * DAY_MS).toISOString().slice(0, 10),
-  );
-}
 
 export const dayOf = (instant: string) => todayIST(new Date(instant));
 
@@ -24,7 +14,7 @@ export const rangeOf = (days: string[]) => ({
   to: istDayRange(days[days.length - 1]).to,
 });
 
-export { lastDays };
+export { lastDays, weekDays };
 
 export function perDay<T extends { logged_at: string }>(
   rows: T[],

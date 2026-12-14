@@ -1,48 +1,33 @@
 /**
- * Home's first card: what matters today in a few sentences, one nudge, and three live chips. The
- * sentences are made once a day and kept; the chips are read from the app's own tables.
+ * Home's first card: under the hour's scene, what matters today in a short checklist and one
+ * action. The words are made once a day and kept.
  */
-import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
-import { BigNumber } from '@/components/ui/BigNumber';
 import { IconButton } from '@/components/ui/IconButton';
-import {
-  ArrowClockwiseIcon,
-  ArrowRightIcon,
-  CheckCircleIcon,
-  CloudSunIcon,
-  DropIcon,
-  MoonStarsIcon,
-  SparkleIcon,
-  SunHorizonIcon,
-  SunIcon,
-  WalletIcon,
-  type Icon,
-} from '@/components/ui/icons';
-import { Press, tick } from '@/components/ui/Press';
-import { Ring } from '@/features/home/charts';
-import { ringShare } from '@/features/home/logic';
+import { ArrowClockwiseIcon, ArrowRightIcon, CheckIcon, SparkleIcon } from '@/components/ui/icons';
+import { tick } from '@/components/ui/Press';
+import { SceneHeader } from '@/components/ui/Scenes';
 import { TileEnter } from '@/features/home/TileEnter';
 import { useAmounts } from '@/lib/privacy';
 import { useClock } from '@/lib/useToday';
 import { dayPartIST, type DayPart } from '@/theme/dayPart';
-import { color, dayTint, motion, radius, size, space, tile, type TileTone } from '@/theme/theme';
+import { color, motion, size, space } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
-import { isQuiet, spendWord } from './logic';
+import { isQuiet } from './logic';
 import { cardStyle, Problem, problemText, Shimmer } from './parts';
-import { useBriefing, useDayFacts, type ChipFigures } from './queries';
+import { useBriefing, useDayFacts } from './queries';
 import type { Briefing } from './validators';
 
-const PARTS: Record<DayPart, { title: string; icon: Icon }> = {
-  subah: { title: 'Subah ki briefing', icon: SunHorizonIcon },
-  dopahar: { title: 'Dopahar ki briefing', icon: SunIcon },
-  shaam: { title: 'Shaam ki briefing', icon: CloudSunIcon },
-  raat: { title: 'Raat ki briefing', icon: MoonStarsIcon },
+const TITLES: Record<DayPart, string> = {
+  subah: 'Subah ki briefing',
+  dopahar: 'Dopahar ki briefing',
+  shaam: 'Shaam ki briefing',
+  raat: 'Raat ki briefing',
 };
 
 const FAILED = 'Briefing load nahi hui.';
@@ -65,21 +50,17 @@ export function BriefingCard({ today, onRobot }: Props) {
   const failed = !quiet && (factsLost || (query.isError && !query.data));
   useEffect(() => onRobot?.(failed), [failed, onRobot]);
 
-  const { title, icon: PartIcon } = PARTS[part];
-
   return (
-    <View testID="home-briefing" style={cardStyle}>
-      <View style={styles.header}>
-        <View style={[styles.partTile, { backgroundColor: dayTint[part].background }]}>
-          <PartIcon size={size.icon} color={dayTint[part].accent} weight="fill" />
-        </View>
+    <View testID="home-briefing" style={[cardStyle, styles.card]}>
+      <SceneHeader part={part}>
         <AppText variant="heading" accessibilityRole="header" style={styles.fill}>
-          {title}
+          {TITLES[part]}
         </AppText>
         {facts.input !== null && !quiet && (
           <RefreshButton disabled={refresh.isPending || query.isFetching} onPress={() => refresh.mutate()} />
         )}
-      </View>
+      </SceneHeader>
+      <View style={styles.body}>
 
       {factsLost ? (
         <Problem testID="home-briefing" robot error={facts.error} failed={FAILED} onRetry={facts.retry} />
@@ -110,7 +91,7 @@ export function BriefingCard({ today, onRobot }: Props) {
         </AppText>
       )}
 
-      {facts.figures && !quiet && <Chips figures={facts.figures} />}
+      </View>
     </View>
   );
 }
@@ -126,7 +107,14 @@ function Words({ briefing }: { briefing: Briefing }) {
         return (
           // Keyed by its words, so that a new briefing fades in again.
           <TileEnter key={`${index} ${line}`} index={index + 1} step={motion.daily.lineStepMs}>
-            <AppText accessibilityLabel={money.spoken(shown)}>{shown}</AppText>
+            <View style={styles.line}>
+              <View style={styles.tickMark}>
+                <CheckIcon size={size.iconSmall} color={color.green} weight="bold" />
+              </View>
+              <AppText accessibilityLabel={money.spoken(shown)} style={styles.shrink}>
+                {shown}
+              </AppText>
+            </View>
           </TileEnter>
         );
       })}
@@ -181,136 +169,15 @@ function RefreshButton({ onPress, disabled }: { onPress: () => void; disabled: b
   );
 }
 
-const count = (value: number) => (Number.isFinite(value) ? String(Math.round(value)) : '—');
-const percent = (value: number) => `${count(value)}%`;
-
-function Chips({ figures }: { figures: ChipFigures }) {
-  const router = useRouter();
-  const money = useAmounts();
-  const { open, done, spentToday, usual, drunk, waterGoal } = figures;
-  const against = spendWord(spentToday, usual);
-  const water = waterGoal > 0 ? Math.round((drunk / waterGoal) * 100) : 0;
-
-  return (
-    <View style={styles.chips}>
-      <MiniStat
-        index={0}
-        testID="brief-tasks"
-        tone="blue"
-        accent="blue"
-        icon={CheckCircleIcon}
-        share={ringShare(done, done + open)}
-        value={open}
-        format={count}
-        caption="kaam baaki"
-        label={`${open} kaam baaki, ${done} ho gaye. Tasks kholo`}
-        onPress={() => router.navigate('/tasks')}
-      />
-      <MiniStat
-        index={1}
-        testID="brief-money"
-        tone="pink"
-        accent="pink"
-        icon={WalletIcon}
-        // Full at a usual day's spending or more.
-        share={ringShare(spentToday, usual ?? undefined)}
-        value={spentToday}
-        format={money.show}
-        say={money.say}
-        caption={against ? `aaj, ${against}` : 'aaj kharch'}
-        label={`Aaj kharch ${money.say(spentToday)}${against ? `, ${against}` : ''}. Money kholo`}
-        onPress={() => router.navigate('/money')}
-      />
-      <MiniStat
-        index={2}
-        testID="brief-water"
-        tone="green"
-        accent="blue"
-        icon={DropIcon}
-        share={ringShare(drunk, waterGoal)}
-        value={water}
-        format={percent}
-        caption="paani"
-        label={`Paani ${drunk} / ${waterGoal} ml. Health kholo`}
-        onPress={() => router.push('/more/health')}
-      />
-    </View>
-  );
-}
-
-type MiniStatProps = {
-  index: number;
-  testID: string;
-  /** The tile's category. */
-  tone: TileTone;
-  /** The ring's, icon's and figure's colour. */
-  accent: 'blue' | 'pink';
-  icon: Icon;
-  share: number;
-  value: number;
-  format: (value: number) => string;
-  say?: (value: number) => string;
-  caption: string;
-  label: string;
-  onPress: () => void;
-};
-
-/** A small live figure with its ring; a tap opens its screen. */
-function MiniStat(props: MiniStatProps) {
-  const { index, testID, tone, accent, icon: IconShape, share, value, format, say, caption, label, onPress } = props;
-  const { fontScale } = useWindowDimensions();
-  // With a large font the chips take a line each, or two, rather than squeezing their words.
-  const basis = size.briefChip * Math.min(2, Math.max(1, fontScale));
-  return (
-    <TileEnter index={index} style={{ flexGrow: 1, flexBasis: basis }}>
-      <Press
-        testID={testID}
-        haptic
-        accessibilityLabel={label}
-        onPress={onPress}
-        containerStyle={styles.chipSeat}
-        style={[styles.chip, { backgroundColor: tile[tone] }]}>
-        <Ring
-          testID={`${testID}-ring`}
-          share={share}
-          tone={accent}
-          diameter={size.ring.mini}
-          thickness={size.ringStroke.mini}
-          label={label}>
-          <IconShape size={size.iconSmall} color={color[accent]} />
-        </Ring>
-        <BigNumber once variant="amount" value={value} format={format} say={say} tone={accent} />
-        <AppText variant="caption" style={styles.center}>
-          {caption}
-        </AppText>
-      </Press>
-    </TileEnter>
-  );
-}
-
 const styles = StyleSheet.create({
+  // The scene runs to the card's edges.
+  card: { padding: 0, gap: 0, overflow: 'hidden' },
+  body: { padding: space.lg, gap: space.md },
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
-  center: { textAlign: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  partTile: {
-    width: size.iconTile,
-    height: size.iconTile,
-    borderRadius: radius.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   words: { gap: space.sm },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  tickMark: { paddingTop: space.xs },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.xs },
   quiet: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chipSeat: { flexGrow: 1 },
-  chip: {
-    flexGrow: 1,
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.md,
-    borderRadius: radius.input,
-  },
 });

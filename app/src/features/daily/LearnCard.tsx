@@ -18,12 +18,13 @@ import {
 } from '@/components/ui/icons';
 import { tick } from '@/components/ui/Press';
 import { useToday } from '@/lib/useToday';
-import { color, motion, radius, size, space, stroke, tile } from '@/theme/theme';
+import { color, motion, radius, space, stroke } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { sentenceCase } from './logic';
 import { cardStyle, Problem, problemText, Shimmer } from './parts';
 import { useLearnCard } from './queries';
+import { TopicArt } from './TopicArt';
 import type { LearnCard as Card } from './validators';
 
 const FAILED = 'Card load nahi hua.';
@@ -121,10 +122,8 @@ function Words({ card }: { card: Card }) {
   const IconShape = topicIcon(card.topic);
   return (
     <View style={styles.words}>
+      <TopicArt testID="topic-art" icon={IconShape} />
       <View style={styles.head}>
-        <View style={styles.picture}>
-          <IconShape size={size.topicIcon} color={color.teal} />
-        </View>
         <View style={styles.topic}>
           <AppText variant="label">{card.topic}</AppText>
         </View>
@@ -144,14 +143,6 @@ const styles = StyleSheet.create({
   window: { overflow: 'hidden' },
   words: { gap: space.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  picture: {
-    width: size.topicTile,
-    height: size.topicTile,
-    borderRadius: radius.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: tile.teal,
-  },
   topic: {
     flexShrink: 1,
     paddingHorizontal: space.md,

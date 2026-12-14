@@ -4,12 +4,11 @@ import { useBills } from '@/features/bills/queries';
 import { useCalendarForBriefing } from '@/features/google/calendar';
 import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
-import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
+import { DEFAULT_GOALS } from '@/features/health/logic';
 import { useGoals, useMealLogs, useWaterLogs } from '@/features/health/queries';
 import { activeStats, daySummary } from '@/features/habits/logic';
 import { useHabitLogs, useHabits } from '@/features/habits/queries';
-import { homeTasks } from '@/features/home/logic';
-import { monthTotals, totals } from '@/features/money/logic';
+import { monthTotals } from '@/features/money/logic';
 import { useTransactions } from '@/features/money/queries';
 import { useTasks } from '@/features/tasks/queries';
 import { callAi } from '@/lib/ai';
@@ -17,7 +16,7 @@ import type { DayPart } from '@/theme/dayPart';
 
 import { getOrCreateDaily, type DailyKind } from './cache';
 import { makeLearnCard } from './learn';
-import { briefingInput, usualDaily, type BriefingInput } from './logic';
+import { briefingInput, type BriefingInput } from './logic';
 import { must, validateBriefing, validateLearnPayload } from './validators';
 
 export const DAILY_KEY = 'daily_cache';
@@ -61,18 +60,9 @@ export function useLearnCard(today: string) {
   return useDaily('learning_card', today, validateLearnPayload, () => makeLearnCard(today), true);
 }
 
-export type ChipFigures = {
-  open: number;
-  done: number;
-  spentToday: number;
-  usual: number | null;
-  drunk: number;
-  waterGoal: number;
-};
-
 /**
- * What the briefing is made from, read through the same queries as Home's cards: the AI's input,
- * the chips' live figures, or why they could not be read.
+ * What the briefing is made from, read through the same queries as Home's cards: the AI's input, or
+ * why it could not be read.
  */
 export function useDayFacts(today: string, part: DayPart) {
   const tasks = useTasks('all');
@@ -105,19 +95,10 @@ export function useDayFacts(today: string, part: DayPart) {
     !tasks.data || !transactions.data || !water.data || !meals.data || !goal ||
     !budgetsRead || !habitsRead || !billsRead || calendar === undefined
   ) {
-    return { input: null, figures: null, error: lost?.error ?? null, retry };
+    return { input: null, error: lost?.error ?? null, retry };
   }
 
-  const home = homeTasks(tasks.data, today);
   const month = monthTotals(transactions.data, today.slice(0, 7)).expense;
-  const figures: ChipFigures = {
-    open: home.open.length,
-    done: home.done,
-    spentToday: totals(transactions.data.filter((row) => row.occurred_on === today)).expense,
-    usual: usualDaily(transactions.data, today),
-    drunk: sumToday(water.data, (row) => row.ml, today),
-    waterGoal: goal.water_goal_ml,
-  };
   const summary =
     habits.data && logs.data ? daySummary(activeStats(habits.data, logs.data, today)) : null;
   const input = briefingInput({
@@ -133,5 +114,5 @@ export function useDayFacts(today: string, part: DayPart) {
     bills: bills.data,
     calendar,
   });
-  return { input, figures, error: null, retry };
+  return { input, error: null, retry };
 }

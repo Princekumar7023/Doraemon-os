@@ -1,4 +1,4 @@
-/** The briefing's sums: what the AI is told about the day, and the figures on the chips. */
+/** The briefing's sums: what the AI is told about the day. */
 import { billsDueSoon, type Bill } from '@/features/bills/logic';
 import type { CalendarBriefing } from '@/features/google/calendar';
 import { sumToday, type Goals, type MealLog, type WaterLog } from '@/features/health/logic';
