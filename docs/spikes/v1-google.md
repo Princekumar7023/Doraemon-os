@@ -42,3 +42,18 @@ registries), so the `ai` function could not be smoke-tested against a local stac
 Groq adapter and prompts are covered by Deno unit tests with stubbed dependencies; the quota
 functions are covered by pgTAP (Task 2). Try `npm i -D supabase@latest` at the repo root if this
 persists.
+
+## Google OAuth client ids (Task 17, 2026-12-14)
+
+Public identifiers, not secrets. There is no client secret anywhere, and none may be added.
+
+- Web client: `950153486435-um7lsdels1e5d9b3b9p7dsfm1i37edcq.apps.googleusercontent.com`. The app
+  reads it from `process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (set in the EAS `preview`
+  environment) and passes it as `webClientId`.
+- Android client: `950153486435-er6itq7v9qcdrf73qc9slo7u7qqn049r.apps.googleusercontent.com`, for
+  package `app.doraemon.personal`. Google matches it by package and signing SHA-1; the app does not
+  use it.
+- Scopes: `https://www.googleapis.com/auth/gmail.readonly` and
+  `https://www.googleapis.com/auth/calendar.readonly` only.
+- Google sign-in needs the native module, so it does not work in Expo Go: the app says "Ye APK
+  mein chalega" there.

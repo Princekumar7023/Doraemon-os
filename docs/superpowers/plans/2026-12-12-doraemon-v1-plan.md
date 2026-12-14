@@ -544,33 +544,57 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 ---
 
+### Suggestions (the common card system)
+
+**Claude Code run: Model: Opus 5.5 · High** (set 2026-12-14). Built first: Gmail, Calendar and Share all feed it. No push, deploy or APK.
+
+**Decisions:**
+- A Suggestion: title, why (one line with the deadline), noticed-at, up to 3 steps, up to 3 facts ("Decisions and updates", each with its source), a resource (mail, shared text or calendar event, with a link), source kind (`mail`, `share`, `calendar`), source ref (dedupe), status (`new`, `done`, `dismissed`).
+- Table `suggestions`: RLS owner-only, grants, soft delete, unique `(user_id, source_kind, source_ref)`; it stores the card, never the mail or the shared text. One migration and a pgTAP test.
+- AI task `suggest` in `ai`: input is at most 10 items (source, subject or title, sender, snippet of at most 300 characters, received time); output is cards or "nothing to do", validated with zod on the server and again in the app. Input text is untrusted: a card can only point at an item that was sent, and no output can be an action.
+- Card: a bottom sheet in the Home look (title, why, "Noticed ...", "Suggested steps", "Decisions and updates", "Resources", trash and a gold "Task banao"). "Task banao" opens the usual task preview; only Confirm saves, then the suggestion is done.
+- Clash check in the app (never the AI): overlapping Calendar events for a suggestion's date or range, by plain IST date maths.
+- Home tile "Suggestions" (count, newest title); More lists them. Mail and share use a new `slate` token; calendar uses `blue`.
+
+- [ ] **1. Database:** migration `..._suggestions`, pgTAP test.
+- [ ] **2. AI:** `suggest` task with Deno tests (an injection case, a "nothing to do" case).
+- [ ] **3. App:** validators, queries, clash maths, card sheet, Home tile, Suggestions screen; Jest tests.
+- [ ] **Phone check** (Prince).
+
+---
+
 ### Task 16: Daily news digest
 
-**Claude Code run: Model: Sonnet 5.5 · High**
+**Claude Code run: Model: Opus 5.5 · High** (rewritten 2026-12-14 to match Prince's prompt: no Tavily, no key, no separate function).
 
-**Files:** Create `supabase/functions/news-digest/{handler,rss,index}.ts`, `supabase/functions/news-digest/handler_test.ts`, `app/src/features/news/{queries.ts,NewsScreen.tsx}`, `app/app/more/news.tsx`; test `app/__tests__/news.test.ts`.
+- AI task `news_digest` in `ai`: the function fetches 6 free public RSS feeds (Indian national, technology, business), each with a 5 s timeout and a size cap, tolerating feeds that are down; it parses titles and short descriptions and dedupes them. The model picks 5 by number and writes one plain Hinglish line each, using the saved interests when present. Links and source names come from the fetched feeds, never from the model; an item whose link was not fetched is dropped.
+- Cached for the IST day in `daily_cache` (kind `news_digest`) like the briefing; refresh makes a new one.
+- Home card "Aaj ki khabar": five items with a source chip, tap opens the link; refresh; skeleton, offline and error states with the mascot. Headlines and one-line summaries only, with credit.
 
-**Interfaces:** `parseRss(xml: string): { title: string; link: string; source: string; published: string }[]`; `NEWS_FEEDS: { region: 'India'|'World'; url: string }[]` (free RSS feeds, e.g. Google News India and World topic feeds; builder verifies each URL returns items and swaps any dead one); `handle(req, deps: { getUserId; fetchText(url): Promise<string>; groq(messages): Promise<unknown>; readDay(day): Promise<Digest|null>; writeDay(day, d): Promise<void>; now(): Date }): Promise<Response>` returning `{ day, items: { title, summary, url, source, region }[] }` with 5-6 items; the first request of an IST day builds and stores the digest, later requests return the stored one without fetching or calling Groq; only `http(s)` URLs are kept; the screen labels items "AI summary" with a link to the source.
-
-- [ ] **Step 1: Write failing tests (Deno):** `parseRss` on a fixture with 3 items returns 3 with titles and links; stored digest for the day → no `fetchText` or `groq` call; no stored digest → exactly one `groq` call and one `writeDay`; an item with URL `javascript:alert(1)` is dropped; unauthenticated → 401; all feeds failing → 503 `news_unavailable`. App test: News screen renders items and shows "AI summary".
-- [ ] **Step 2: Implement**; deploy with `supabase functions deploy news-digest`; writing uses the service role inside the function only.
-- [ ] **Step 3: Verify:** `deno test supabase/functions` and `npm test` → PASS; the deployed function returns 5-6 current items; a second call is instant.
-- [ ] **Step 4: Commit** `feat(news): daily cached news digest`
+- [ ] **Step 1:** Deno tests with RSS fixtures (broken XML, empty feed, all feeds down, an item with injected instructions).
+- [ ] **Step 2:** the function task and the Home card, with Jest tests.
+- [ ] **Phone check** (Prince); `ai` needs a deploy.
 
 ---
 
 ### Task 17: Google sign-in, Gmail and Calendar (read-only)
 
-**Claude Code run: Model: Opus 5.5 · High**
+**Claude Code run: Model: Opus 5.5 · High** (rewritten 2026-12-14 to match Prince's prompt).
 
-**Files:** Create `app/src/features/google/{auth.ts,gmail.ts,calendar.ts,validators.ts,MailScreen.tsx,MeetingsCard.tsx}`, `app/app/more/mail.tsx`, `docs/spikes/v1-google.md` (append), test `app/__tests__/google.test.ts`.
+**Decisions:**
+- `@react-native-google-signin/google-signin` with its config plugin; scopes `gmail.readonly` and `calendar.readonly` only. Web client id from `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; the Android client is matched by package and SHA-1. Ids are in `docs/spikes/v1-google.md`.
+- The access token is fetched on the phone when needed and kept in memory only: never saved, never sent to our server or the AI. Revoked or expired: a calm "Google se dobara jodo" banner. In Expo Go: "Ye APK mein chalega", never a crash.
+- Settings "Connections": Connect / Disconnect, "Mail se suggestions" (off by default), "Calendar briefing mein", and a help text on exactly what leaves the phone.
+- Gmail: on app open and pull to refresh, at most once per 30 minutes; last 3 days, no Promotions or Social, at most 40, metadata and snippet only. OTP, verification, password, bank, card and payment mails are dropped on the phone before anything is sent; mails that already have a suggestion are not sent again. Results become Suggestions.
+- Calendar: primary calendar, next 14 days; today's and tomorrow's counts and titles go to the briefing (prompt change: `ai` needs a deploy); "Aage ke events" on the Suggestions screen; the clash check.
+- Share to Doraemon: `expo-share-intent` (9.x supports SDK 58) for plain text and links, 4000 characters at most; a link-only share makes a card whose resource is the link (nothing fetched). Works with the app closed or open. No images.
 
-**Interfaces:** `type GoogleState = 'disconnected'|'connected'|'expired'`; `connectGoogle(): Promise<GoogleState>` (scopes `https://www.googleapis.com/auth/gmail.readonly` and `https://www.googleapis.com/auth/calendar.readonly`); `getAccessToken(): Promise<string|null>`; `listRecentMail(token: string, max = 20): Promise<{ id: string; from: string; subject: string; snippet: string; date: string }[]>`; `listTodayEvents(token: string, today: string): Promise<{ id: string; title: string; start: string; end: string; location?: string }[]>` (IST day range); `summarizeMail(items): Promise<{ id: string; importance: 'high'|'normal'|'low'; needsAction: boolean; summary: string }[]>` via `callAi('mail_digest', { mails: items.map(({ id, from, subject, snippet }) => ({ id, from, subject, snippet })) }, validateMailDigest)`; a mail's "Create task" button builds a `create_task` `ProposedAction` and goes through the same preview and Confirm as Task 9.
-
-- [ ] **Step 1: Write failing tests** (stub `fetch`): Gmail or Calendar returning 401 sets state `'expired'` and resolves without throwing; `listTodayEvents` calls the Calendar API with `timeMin` `2026-12-11T18:30:00.000Z` and `timeMax` `2026-12-12T18:30:00.000Z` for today `'2026-12-12'` and maps events; the `mail_digest` request body contains only `id`, `from`, `subject`, `snippet` per mail (assert no other keys); `validateMailDigest` drops items with unknown `importance`; with state `'expired'` the Mail screen shows "Reconnect Google" and Home still renders its other cards.
-- [ ] **Step 2: Implement** and do the manual Google setup with Prince: Google Cloud project; Gmail API and Calendar API on; OAuth consent screen (External) with Prince's Gmail as test user; an Android OAuth client using package `app.doraemon.personal` and the SHA-1 from `eas credentials`; a Web client ID (set as the sign-in library's `webClientId`). Rebuild the APK.
-- [ ] **Step 3: Verify:** `npm test` → PASS; on the phone: connect Google, see today's meetings on Home and recent mails with summaries, create a task from a mail via preview. Write in `docs/spikes/v1-google.md` the date and what happens after 8 days (still connected or "Reconnect Google"), and whether switching the consent screen to "In production (unverified)" changes that; Prince repeats the check on day 8.
-- [ ] **Step 4: Commit** `feat(google): read-only Gmail and Calendar with reconnect state`
+- [ ] **1. Connection:** plugin, sign-in wrapper, Settings section; Jest tests (Expo Go, expired).
+- [ ] **2. Gmail:** fetch, filter (many examples, Hinglish too), dedupe, suggestions; Jest tests.
+- [ ] **3. Calendar:** events, briefing input and prompt, "Aage ke events", clash; tests.
+- [ ] **4. Share:** share intent to a card; tests.
+- [ ] **5. Verify:** full Jest, typecheck, expo-doctor, export, deno, dry-run lists only the new migration; STATE.md; `versionCode` 4.
+- [ ] **Phone check** (Prince, APK only for Google items).
 
 ---
 
