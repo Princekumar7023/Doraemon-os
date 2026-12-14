@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { use, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { color, motion, space } from '@/theme/theme';
+import { color, motion, size, space } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { AppText } from './AppText';
@@ -18,12 +18,14 @@ import { LaunchingContext } from './launching';
 type Props = PropsWithChildren<{
   /** The big heading. Leave out on screens that have a navigation header. */
   title?: string;
+  /** A control at the right of the title, such as "⋮". */
+  action?: ReactNode;
   /** False under a navigation header, which already clears the status bar. */
   topInset?: boolean;
 }>;
 
 /** The page: dark, clear of the status bar, arriving with a short fade and slide. */
-export function Screen({ children, title, topInset = true }: Props) {
+export function Screen({ children, title, action, topInset = true }: Props) {
   const insets = useSafeAreaInsets();
   const moving = useMotion();
   // The page that is there as the splash lifts is already in place; decided once, on mount.
@@ -63,9 +65,13 @@ export function Screen({ children, title, topInset = true }: Props) {
     <View style={[styles.page, { paddingTop: topInset ? insets.top : 0 }]}>
       <Animated.View style={[styles.fill, enter]}>
         {title && (
-          <AppText variant="title" accessibilityRole="header" style={styles.title}>
-            {title}
-          </AppText>
+          // Beside a control, the gutter keeps it clear of Expo's floating gear in development.
+          <View style={[styles.heading, action !== undefined && (__DEV__ ? styles.clearOfTools : styles.clear)]}>
+            <AppText variant="title" accessibilityRole="header" style={styles.title}>
+              {title}
+            </AppText>
+            {action}
+          </View>
         )}
         {children}
       </Animated.View>
@@ -76,5 +82,8 @@ export function Screen({ children, title, topInset = true }: Props) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.base },
   fill: { flex: 1 },
-  title: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xs },
+  heading: { flexDirection: 'row', alignItems: 'center' },
+  clear: { paddingRight: space.sm },
+  clearOfTools: { paddingRight: size.toolsGutter },
+  title: { flex: 1, paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xs },
 });

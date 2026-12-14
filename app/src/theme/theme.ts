@@ -93,6 +93,9 @@ export const chart = {
 /** The soft gold glow: only behind the orb and the one main button showing. */
 export const glow = { opacity: 0.25, spread: 14 } as const;
 
+/** The page behind a bottom sheet: `base`, mostly opaque. */
+export const opacity = { scrim: 0.7 } as const;
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32, xxxl: 48 } as const;
 
 export const radius = {
@@ -168,6 +171,11 @@ export const size = {
   burst: 72,
   /** Room at the right of the header for Expo's floating gear (52 wide, 16 in). Development only. */
   toolsGutter: 72,
+  /** The coloured edge down a note card. */
+  cardEdge: 3,
+  /** What a card swiped left uncovers, and how far it must go to count. */
+  swipeAction: 120,
+  swipeThreshold: 72,
 } as const;
 
 export const stroke = {
@@ -223,6 +231,8 @@ export const motion = {
   pulseMs: 800,
   pulseLow: 0.55,
   toastMs: 2500,
+  /** How long "Undo" stays after a delete. */
+  undoMs: 5000,
   /** The Assistant's orb. */
   orb: {
     /** Idle breathing: scale 1 to `breathScale` and back, over `breathMs`. */

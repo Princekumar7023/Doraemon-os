@@ -75,4 +75,6 @@ export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 export { StopIcon } from 'phosphor-react-native/src/icons/Stop';
 export { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
 export { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
+export { DotsThreeVerticalIcon } from 'phosphor-react-native/src/icons/DotsThreeVertical';
+export { FolderSimpleIcon } from 'phosphor-react-native/src/icons/FolderSimple';
 export type { Icon } from 'phosphor-react-native';

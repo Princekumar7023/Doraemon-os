@@ -1,3 +1,6 @@
+// Gesture handler's own mocks of its native parts.
+require('react-native-gesture-handler/jestSetup');
+
 // AsyncStorage has no native module under Jest; this is its own in-memory mock.
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),

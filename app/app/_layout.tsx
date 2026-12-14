@@ -3,6 +3,8 @@ import '../src/global.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { BudgetSync } from '@/features/budgets/BudgetSync';
 import { FocusSync } from '@/features/focus/FocusSync';
@@ -33,29 +35,34 @@ const NAVIGATION_THEME = {
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        {/* Draws nothing: keeps the phone's reminders in step with the saved tasks. */}
-        <ReminderSync />
-        {/* Draws nothing: gives the budget alerts. */}
-        <BudgetSync />
-        {/* Draws nothing: removes for good what was deleted over 30 days ago. */}
-        <TrashSync />
-        {/* Draws nothing: records a focus session that ended while the app was away. */}
-        <FocusSync />
-        <FontsProvider>
-          <ThemeProvider value={NAVIGATION_THEME}>
-            {/* The app is dark only, so the status bar icons stay light. */}
-            <StatusBar style="light" />
-            <LaunchGate>
-              <RootNavigator />
-            </LaunchGate>
-          </ThemeProvider>
-        </FontsProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    // Swipes (a note card) only work under this.
+    <GestureHandlerRootView style={styles.root}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          {/* Draws nothing: keeps the phone's reminders in step with the saved tasks. */}
+          <ReminderSync />
+          {/* Draws nothing: gives the budget alerts. */}
+          <BudgetSync />
+          {/* Draws nothing: removes for good what was deleted over 30 days ago. */}
+          <TrashSync />
+          {/* Draws nothing: records a focus session that ended while the app was away. */}
+          <FocusSync />
+          <FontsProvider>
+            <ThemeProvider value={NAVIGATION_THEME}>
+              {/* The app is dark only, so the status bar icons stay light. */}
+              <StatusBar style="light" />
+              <LaunchGate>
+                <RootNavigator />
+              </LaunchGate>
+            </ThemeProvider>
+          </FontsProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: color.base } });
 
 function RootNavigator() {
   // The gate draws this once the session has been read, or has stopped waiting for it: then the

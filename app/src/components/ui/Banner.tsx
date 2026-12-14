@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space, stroke } from '@/theme/theme';
 
 import { AppText } from './AppText';
+import { Button } from './Button';
 import { CheckIcon, WarningCircleIcon, WifiSlashIcon, type Icon } from './icons';
 
 export type BannerTone = 'error' | 'warning' | 'offline';
@@ -36,14 +37,23 @@ export function Banner({ children, tone = 'error', flush, alert = tone === 'erro
   );
 }
 
+type ToastProps = {
+  children: string;
+  /** A way back, such as "Undo". */
+  action?: { label: string; onPress: () => void; testID?: string };
+};
+
 /** A short word that something worked. The caller places and removes it. */
-export function Toast({ children }: { children: string }) {
+export function Toast({ children, action }: ToastProps) {
   return (
     <View style={styles.toast} accessibilityLiveRegion="polite">
       <CheckIcon size={size.icon} color={color.green} weight="bold" />
       <AppText variant="label" style={styles.text}>
         {children}
       </AppText>
+      {action && (
+        <Button testID={action.testID} variant="ghost" label={action.label} onPress={action.onPress} />
+      )}
     </View>
   );
 }
