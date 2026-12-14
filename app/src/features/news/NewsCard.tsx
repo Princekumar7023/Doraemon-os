@@ -1,24 +1,25 @@
 /**
- * "Aaj ki khabar" on Home: five headlines in one plain line each, with the source's name; a tap
- * opens the story at the source. Headlines and one-line summaries only, always credited.
+ * "Aaj ki khabar": five headlines in one plain line each, with picture, source, time and bookmark;
+ * a tap opens the story at the source. Headlines and one-line summaries only, always credited.
  */
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { ArrowClockwiseIcon, ArrowSquareOutIcon, NewspaperIcon } from '@/components/ui/icons';
+import { ArrowClockwiseIcon, NewspaperIcon } from '@/components/ui/icons';
 import { IconButton } from '@/components/ui/IconButton';
-import { Press, tick } from '@/components/ui/Press';
+import { tick } from '@/components/ui/Press';
 import { cardStyle, Problem, problemText, Shimmer } from '@/features/daily/parts';
 import { useToday } from '@/lib/useToday';
-import { color, motion, radius, size, space, stroke, tile } from '@/theme/theme';
+import { color, motion, radius, size, space, tile } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { useNews } from './queries';
-import type { NewsItem } from './validators';
+import { StoryCard } from './StoryCard';
+import { storyOf } from './validators';
 
 const FAILED = 'Khabar load nahi hui.';
 
@@ -69,7 +70,7 @@ export function NewsCard({ robot = true, onRobot, limit }: Props) {
       {query.data ? (
         <>
           {query.data.items.slice(0, limit).map((item, index) => (
-            <Story key={`${index} ${item.link}`} item={item} />
+            <StoryCard key={`${index} ${item.link}`} story={storyOf(item)} />
           ))}
           {limit !== undefined && (
             <Button testID="news-all" variant="ghost" label="Sab khabar" onPress={() => router.push('/more/news')} />
@@ -89,33 +90,6 @@ export function NewsCard({ robot = true, onRobot, limit }: Props) {
         <Shimmer testID="home-news-loading" />
       )}
     </View>
-  );
-}
-
-function Story({ item }: { item: NewsItem }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <Press
-      testID="news-item"
-      accessibilityRole="link"
-      accessibilityLabel={`${item.line}. ${item.source}. Kholne ke liye tap karo.`}
-      onPress={() => Linking.openURL(item.link).catch(() => setBroken(true))}
-      style={styles.story}>
-      <View style={styles.flex}>
-        <AppText>{item.line}</AppText>
-        <View style={styles.meta}>
-          <View style={styles.chip}>
-            <AppText variant="caption">{item.source}</AppText>
-          </View>
-          {broken && (
-            <AppText variant="caption" tone="gold">
-              Khul nahi paaya.
-            </AppText>
-          )}
-        </View>
-      </View>
-      <ArrowSquareOutIcon size={size.iconSmall} color={color.text2} />
-    </Press>
   );
 }
 
@@ -144,22 +118,4 @@ const styles = StyleSheet.create({
     backgroundColor: tile.slate,
   },
   flex: { flex: 1 },
-  story: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: size.touch,
-    paddingVertical: space.sm,
-    borderTopWidth: stroke.divider,
-    borderTopColor: color.border,
-  },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
-  chip: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.pill,
-    borderWidth: stroke.divider,
-    borderColor: color.border,
-    backgroundColor: color.raised,
-  },
 });

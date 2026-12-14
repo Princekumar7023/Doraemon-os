@@ -9,16 +9,20 @@ import { z } from 'npm:zod@4';
 import type { ChatMessage } from '../_shared/groq.ts';
 import { buildMessages } from './prompts.ts';
 
-export type Feed = { source: string; url: string };
+export const CATEGORIES = ['india', 'tech', 'business', 'world'] as const;
+export type Category = (typeof CATEGORIES)[number];
 
-/** Well-known, stable feeds: Indian national, technology and business. */
+export type Feed = { source: string; url: string; category?: Category };
+
+/** Well-known, stable feeds: Indian national, technology and business, and one for the world. */
 export const NEWS_FEEDS: Feed[] = [
-  { source: 'The Hindu', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
-  { source: 'Hindustan Times', url: 'https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml' },
-  { source: 'The Hindu', url: 'https://www.thehindu.com/sci-tech/technology/feeder/default.rss' },
-  { source: 'Mint', url: 'https://www.livemint.com/rss/technology' },
-  { source: 'The Hindu', url: 'https://www.thehindu.com/business/feeder/default.rss' },
-  { source: 'Economic Times', url: 'https://economictimes.indiatimes.com/rssfeedstopstories.cms' },
+  { source: 'The Hindu', category: 'india', url: 'https://www.thehindu.com/news/national/feeder/default.rss' },
+  { source: 'Hindustan Times', category: 'india', url: 'https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml' },
+  { source: 'The Hindu', category: 'tech', url: 'https://www.thehindu.com/sci-tech/technology/feeder/default.rss' },
+  { source: 'Mint', category: 'tech', url: 'https://www.livemint.com/rss/technology' },
+  { source: 'The Hindu', category: 'business', url: 'https://www.thehindu.com/business/feeder/default.rss' },
+  { source: 'Economic Times', category: 'business', url: 'https://economictimes.indiatimes.com/rssfeedstopstories.cms' },
+  { source: 'BBC', category: 'world', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
 ];
 
 export const FEED_TIMEOUT_MS = 5000;
@@ -27,9 +31,15 @@ export const FEED_MAX_BYTES = 512 * 1024;
 const PER_FEED = 12;
 const MAX_CANDIDATES = 40;
 export const DIGEST_SIZE = 5;
+/** Headlines kept for each category's own list. */
+export const PER_CATEGORY = 8;
+const URL_MAX = 2000;
 
-export type FeedItem = { title: string; description: string; link: string; source: string };
-export type NewsItem = { line: string; source: string; link: string; title: string };
+/** Only what the feed itself gave: a picture and a time are left out when there is none. */
+type Extras = { category?: Category; image?: string; published?: string };
+export type FeedItem = { title: string; description: string; link: string; source: string } & Extras;
+export type NewsItem = { line: string; source: string; link: string; title: string } & Extras;
+export type Headline = { title: string; source: string; link: string } & Extras;
 
 export type NewsDeps = {
   /** The feed's text, or a rejection when it is down, slow or too big. */
@@ -71,6 +81,33 @@ function httpLink(value: string): string | null {
 
 const cut = (text: string, max: number) => [...text].slice(0, max).join('').trim();
 
+const attribute = (element: string, name: string) =>
+  new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(element)?.slice(1).find((v) => v !== undefined) ?? '';
+
+/** A picture from media:content, media:thumbnail or an image enclosure: https only, or nothing. */
+export function imageOf(block: string): string | undefined {
+  const elements = block.match(/<(media:content|media:thumbnail|enclosure)\b[^>]*>/gi) ?? [];
+  for (const element of elements) {
+    const type = attribute(element, 'type').toLowerCase();
+    const medium = attribute(element, 'medium').toLowerCase();
+    // An enclosure may be audio or video: it counts only when it says it is a picture.
+    if (/^<enclosure/i.test(element) && !type.startsWith('image/')) continue;
+    if ((type && !type.startsWith('image/')) || (medium && medium !== 'image')) continue;
+    try {
+      const url = new URL(decode(attribute(element, 'url')));
+      if (url.protocol === 'https:' && url.toString().length <= URL_MAX) return url.toString();
+    } catch {
+      // Not an address: try the next.
+    }
+  }
+  return undefined;
+}
+
+function publishedOf(block: string): string | undefined {
+  const at = Date.parse(tag(block, 'pubDate') || tag(block, 'published') || tag(block, 'updated'));
+  return Number.isNaN(at) ? undefined : new Date(at).toISOString();
+}
+
 /** Items of an RSS or Atom feed. Broken XML gives what can be read, never an error. */
 export function parseRss(xml: string, source: string): FeedItem[] {
   const items: FeedItem[] = [];
@@ -80,7 +117,11 @@ export function parseRss(xml: string, source: string): FeedItem[] {
     const atomHref = /<link[^>]*href="([^"]+)"/i.exec(block)?.[1] ?? '';
     const link = httpLink(tag(block, 'link') || decode(atomHref));
     const description = cut(tag(block, 'description') || tag(block, 'summary'), 200);
-    if (title && link) items.push({ title, description, link, source });
+    const image = imageOf(block);
+    const published = publishedOf(block);
+    if (title && link) {
+      items.push({ title, description, link, source, ...(image && { image }), ...(published && { published }) });
+    }
     if (items.length === PER_FEED) break;
   }
   return items;
@@ -89,28 +130,46 @@ export function parseRss(xml: string, source: string): FeedItem[] {
 const key = (title: string) => title.toLowerCase().replace(/[^a-z0-9ऀ-ॿ]+/g, ' ').trim();
 
 /** Every feed at once; one that fails is skipped. Repeated links and headlines are dropped. */
-export async function fetchFeeds(deps: NewsDeps, feeds = NEWS_FEEDS): Promise<FeedItem[]> {
+export async function fetchFeeds(deps: NewsDeps, feeds = NEWS_FEEDS, max = MAX_CANDIDATES): Promise<FeedItem[]> {
   const settled = await Promise.allSettled(feeds.map((feed) => deps.fetchText(feed.url)));
   const links = new Set<string>();
   const titles = new Set<string>();
-  const all: FeedItem[] = [];
+  const all: FeedItem[][] = feeds.map(() => []);
   settled.forEach((result, index) => {
     if (result.status !== 'fulfilled') return;
-    for (const item of parseRss(result.value, feeds[index].source)) {
+    const { source, category } = feeds[index];
+    const own: FeedItem[] = [];
+    for (const item of parseRss(result.value, source)) {
       const title = key(item.title);
       if (links.has(item.link) || titles.has(title)) continue;
       links.add(item.link);
       titles.add(title);
-      all.push(item);
+      own.push({ ...item, ...(category && { category }) });
     }
+    all[index] = own;
   });
   // Take from each feed in turn, so one long feed cannot fill the list.
-  const bySource = feeds.map((_, index) => all.filter((item) => item.source === feeds[index].source));
   const mixed: FeedItem[] = [];
-  for (let round = 0; mixed.length < MAX_CANDIDATES && bySource.some((list) => list.length > round); round++) {
-    for (const list of bySource) if (list[round] && !mixed.includes(list[round])) mixed.push(list[round]);
+  for (let round = 0; mixed.length < max && all.some((list) => list.length > round); round++) {
+    for (const list of all) if (list?.[round]) mixed.push(list[round]);
   }
-  return mixed.slice(0, MAX_CANDIDATES);
+  return mixed.slice(0, max);
+}
+
+const extrasOf = ({ category, image, published }: Extras): Extras => ({
+  ...(category && { category }),
+  ...(image && { image }),
+  ...(published && { published }),
+});
+
+/** Each category's own headlines, as the feeds wrote them: no AI, so nothing can be invented. */
+export function headlinesOf(items: FeedItem[]): Headline[] {
+  return CATEGORIES.flatMap((category) =>
+    items
+      .filter((item) => item.category === category)
+      .slice(0, PER_CATEGORY)
+      .map((item) => ({ title: item.title, source: item.source, link: item.link, ...extrasOf(item) })),
+  );
 }
 
 const Pick = z.object({ n: z.number().int(), line: z.string() });
@@ -132,7 +191,7 @@ export function digestOf(raw: unknown, items: FeedItem[]): NewsItem[] {
     const checked = NewsOut.safeParse({ line, source: item.source, link: item.link, title: item.title });
     if (!checked.success) continue;
     used.add(pick.data.n);
-    out.push(checked.data);
+    out.push({ ...checked.data, ...extrasOf(item) });
     if (out.length === DIGEST_SIZE) break;
   }
   if (out.length === 0) throw new Error('no usable items');
@@ -144,16 +203,23 @@ export class NewsUnavailable extends Error {
 }
 
 /** The day's digest. Throws NewsUnavailable when no feed could be read. */
-export async function runNewsDigest(input: unknown, deps: NewsDeps): Promise<{ items: NewsItem[] }> {
+export async function runNewsDigest(input: unknown, deps: NewsDeps): Promise<{ items: NewsItem[]; feed: Headline[] }> {
   const { today, interests } = (input ?? {}) as Record<string, unknown>;
-  const items = await fetchFeeds(deps);
+  const everything = await fetchFeeds(deps, NEWS_FEEDS, Infinity);
+  const items = everything.slice(0, MAX_CANDIDATES);
   if (items.length === 0) throw new NewsUnavailable('no feeds');
   const messages = buildMessages('news_digest', {
     today: typeof today === 'string' ? today.slice(0, 10) : '',
     interests: Array.isArray(interests)
       ? interests.filter((value) => typeof value === 'string').slice(0, 10).map((value) => cut(value, 40))
       : [],
-    items: items.map((item, index) => ({ n: index + 1, title: item.title, description: item.description, source: item.source })),
+    items: items.map((item, index) => ({
+      n: index + 1,
+      title: item.title,
+      description: item.description,
+      source: item.source,
+      category: item.category,
+    })),
   });
-  return { items: digestOf(await deps.groq(messages), items) };
+  return { items: digestOf(await deps.groq(messages), items), feed: headlinesOf(everything) };
 }

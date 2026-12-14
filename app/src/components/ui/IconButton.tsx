@@ -12,9 +12,11 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
+  /** Solid, in cream: something that is on. The label must say so too. */
+  filled?: boolean;
 };
 
-export function IconButton({ icon: IconShape, label, onPress, disabled, testID }: Props) {
+export function IconButton({ icon: IconShape, label, onPress, disabled, testID, filled }: Props) {
   return (
     <Press
       testID={testID}
@@ -24,7 +26,11 @@ export function IconButton({ icon: IconShape, label, onPress, disabled, testID }
       onPress={onPress}
       containerStyle={styles.target}
       style={[styles.target, styles.face]}>
-      <IconShape size={size.icon} color={disabled ? color.edge : color.text2} />
+      <IconShape
+        size={size.icon}
+        color={disabled ? color.edge : filled ? color.text : color.text2}
+        weight={filled ? 'fill' : 'regular'}
+      />
     </Press>
   );
 }

@@ -141,3 +141,44 @@ Deno.test('a reply with no usable item is refunded', async () => {
   assertEquals(res.status, 503);
   assertEquals(refunds.length, 1);
 });
+
+const MEDIA = rss(
+  item(1, '<media:thumbnail width="240" url="https://img.example/1.jpg?a=1&amp;b=2"/><pubDate>Mon, 14 Dec 2026 18:17:42 GMT</pubDate>') +
+    item(2, '<media:content medium="image" url="http://img.example/plain.jpg"/>') +
+    item(3, '<enclosure type="audio/mpeg" url="https://img.example/a.mp3"/><enclosure url="https://img.example/3.png" type="image/png"/>') +
+    item(4, '<media:content medium="video" url="https://img.example/v.mp4"/>') +
+    item(5, "<media:content url='javascript:alert(1)'/><pubDate>not a date</pubDate>"),
+);
+
+Deno.test('pictures are https images only, and times are read or left out', () => {
+  const items = parseRss(MEDIA, 'S');
+  assertEquals(items.map((i) => i.image), [
+    'https://img.example/1.jpg?a=1&b=2',
+    undefined,
+    'https://img.example/3.png',
+    undefined,
+    undefined,
+  ]);
+  assertEquals(items[0].published, '2026-12-14T18:17:42.000Z');
+  assertFalse('published' in items[4]);
+});
+
+Deno.test('every item carries its feed’s category, and each category gets its own list', async () => {
+  const { deps: d } = deps(
+    (url) =>
+      Promise.resolve(
+        rss(
+          Array.from({ length: 12 }, (_, i) =>
+            `<item><title>${url} ${i}</title><link>${url}/${i}</link></item>`).join(''),
+        ),
+      ),
+    () => Promise.resolve({ items: [{ n: 1, line: 'Ek line' }, { n: 7, line: 'Duniya' }] }),
+  );
+  const res = await handle(call({ today: '2026-12-14' }), d);
+  const { data } = await res.json();
+  assertEquals(data.items.map((i: { category: string }) => i.category), ['india', 'world']);
+  for (const category of ['india', 'tech', 'business', 'world']) {
+    assertEquals(data.feed.filter((i: { category: string }) => i.category === category).length, 8, category);
+  }
+  assertFalse('description' in data.feed[0]);
+});
