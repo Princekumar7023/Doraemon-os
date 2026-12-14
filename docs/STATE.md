@@ -21,9 +21,15 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 - `tasks`: `TaskList` (search over title and notes, Recently Deleted button), `TaskForm` (notes,
   repeat, style), both inside the Tasks tab; `queries` (`tickPatch`: a repeating task moves to its
   next date instead of being done), `logic`. Adding is the footer button; the "+" is quick capture.
-- `money`: `MoneyScreen`, `AddByText` (AI text to preview), `EntryEditor` (preview, hand add, edit),
-  `MonthSwitcher`, `SpendSummary`, `CategoriesTab`, `TrendsTab`, `Donut`, `categoryIcons`,
-  `queries`, `logic`, `validators`.
+- `money`: `MoneyScreen`, `AddByText` (AI text to preview), `EntryEditor` (preview, hand add, edit)
+  with `EntryExtras` (account, tags, split), `EntryRow`, `TagFilter`, `MonthSwitcher`,
+  `SpendSummary`, `CategoriesTab` (with `CategoryTrend`), `TrendsTab`, `TopExpenses`,
+  `SpendCalendar`, `MerchantsTab`, `Donut`, `categoryIcons`, `queries`, `logic`, `split`, `tags`,
+  `insights` (merchants, trends, heatmap sums), `validators`.
+- `accounts`: `AccountsTab`, `AccountForm`, `logic` (balances), `queries`, `lastAccount` (kept on the
+  phone).
+- `bills`: `BillsTab`, `BillForm`, `PayBill` (the preview), `logic` (dates, statuses, reminder
+  times), `queries` (`usePayBill` calls `pay_bill`).
 - `budgets`: see Money below.
 - `notes`: `NotesScreen` (folders, sort remembered on the phone, search), `NoteEditor` (reminder,
   lock), `NoteSheet`, `FolderPicker`, `FolderNameSheet`, `QuickCapture` (the "+" on Home and Notes),
@@ -69,7 +75,8 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 
 `Screen` page and title; `AppText` all text (variant, tone); `Button` (`primary` gold, `ghost`) and
 `Fab`; `IconButton`; `Press` other tappables; `Input`; `Chip`; `Row` list line; `ToggleRow` switch
-line; `Tile` category block; `ProgressBar`; `BigNumber` counting total; `EmptyState`; `Banner` and
+line; `Tile` category block; `Panel` the same block with nothing to press; `Badge` a word on a line;
+`ProgressBar`; `BigNumber` counting total; `EmptyState`; `Banner` and
 `Toast`; `Skeleton`; `Enter`/`useEntering` list stagger; `Glow` gold glow; `Mascot` robot (renders
 nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launching.ts` context.
 `components/Placeholder.tsx` stands in for unbuilt screens.
@@ -85,7 +92,18 @@ nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launc
 ## Money and budgets
 
 - Money tab: month switcher, spend ring (share of budget, safe to spend per day), hide amounts,
-  tabs Transactions, Categories (donut, ring per category), Trends (six months).
+  tabs Transactions (tag filter and tag totals), Categories (donut; per category a ring, a six-month
+  line and "Up/Down vs last month"), Trends (six months, top 3, spend calendar), Merchants, Bills,
+  Accounts. Bills and Accounts show no month switcher or ring.
+- A transaction may have an `account_id` (none counts under the default "Cash"), up to 5 `tags`
+  (lower case, no "#") and `splits` (2 to 5 parts adding up to the amount; `category` is the biggest
+  part's). Category totals, budgets, donut, tips and the briefing count parts (`partsOf`).
+- Balance = opening + income - expenses, all time. A removed account's entries count under Cash.
+  No transfers.
+- Bills: `due_on` is the next unpaid date, `first_due_on` the anchor (31st: month end, then the 31st
+  again). "Mark as paid" saves only on Confirm, through `pay_bill` (expense and next date together,
+  once); a non-repeating bill is archived. Home's money card shows the next bill. No AI.
+- "vs last month" compares a running month with the same days of the last one.
 - Categories are fixed in `lib/categories.ts` and by database checks: change both together.
 - `BudgetsScreen` ("Budget aur bachat") is not a route; `MoneyScreen` shows it in place.
 - `budgets/`: `logic` (all sums, in paise), `queries` (budgets), `goal` (one savings goal),
@@ -98,7 +116,7 @@ nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launc
 
 Tables: `user_settings` (goals, briefing_time, interests, ai_daily_cap, reminder switches),
 `tasks`, `transactions`, `budgets`, `savings_goals`, `notes`, `note_folders`, `water_logs`,
-`meal_logs`, `habits`, `habit_logs`, `focus_sessions`, `daily_cache`, `ai_usage_daily`, `search_usage_monthly`,
+`meal_logs`, `habits`, `habit_logs`, `focus_sessions`, `accounts`, `bills`, `daily_cache`, `ai_usage_daily`, `search_usage_monthly`,
 `news_digests`.
 Not used by the app yet: `news_digests`.
 
@@ -116,6 +134,11 @@ Not used by the app yet: `news_digests`.
 | `20261214000003_task_repeat` | task repeat rule, anchor and reminder style |
 | `20261214000004_habits` | habit icon and reminder time; soft delete on habits and their days |
 | `20261214000005_focus_sessions` | soft delete on focus sessions |
+| `20261214000006_accounts_tags_splits` | `accounts` (a default Cash for every user), `account_id`, `tags` and `splits` on transactions |
+| `20261214000007_bills` | `bills` and `pay_bill` |
+
+The last two are **not pushed yet** (2026-12-14). Push them before running or building this app: it
+reads the new columns. The installed app keeps working after the push.
 
 - `anon` has no access. A new table needs RLS, policies and its own `grant` (none is automatic).
   `user_settings` updates are granted column by column. `ai_usage_daily`, `search_usage_monthly` and
@@ -147,19 +170,22 @@ Not used by the app yet: `news_digests`.
   own data) calls `web_search` with only that message (200 characters) and the day. Tavily (secret
   `TAVILY_API_KEY`, 8 s), 900 a month; over that it answers without searching, and a failure refunds
   both counts. Web answers carry no actions and are never put back into the chat history.
+- The briefing also gets unpaid bills due within 3 days (count and names) and how many are overdue,
+  never amounts (this prompt change needs `ai` deployed).
 - The briefing also gets habit counts (total, left today, best streak), never habit names; task
   titles that look like junk are left out of it.
 - No `news-digest` function exists yet.
 
 ## Notifications and reminders
 
-- Local notifications only. `ReminderSync` watches the cached tasks, notes, habits and settings and
+- Local notifications only. `ReminderSync` watches the cached tasks, notes, bills, habits and settings and
   reconciles the pending ones; sign-out cancels all. Delivery is always `alarmClock`, exact-alarm
   permissions in `app.json`. Style "Alarm" uses channel `reminders-v2`; "Banner" differs only by
   channel (`reminders-quiet`: no sound or vibration), because the library has no quiet punctual
   delivery.
 - IDs: task id or note id (60 and 30 soonest; `<id>@<date>` for each of the next seven of a
-  repeating one; a date without a time fires 09:00 IST), `habit-<id>` (daily), `focus-end`,
+  repeating one; a date without a time fires 09:00 IST), `bill-<id>@<due date>` (09:00 IST on the
+  reminder day, next three dates, 30 at most; follows the "Task reminders" switch), `habit-<id>` (daily), `focus-end`,
   `water-09`..`water-21` every 2 hours, `briefing` (daily at `briefing_time`, fixed text; a tap opens Home),
   `budget-<category>` (at once), `test-reminder`.
 - Permission is asked once after sign-in, later only from Settings.

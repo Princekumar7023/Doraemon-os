@@ -484,11 +484,11 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 **Stages, one commit each:**
 
-- [ ] **1. Database:** migrations `..._accounts_tags_splits` and `..._bills`, pgTAP tests.
-- [ ] **2. Accounts, tags and split:** data layer, editor, Accounts tab, tag filter; split parts in category totals, budgets, donut and briefing.
-- [ ] **3. Bills:** Bills tab, mark as paid, reminders, Home chip, briefing counts and names (prompt: `ai` needs a deploy).
-- [ ] **4. Merchants and visuals:** Merchants tab, category sparkline and chip, spend calendar, top 3.
-- [ ] **5. Verify:** full Jest, typecheck, expo-doctor, export, deno, pgTAP, dry-run lists only the new migrations; STATE.md and the style guide.
+- [x] **1. Database:** migrations `..._accounts_tags_splits` and `..._bills`, pgTAP tests.
+- [x] **2. Accounts, tags and split:** data layer, editor, Accounts tab, tag filter; split parts in category totals, budgets, donut and briefing.
+- [x] **3. Bills:** Bills tab, mark as paid, reminders, Home chip, briefing counts and names (prompt: `ai` needs a deploy).
+- [x] **4. Merchants and visuals:** Merchants tab, category sparkline and chip, spend calendar, top 3.
+- [x] **5. Verify:** full Jest, typecheck, expo-doctor, export, deno, pgTAP, dry-run lists only the new migrations; STATE.md and the style guide.
 - [ ] **Phone check** (Prince).
 
 ---
