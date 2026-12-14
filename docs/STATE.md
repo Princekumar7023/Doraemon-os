@@ -175,9 +175,9 @@ Not used by the app yet: `news_digests`.
 
 | `20261215000001_health_profile_logs` | `health_profiles`, `weight_logs`, `workout_logs`; macros on `meal_logs` |
 
-`20261215000001` is **not pushed yet** (2026-12-15), and `20261214000008` may not be either: check
-with `db push --dry-run`. Push before running or building this app, then deploy `ai` (macros, news
-categories and pictures). The installed app keeps working after both.
+`20261215000001` is **not pushed yet** (2026-12-15; a dry run lists only it). Push it before running
+or building this app, then deploy `ai` (macros, news categories and pictures). The installed app
+keeps working after both.
 
 - `anon` has no access. A new table needs RLS, policies and its own `grant` (none is automatic).
   `user_settings` updates are granted column by column. `ai_usage_daily`, `search_usage_monthly` and
