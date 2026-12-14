@@ -1,388 +1,298 @@
+/** The Health hub: today's figures as tiles, the plan, quick actions and the week. */
 import { uuid } from 'expo';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, RefreshControl, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Banner, Toast } from '@/components/ui/Banner';
-import { BigNumber } from '@/components/ui/BigNumber';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Enter, useEntering } from '@/components/ui/Enter';
-import { IconButton } from '@/components/ui/IconButton';
-import { DropIcon, TrashIcon } from '@/components/ui/icons';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { Row } from '@/components/ui/Row';
-import { Screen } from '@/components/ui/Screen';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { failureKind, failureText } from '@/lib/errors';
+import {
+  ChartBarIcon,
+  ChartPieSliceIcon,
+  DropIcon,
+  FireIcon,
+  PlusIcon,
+  ScalesIcon,
+  TimerIcon,
+  type Icon,
+} from '@/components/ui/icons';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { TintedCard } from '@/components/ui/TintedCard';
+import { WeekStrip, type WeekDay } from '@/components/ui/WeekStrip';
+import { formatDay } from '@/features/tasks/logic';
+import { failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
-import { color, motion, space } from '@/theme/theme';
+import { color, maxFontScale, motion, semantic, size, space, type Tone } from '@/theme/theme';
 
-import { CustomWater } from './CustomWater';
-import { EditEntry, type Entry } from './EditEntry';
-import {
-  DEFAULT_GOALS,
-  DOUBLE_TAP_MS,
-  istTime,
-  newestFirst,
-  percent,
-  sumToday,
-  WATER_SIZES,
-} from './logic';
-import { MealEntry } from './MealEntry';
-import {
-  useAddWater,
-  useDeleteMeal,
-  useDeleteWater,
-  useGoals,
-  useMealLogs,
-  useWaterLogs,
-} from './queries';
+import { useMealRange, useWeights, useWorkouts } from './body-queries';
+import { DOUBLE_TAP_MS, sumToday } from './logic';
+import { Disclaimer, Page } from './parts';
+import { ProfileForm } from './ProfileForm';
+import { BmiChip } from './ProfileScreen';
+import { useAddWater, useMealLogs, useWaterLogs } from './queries';
+import { dayOf, lastDays, minutesOn, nutrientTotals, weekDays } from './stats';
+import { TipCard } from './TipCard';
+import { useTargets } from './useDay';
+
+const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const QUICK_ML = 250;
 
 export function HealthScreen() {
+  const router = useRouter();
   const today = useToday();
-  const insets = useSafeAreaInsets();
-  const water = useWaterLogs(today);
   const meals = useMealLogs(today);
-  const goals = useGoals();
-  const addWater = useAddWater();
-  const removeWater = useDeleteWater();
-  const removeMeal = useDeleteMeal();
-  // Shown only when the total cannot show that a glass was saved.
-  const [savedMl, setSavedMl] = useState<number | null>(null);
-  const [custom, setCustom] = useState(false);
-  const [editing, setEditing] = useState<Entry | null>(null);
-  const closeEdit = useCallback(() => setEditing(null), []);
-  // Refs are set before React re-renders, so a second tap is ignored.
-  const lastTap = useRef({ button: '', at: 0 });
-  const adding = useRef(false);
-  const undoing = useRef(false);
+  const water = useWaterLogs(today);
+  const workouts = useWorkouts(lastDays(today, 7)[0]);
+  const weights = useWeights();
+  const { goals, profile, plan, kcal, water: waterGoal, macros } = useTargets();
+  const week = weekDays(today);
+  const weekMeals = useMealRange(week);
 
-  useEffect(() => {
-    if (savedMl === null) return;
-    const timer = setTimeout(() => setSavedMl(null), motion.toastMs);
-    return () => clearTimeout(timer);
-  }, [savedMl]);
-
-  /** False for the second tap of a double tap. */
-  const firstTap = (button: string) => {
-    const at = Date.now();
-    if (lastTap.current.button === button && at - lastTap.current.at < DOUBLE_TAP_MS) return false;
-    lastTap.current = { button, at };
-    return true;
-  };
-
-  const waterRows = water.data;
-  const mealRows = meals.data;
-  const loaded = waterRows !== undefined && mealRows !== undefined;
-  const failed = water.isError || meals.isError;
-  const entering = useEntering(loaded);
-
-  // The id of the glass whose save last failed, unless a reload shows that it did arrive.
-  const failedWater =
-    addWater.isError && !waterRows?.some((row) => row.id === addWater.variables.id)
-      ? addWater.variables
-      : null;
-
-  const drink = (ml: number) => {
-    if (adding.current || !firstTap(`water-${ml}`)) return;
-    adding.current = true;
-    const unseen = waterRows === undefined;
-    setSavedMl(null);
-    // Retrying a failed glass reuses its id, so it cannot be counted twice.
-    addWater.mutate(
-      { id: failedWater?.ml === ml ? failedWater.id : uuid.v4(), ml },
-      {
-        onSuccess: () => {
-          if (unseen) setSavedMl(ml);
-        },
-        onSettled: () => {
-          adding.current = false;
-        },
-      },
-    );
-  };
-
-  const last = waterRows?.[0];
-  const undo = () => {
-    if (!last || undoing.current || !firstTap('undo')) return;
-    undoing.current = true;
-    removeWater.mutate(last, {
-      onSettled: () => {
-        undoing.current = false;
-      },
-    });
-  };
-
-  const confirmDelete = (entry: Entry) =>
-    Alert.alert(
-      'Delete entry?',
-      entry.type === 'water' ? `${entry.ml} ml paani` : entry.description.slice(0, 100),
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            entry.type === 'water' ? removeWater.mutate(entry) : removeMeal.mutate(entry),
-        },
-      ],
-    );
-
-  const entries = newestFirst<Entry>([
-    ...(waterRows ?? []).map((row) => ({ ...row, type: 'water' as const })),
-    ...(mealRows ?? []).map((row) => ({ ...row, type: 'meal' as const })),
-  ]);
-
-  const goal = goals.data ?? (goals.isError ? DEFAULT_GOALS : undefined);
-  const drunk = waterRows && sumToday(waterRows, (row) => row.ml, today);
-  const eaten = mealRows && sumToday(mealRows, (row) => row.calories, today);
+  const eaten = meals.data && sumToday(meals.data, (row) => row.calories, today);
+  const drunk = water.data && sumToday(water.data, (row) => row.ml, today);
+  const protein = meals.data && (meals.data.length ? nutrientTotals(meals.data).protein_g : 0);
+  const minutes = workouts.data && minutesOn(workouts.data, [today]);
+  const latest = weights.data?.[0]?.kg ?? profile.data?.weight_kg;
+  const loggedDays = new Set((weekMeals.data ?? []).map((meal) => dayOf(meal.logged_at)));
 
   const refetch = () => {
-    void water.refetch();
-    void meals.refetch();
-    void goals.refetch();
+    for (const query of [meals, water, workouts, weights, goals, profile, weekMeals]) void query.refetch();
+  };
+  const failed = meals.isError || water.isError;
+
+  const days: WeekDay[] = week.map((day, index) => ({
+    day,
+    name: NAMES[index],
+    date: Number(day.slice(8)),
+    today: day === today,
+    mark: loggedDays.has(day) ? 'done' : undefined,
+    label: `${NAMES[index]} ${formatDay(day)}, ${loggedDays.has(day) ? 'khana likha' : 'khana nahi likha'}`,
+  }));
+
+  return (
+    <Page
+      refreshControl={
+        <RefreshControl
+          refreshing={meals.isRefetching || water.isRefetching}
+          onRefresh={refetch}
+          colors={[color.gold]}
+          progressBackgroundColor={color.raised}
+        />
+      }>
+      <View style={styles.inset}>
+        <AppText variant="caption" tone="text2">
+          {`${formatDay(today)} · khana, paani, workout aur wazan`}
+        </AppText>
+      </View>
+      {failed && <Banner tone="warning">Refresh nahi hua. Neeche kheench ke dobara try karo.</Banner>}
+
+      <View style={styles.tiles}>
+        <HubTile
+          testID="health-tile-calories"
+          tone="calories"
+          icon={FireIcon}
+          title="Calories"
+          figure={`${eaten ?? '—'} / ${kcal ?? '—'} kcal`}
+          onPress={() => router.push('/more/calories')}
+        />
+        <HubTile
+          testID="health-tile-nutrition"
+          tone="health"
+          icon={ChartPieSliceIcon}
+          title="Nutrition"
+          figure={`Protein ${protein ?? '—'}${macros ? ` / ${macros.protein}` : ''} g`}
+          onPress={() => router.push('/more/nutrition')}
+        />
+        <HubTile
+          testID="health-tile-water"
+          tone="water"
+          icon={DropIcon}
+          title="Paani"
+          figure={`${drunk ?? '—'} / ${waterGoal ?? '—'} ml`}
+          onPress={() => router.push('/more/water')}
+        />
+        <HubTile
+          testID="health-tile-workout"
+          tone="warning"
+          icon={TimerIcon}
+          title="Workout"
+          figure={`Aaj ${minutes ?? '—'} min`}
+          onPress={() => router.push('/more/workout')}
+        />
+        <HubTile
+          testID="health-tile-weight"
+          tone="habits"
+          icon={ScalesIcon}
+          title="Weight"
+          figure={latest === undefined ? '— kg' : `${latest} kg`}
+          onPress={() => router.push('/more/weight')}
+        />
+        <HubTile
+          testID="health-tile-reports"
+          tone="news"
+          icon={ChartBarIcon}
+          title="Reports"
+          figure="Pichhle 7 din"
+          onPress={() => router.push('/more/health-reports')}
+        />
+      </View>
+
+      {profile.data && plan && (
+        <TintedCard
+          tone="health"
+          testID="health-plan"
+          accessibilityLabel={`Your Plan: ${kcal} kcal, BMI ${plan.bmi}. Profile kholo`}
+          onPress={() => router.push('/more/health-profile')}
+          containerStyle={styles.card}>
+          <SectionHeader title="Your Plan" action={<BmiChip plan={plan} />} />
+          <AppText variant="amount" tone="coral">{`${kcal ?? '—'} kcal roz`}</AppText>
+          {macros && (
+            <AppText variant="label">{`Protein ${macros.protein} g · Carbs ${macros.carbs} g · Fat ${macros.fat} g`}</AppText>
+          )}
+        </TintedCard>
+      )}
+
+      <QuickActions drunkKnown={drunk !== undefined} />
+
+      {profile.data === null && (
+        <TintedCard tone="health" testID="health-setup" containerStyle={styles.card}>
+          <SectionHeader title="Apna plan banao" />
+          <AppText variant="label" tone="text2">
+            Kuch sawaal, phir calories, protein aur paani ka andaaza.
+          </AppText>
+          <ProfileForm profile={null} onSaved={() => router.push('/more/health-profile')} />
+        </TintedCard>
+      )}
+
+      <View style={styles.inset}>
+        <SectionHeader title="Is hafte" />
+        <WeekStrip testID="health-week" days={days} />
+      </View>
+      <TipCard />
+      <Disclaimer />
+    </Page>
+  );
+}
+
+type HubTileProps = {
+  testID: string;
+  tone: Tone;
+  icon: Icon;
+  title: string;
+  figure: string;
+  onPress: () => void;
+};
+
+function HubTile({ testID, tone, icon: IconShape, title, figure, onPress }: HubTileProps) {
+  const { fontScale } = useWindowDimensions();
+  const basis = size.tileMin * Math.min(maxFontScale.chart, Math.max(1, fontScale));
+  return (
+    <TintedCard
+      tone={tone}
+      testID={testID}
+      accessibilityLabel={`${title}: ${figure}`}
+      onPress={onPress}
+      containerStyle={[styles.tileSeat, { flexBasis: basis }]}
+      style={styles.tile}>
+      <IconShape size={size.icon} color={semantic[tone]} />
+      <AppText variant="strong">{title}</AppText>
+      <AppText variant="caption" tone="text2">
+        {figure}
+      </AppText>
+    </TintedCard>
+  );
+}
+
+/** One tap each: a glass of water, or the screen where the rest is typed. */
+function QuickActions({ drunkKnown }: { drunkKnown: boolean }) {
+  const router = useRouter();
+  const add = useAddWater();
+  const [saved, setSaved] = useState(false);
+  // One id until it has been saved, so that trying again cannot add a second glass.
+  const id = useRef<string | null>(null);
+  const tapped = useRef(0);
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), motion.toastMs);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  const drink = () => {
+    const at = Date.now();
+    if (add.isPending || at - tapped.current < DOUBLE_TAP_MS) return;
+    tapped.current = at;
+    id.current ??= uuid.v4();
+    setSaved(false);
+    add.mutate(
+      { id: id.current, ml: QUICK_ML },
+      {
+        onSuccess: () => {
+          id.current = null;
+          setSaved(true);
+        },
+      },
+    );
   };
 
-  // Scrolls with the list, so large font sizes and the keyboard never squeeze the entries out.
-  const header = (
-    <View>
-      <Summary
-        testID="water"
-        label="Paani"
-        unit="ml"
-        total={drunk}
-        goal={goal?.water_goal_ml}
-        reached={(total, target) => (total >= target ? 'Goal poora ho gaya.' : null)}
-      />
+  return (
+    <View style={styles.actions}>
       <View style={styles.buttons}>
-        {WATER_SIZES.map((ml) => (
-          <Button
-            key={ml}
-            testID={`water-${ml}`}
-            variant="ghost"
-            icon={DropIcon}
-            label={`+${ml} ml`}
-            accessibilityLabel={`Add ${ml} ml water`}
-            disabled={addWater.isPending}
-            onPress={() => drink(ml)}
-            style={styles.quick}
-          />
-        ))}
         <Button
-          testID="water-custom"
+          testID="health-quick-water"
           variant="ghost"
-          label="Custom"
-          accessibilityLabel="Add a custom amount of water"
-          disabled={custom}
-          onPress={() => setCustom(true)}
+          icon={DropIcon}
+          label={`+${QUICK_ML} ml`}
+          accessibilityLabel={`Add ${QUICK_ML} ml water`}
+          disabled={add.isPending || !drunkKnown}
+          onPress={drink}
+          style={styles.quick}
+        />
+        <Button
+          testID="health-quick-weight"
+          variant="ghost"
+          icon={PlusIcon}
+          label="Wazan"
+          accessibilityLabel="Add weight"
+          onPress={() => router.push('/more/weight')}
+          style={styles.quick}
+        />
+        <Button
+          testID="health-quick-workout"
+          variant="ghost"
+          icon={PlusIcon}
+          label="Workout"
+          accessibilityLabel="Log workout"
+          onPress={() => router.push('/more/workout')}
           style={styles.quick}
         />
       </View>
-      {custom && <CustomWater onClose={() => setCustom(false)} />}
-      {last && (
-        <View style={styles.undo}>
-          <Button
-            testID="water-undo"
-            variant="ghost"
-            label={`Undo ${last.ml} ml`}
-            disabled={removeWater.isPending}
-            onPress={undo}
-          />
-        </View>
-      )}
-      {failedWater && (
+      {add.isError && (
         <Banner testID="water-error">
           {failureText(
-            addWater.error,
+            add.error,
             'Paani save nahi hua.',
             'Paani save nahi hua. Internet check karke dobara dabao.',
           )}
         </Banner>
       )}
-      {savedMl !== null && (
-        <View style={styles.toast}>
-          <Toast>{`${savedMl} ml save ho gaya`}</Toast>
+      {saved && (
+        <View style={styles.inset}>
+          <Toast>{`${QUICK_ML} ml save ho gaya`}</Toast>
         </View>
       )}
-
-      <Summary
-        testID="meal"
-        label="Calories"
-        unit="kcal"
-        total={eaten}
-        goal={goal?.calorie_goal}
-        reached={(total, target) =>
-          total > target ? `Goal se ${total - target} kcal zyada.` : null
-        }
-        note={mealRows?.some((row) => row.estimated) ? 'Isme AI ka andaaza shamil hai.' : undefined}
-      />
-      <MealEntry />
-
-      {goals.isError && !goals.data && (
-        <Banner tone="warning">Goal load nahi hua, abhi default goal dikh raha hai.</Banner>
-      )}
-      {(removeWater.isError || removeMeal.isError) && (
-        <Banner>
-          {failureText(
-            removeWater.error ?? removeMeal.error,
-            'Delete nahi hua.',
-            'Delete nahi hua. Internet check karo.',
-          )}
-        </Banner>
-      )}
-      {failed && entries.length > 0 && (
-        <Banner tone={failureKind(water.error ?? meals.error) === 'network' ? 'offline' : 'warning'}>
-          Refresh nahi hua. Neeche kheench ke dobara try karo.
-        </Banner>
-      )}
-      {entries.length > 0 && (
-        <AppText variant="label" tone="text2" style={styles.heading}>
-          Aaj ka log
-        </AppText>
-      )}
     </View>
-  );
-
-  return (
-    <Screen topInset={false}>
-      {/* Hidden while an entry is edited, not removed: what was typed here stays. */}
-      <KeyboardAvoidingView behavior="padding" style={[styles.fill, editing && styles.hidden]}>
-        <FlatList
-          data={entries}
-          keyExtractor={(entry) => entry.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: space.xl + insets.bottom }}
-          refreshControl={
-            <RefreshControl
-              refreshing={water.isRefetching || meals.isRefetching}
-              onRefresh={refetch}
-              colors={[color.gold]}
-              progressBackgroundColor={color.raised}
-            />
-          }
-          ListHeaderComponent={header}
-          ListEmptyComponent={
-            loaded ? (
-              <EmptyState mascot="happy" title="Aaj kuch log nahi hua." />
-            ) : failed ? (
-              <EmptyState
-                mascot="sleepy"
-                title="Entries load nahi hui."
-                action={
-                  <Button testID="health-retry" variant="ghost" label="Phir try karo" onPress={refetch} />
-                }
-              />
-            ) : (
-              <Skeleton testID="health-loading" />
-            )
-          }
-          renderItem={({ item, index }) => (
-            <Enter index={index} entering={entering}>
-              <EntryRow
-                entry={item}
-                onEdit={() => setEditing(item)}
-                onDelete={() => confirmDelete(item)}
-              />
-            </Enter>
-          )}
-        />
-      </KeyboardAvoidingView>
-      {editing && <EditEntry key={editing.id} entry={editing} onClose={closeEdit} />}
-    </Screen>
-  );
-}
-
-type SummaryProps = {
-  /** `water` gives the test ids water-summary and water-progress. */
-  testID: string;
-  label: string;
-  unit: string;
-  /** Undefined until the entries have loaded. */
-  total: number | undefined;
-  goal: number | undefined;
-  /** A word about having reached or passed the goal, if there is one to say. */
-  reached: (total: number, goal: number) => string | null;
-  note?: string;
-};
-
-/** Today's figure against its goal, in the health accent. */
-function Summary({ testID, label, unit, total, goal, reached, note }: SummaryProps) {
-  const known = total !== undefined && goal !== undefined;
-  const share = known ? percent(total, goal) : 0;
-  const word = known ? reached(total, goal) : null;
-
-  return (
-    <View testID={`${testID}-summary`} style={styles.summary}>
-      <AppText variant="label" tone="text2">
-        {label}
-      </AppText>
-      <BigNumber
-        value={total}
-        format={(value) => `${Number.isFinite(value) ? Math.round(value) : '—'} ${unit}`}
-        tone="green"
-      />
-      {goal !== undefined && (
-        <AppText variant="caption" tone="text2">
-          {known ? `${goal} ${unit} ka ${share}%` : `Goal ${goal} ${unit}`}
-        </AppText>
-      )}
-      <ProgressBar testID={`${testID}-progress`} label={label} percent={share} tone="green" />
-      {word && <AppText variant="label">{word}</AppText>}
-      {note && (
-        <AppText variant="caption" tone="text2">
-          {note}
-        </AppText>
-      )}
-    </View>
-  );
-}
-
-type EntryRowProps = { entry: Entry; onEdit: () => void; onDelete: () => void };
-
-function EntryRow({ entry, onEdit, onDelete }: EntryRowProps) {
-  const water = entry.type === 'water';
-  const name = water ? `${entry.ml} ml paani` : entry.description;
-  const time = istTime(entry.logged_at);
-
-  return (
-    <Row
-      testID={`edit-${entry.id}`}
-      onPress={onEdit}
-      trailing={
-        <IconButton
-          testID={`delete-${entry.id}`}
-          icon={TrashIcon}
-          label={`Delete ${name.slice(0, 100)}`}
-          onPress={onDelete}
-        />
-      }>
-      <View testID={`entry-${entry.id}`} style={styles.fill}>
-        <AppText variant="strong" numberOfLines={2}>
-          {name}
-        </AppText>
-        <AppText variant="caption" tone="text2">
-          {!water && entry.estimated ? `Estimate · ${time}` : time}
-        </AppText>
-      </View>
-      {!water && (
-        <AppText variant="amount" tone="green">
-          {`${entry.calories} kcal`}
-        </AppText>
-      )}
-    </Row>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  hidden: { display: 'none' },
-  // Keeps its own width, so on a narrow phone a whole button moves down instead of its label breaking.
-  quick: { flexGrow: 1 },
-  summary: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.sm, gap: space.xs },
+  inset: { paddingHorizontal: space.xl, gap: space.sm },
+  card: { marginHorizontal: space.xl },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.xl },
+  tileSeat: { flexGrow: 1 },
+  tile: { flexGrow: 1, padding: space.md, gap: space.xs },
+  actions: { gap: space.sm },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.xl },
-  undo: { alignItems: 'flex-start', paddingHorizontal: space.xl, paddingTop: space.sm },
-  toast: { paddingHorizontal: space.xl, paddingTop: space.sm },
-  heading: { paddingHorizontal: space.xl, paddingTop: space.xl },
+  quick: { flexGrow: 1 },
 });

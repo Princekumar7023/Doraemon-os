@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { istDayRange, todayIST } from '@/lib/dates';
+import { planFor } from '@/lib/nutrition';
 import { supabase } from '@/lib/supabase';
 
 import { newestFirst, type Goals, type MealLog, type WaterLog } from './logic';
-import type { SavedItem } from './meal';
+import { MACRO_KEYS, type MealMacros, type SavedItem } from './meal';
+import { validateProfile } from './validators';
 
 type Table = 'water_logs' | 'meal_logs';
 
@@ -13,11 +15,11 @@ export type NewWater = Pick<WaterLog, 'id' | 'ml'>;
 export type NewMeal = Pick<MealLog, 'id' | 'description' | 'calories' | 'estimated'> & {
   /** Grams and source per item; left out for calories typed by hand. */
   items?: SavedItem[];
-};
+} & Partial<MealMacros>;
 
 const COLUMNS: Record<Table, string> = {
   water_logs: 'id, ml, logged_at',
-  meal_logs: 'id, description, calories, estimated, logged_at',
+  meal_logs: 'id, description, calories, estimated, logged_at, protein_g, carbs_g, fat_g, fibre_g',
 };
 const write = (table: Table) => ({ mutationKey: [table], scope: { id: table } });
 
@@ -66,6 +68,30 @@ export function useGoals() {
   });
 }
 
+/**
+ * A calorie goal typed here is the profile's own target from now on, so that the next weigh-in does
+ * not compute over it. Best effort: the goal is already saved.
+ */
+async function keepAsOverride(kcal: number) {
+  try {
+    const { data } = await supabase
+      .from('health_profiles')
+      .select('sex, birth_year, height_cm, weight_kg, activity, goal, kcal_override')
+      .is('deleted_at', null)
+      .maybeSingle();
+    const profile = validateProfile(data);
+    if (!profile) return;
+    const computed = planFor({ ...profile, kcal_override: null }, todayIST()).computedKcal;
+    const kcal_override = kcal === computed ? null : kcal;
+    if (kcal_override === profile.kcal_override) return;
+    await supabase
+      .from('health_profiles')
+      .upsert({ ...profile, kcal_override, deleted_at: null }, { onConflict: 'user_id' });
+  } catch {
+    // The profile table may not be there yet.
+  }
+}
+
 /** Changes the signed-in user's daily goals. */
 export function useSaveGoals() {
   const client = useQueryClient();
@@ -80,10 +106,14 @@ export function useSaveGoals() {
         .select('water_goal_ml, calorie_goal')
         .single();
       if (error) throw error;
+      await keepAsOverride((data as Goals).calorie_goal);
       return data as Goals;
     },
     onMutate: () => client.cancelQueries({ queryKey: GOALS_KEY }),
-    onSuccess: (saved) => client.setQueryData(GOALS_KEY, saved),
+    onSuccess: (saved) => {
+      client.setQueryData(GOALS_KEY, saved);
+      void client.invalidateQueries({ queryKey: ['health_profiles'] });
+    },
   });
 }
 
@@ -102,9 +132,13 @@ function put<T extends { id: string; logged_at: string }>(client: QueryClient, t
   );
 }
 
+/** What is extra to a meal: the meal itself is saved even if the database cannot hold these yet. */
+const EXTRAS: readonly string[] = ['items', ...MACRO_KEYS];
+
 /** The server's answer to a column it does not have yet: the migration for it is not applied. */
-const lacksItems = (error: { code?: string; message?: string }) =>
-  (error.code === 'PGRST204' || error.code === '42703') && /\bitems\b/.test(error.message ?? '');
+const lacksExtras = (error: { code?: string; message?: string }) =>
+  (error.code === 'PGRST204' || error.code === '42703') &&
+  EXTRAS.some((column) => new RegExp(`\\b${column}\\b`).test(error.message ?? ''));
 
 function useAdd<N extends { id: string }, T extends { id: string; logged_at: string }>(
   table: Table,
@@ -118,8 +152,8 @@ function useAdd<N extends { id: string }, T extends { id: string; logged_at: str
         supabase.from(table).upsert(row, { onConflict: 'id' }).select(COLUMNS[table]).single();
       let { data, error } = await upsert(input);
       // The meal itself matters more than its breakdown, so it is saved without one.
-      if (error && 'items' in input && lacksItems(error)) {
-        const { items: _items, ...rest } = input as N & { items?: unknown };
+      if (error && lacksExtras(error) && EXTRAS.some((column) => column in input)) {
+        const rest = Object.fromEntries(Object.entries(input).filter(([column]) => !EXTRAS.includes(column)));
         ({ data, error } = await upsert(rest));
       }
       if (error) throw error;

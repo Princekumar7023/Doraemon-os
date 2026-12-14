@@ -163,3 +163,9 @@ Deno.test('assistant: note and yaad rakhna are notes; yaad dilana is a task', ()
   assert(sys.includes('yaad dilana, remind me) is create_task'));
   assert(sys.includes('never say one has started'));
 });
+
+Deno.test('estimate_meal also asks for the macros of each item, and not to invent them', () => {
+  const sys = buildMessages('estimate_meal', { text: '2 roti' })[0].content;
+  for (const field of ['protein_g', 'carbs_g', 'fat_g', 'fibre_g']) assert(sys.includes(field), field);
+  assert(/leave a field out when you cannot estimate it/i.test(sys));
+});

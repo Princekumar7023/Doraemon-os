@@ -14,7 +14,7 @@ const WRITABLE: Record<Exclude<Name, 'user_settings'>, string[]> = {
   transactions: ['id', 'kind', 'amount', 'category', 'note', 'occurred_on', 'source'],
   notes: ['id', 'title', 'body', 'folder'],
   water_logs: ['id', 'ml'],
-  meal_logs: ['id', 'description', 'calories', 'estimated', 'items'],
+  meal_logs: ['id', 'description', 'calories', 'estimated', 'items', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'],
 };
 
 const EXPENSE = ['Food', 'Transport', 'Bills', 'Shopping', 'Health', 'Education', 'Entertainment', 'Rent', 'Savings', 'Other'];

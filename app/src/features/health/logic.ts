@@ -10,6 +10,11 @@ export type MealLog = {
   calories: number;
   estimated: boolean;
   logged_at: string;
+  /** Grams; null or left out when not known. */
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fibre_g?: number | null;
 };
 export type Goals = { water_goal_ml: number; calorie_goal: number };
 

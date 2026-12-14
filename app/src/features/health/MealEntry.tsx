@@ -2,6 +2,7 @@ import { uuid } from 'expo';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
 import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -10,7 +11,18 @@ import { failureText } from '@/lib/errors';
 import { size, space } from '@/theme/theme';
 
 import { parseCalories } from './logic';
-import { checkItems, isEstimate, parseMeal, savedItems } from './meal';
+import {
+  checkItems,
+  isEstimate,
+  knownMacros,
+  MACRO_KEYS,
+  MAX_ITEM_MACRO,
+  mealMacros,
+  parseMacro,
+  parseMeal,
+  savedItems,
+  type MacroKey,
+} from './meal';
 import { MealPreview, toMealDraft, type Draft } from './MealPreview';
 import { useAddMeal, type NewMeal } from './queries';
 import { cleanDescription, DESCRIPTION_MAX, MAX_MEAL_CALORIES } from './validators';
@@ -18,6 +30,13 @@ import { cleanDescription, DESCRIPTION_MAX, MAX_MEAL_CALORIES } from './validato
 const NO_FOOD = 'Khana samajh nahi aaya. Thoda detail likho, ya calories khud likho.';
 const UNEXPECTED = 'Kuch galat ho gaya. Phir try karo.';
 const MANUAL_HINT = 'Calories khud bhi likh sakte ho.';
+const MACRO_LABEL: Record<MacroKey, string> = {
+  protein_g: 'Protein (g)',
+  carbs_g: 'Carbs (g)',
+  fat_g: 'Fat (g)',
+  fibre_g: 'Fibre (g)',
+};
+type Typed = Partial<Record<MacroKey, string>>;
 
 /**
  * Logging a meal: describe it, check what the app worked out, and confirm; or type the calories
@@ -27,7 +46,7 @@ export function MealEntry() {
   const add = useAddMeal();
   const [text, setText] = useState('');
   // null unless the calories are being typed by hand.
-  const [manual, setManual] = useState<{ id: string; calories: string } | null>(null);
+  const [manual, setManual] = useState<{ id: string; calories: string; macros: Typed } | null>(null);
   const [preview, setPreview] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: BannerTone } | null>(null);
@@ -77,7 +96,7 @@ export function MealEntry() {
     setBusy(false);
     setMessage(null);
     add.reset();
-    setManual({ id: uuid.v4(), calories: '' });
+    setManual({ id: uuid.v4(), calories: '', macros: {} });
   };
 
   /** Back to the text box; what was typed stays. */
@@ -133,6 +152,7 @@ export function MealEntry() {
                 calories: checked.total,
                 estimated: isEstimate(preview.items),
                 items: savedItems(preview.items),
+                ...knownMacros(mealMacros(preview.items)),
               });
             }}
             style={styles.fill}
@@ -150,6 +170,12 @@ export function MealEntry() {
   }
 
   const calories = manual && parseCalories(manual.calories);
+  // Optional: left empty they stay unknown; a figure that makes no sense blocks Save.
+  const macros = Object.fromEntries(MACRO_KEYS.map((key) => [key, parseMacro(manual?.macros[key] ?? '')])) as Record<
+    MacroKey,
+    number | null | undefined
+  >;
+  const badMacro = MACRO_KEYS.some((key) => macros[key] === undefined);
 
   return (
     <View style={styles.box}>
@@ -182,6 +208,30 @@ export function MealEntry() {
           />
         </View>
       )}
+      {manual && (
+        <View style={styles.macros}>
+          {MACRO_KEYS.map((key) => (
+            <View key={key} style={styles.macro}>
+              <AppText variant="caption" tone="text2">
+                {MACRO_LABEL[key]}
+              </AppText>
+              <Input
+                testID={`meal-${key}`}
+                accessibilityLabel={`${MACRO_LABEL[key]}, optional`}
+                value={manual.macros[key] ?? ''}
+                onChangeText={(value) => setManual({ ...manual, macros: { ...manual.macros, [key]: value } })}
+                editable={!add.isPending}
+                keyboardType="decimal-pad"
+                maxLength={5}
+                placeholder="optional"
+              />
+            </View>
+          ))}
+        </View>
+      )}
+      {manual && badMacro && (
+        <Banner>{`Protein, carbs, fat aur fibre 0 se ${MAX_ITEM_MACRO} g tak likho, ya khali chhodo.`}</Banner>
+      )}
       {manual && calories === null && manual.calories !== '' && (
         <Banner>{`Calories 1 se ${MAX_MEAL_CALORIES} ke beech likho.`}</Banner>
       )}
@@ -197,11 +247,17 @@ export function MealEntry() {
             <Button
               testID="meal-save"
               label={add.isPending ? 'Saving…' : 'Save meal'}
-              disabled={!description || !calories || add.isPending}
+              disabled={!description || !calories || badMacro || add.isPending}
               busy={add.isPending}
               onPress={() => {
-                if (!description || !calories) return;
-                save({ id: manual.id, description, calories, estimated: false });
+                if (!description || !calories || badMacro) return;
+                const typed = knownMacros({
+                  protein_g: macros.protein_g ?? null,
+                  carbs_g: macros.carbs_g ?? null,
+                  fat_g: macros.fat_g ?? null,
+                  fibre_g: macros.fibre_g ?? null,
+                });
+                save({ id: manual.id, description, calories, estimated: false, ...typed });
               }}
               style={styles.fill}
             />
@@ -236,5 +292,7 @@ const styles = StyleSheet.create({
   box: { gap: space.sm },
   field: { paddingHorizontal: space.xl },
   text: { maxHeight: size.multilineMax },
+  macros: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.xl },
+  macro: { flexGrow: 1, flexBasis: size.statMin, gap: space.xs },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl },
 });

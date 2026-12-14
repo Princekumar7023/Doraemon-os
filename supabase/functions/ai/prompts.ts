@@ -47,12 +47,13 @@ const TASK_PROMPTS: Record<AiTask, string> = {
 
   estimate_meal: [
     'Task: split the meal described (English, Hindi or Hinglish) into its foods and drinks, with how much of each. The app looks each one up in its own food table and works out the calories itself.',
-    'Output: {"items":[{"name":string,"qty":number,"unit":string,"size":"small"|"medium"|"large","grams":integer,"calories":integer}],"total":integer}',
+    'Output: {"items":[{"name":string,"qty":number,"unit":string,"size":"small"|"medium"|"large","grams":integer,"calories":integer,"protein_g":number,"carbs_g":number,"fat_g":number,"fibre_g":number}],"total":integer}',
     'name: one food or drink, in lowercase Roman script, without the quantity, using the common name (e.g. "roti", "dal", "chawal", "chicken biryani").',
     'qty: the number said (ek = 1, do = 2, aadha = 0.5, dedh = 1.5); 1 when none is said; never 0.',
     'unit: one of piece, katori, bowl, plate, cup, glass, slice, tbsp, tsp, packet, g, ml. Use what was said, else the natural one for that food. Use g or ml only when the user wrote a weight or volume, and then qty is that number.',
     'size: "medium" unless the user said small/chhota or large/bada.',
     'grams and calories: your rough guess for the whole quantity of that item (Indian portions). The app uses it only for a food its table does not have, and ignores it otherwise.',
+    'protein_g, carbs_g, fat_g, fibre_g: your rough estimate in grams for the same whole quantity as grams and calories. Give it for every item. Leave a field out when you cannot estimate it: never guess wildly and never put 0 for unknown.',
     'List every food and drink mentioned, each separately: never leave one out, never merge two, never add one that was not mentioned. A named dish stays one item (e.g. "aloo paratha").',
     'total is the sum of item calories. If no food is described, return {"items":[],"total":0}.',
   ].join('\n'),

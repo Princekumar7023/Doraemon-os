@@ -28,7 +28,9 @@ export function Row({ children, trailing, onPress, accessibilityRole, ...props }
           {children}
         </Pressable>
       ) : (
-        <View style={main}>{children}</View>
+        <View testID={props.testID} style={main}>
+          {children}
+        </View>
       )}
       {trailing}
     </View>

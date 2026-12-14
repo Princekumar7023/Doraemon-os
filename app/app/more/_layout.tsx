@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { MORE_SCREENS } from '@/lib/more-screens';
+import { HEALTH_SCREENS, MORE_SCREENS } from '@/lib/more-screens';
 import { useTextStyle } from '@/theme/fonts';
 import { color } from '@/theme/theme';
 
@@ -20,7 +20,7 @@ export default function MoreLayout() {
         contentStyle: { backgroundColor: color.base },
         animation: 'fade',
       }}>
-      {MORE_SCREENS.map(({ name, title }) => (
+      {[...MORE_SCREENS, ...HEALTH_SCREENS].map(({ name, title }) => (
         // Notes draws its own header, with the "⋮" menu on the right.
         <Stack.Screen key={name} name={name} options={{ title, headerShown: name !== 'notes' }} />
       ))}

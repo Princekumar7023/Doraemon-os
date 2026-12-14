@@ -9,7 +9,7 @@
 import { z } from 'zod';
 
 import { cleanDescription, MAX_MEAL_CALORIES } from '@/features/health/validators';
-import type { SavedItem } from '@/features/health/meal';
+import { knownMacros, NO_MACROS, type MealMacros, type SavedItem } from '@/features/health/meal';
 import { validateParsedEntries, type Kind } from '@/features/money/validators';
 import { cut, DEFAULT_FOLDER, isGenericTitle, noteFromText, usefulLine } from '@/features/notes/logic';
 import { istDayRange, todayIST } from '@/lib/dates';
@@ -44,6 +44,7 @@ export type MealToSave = {
   calories: number;
   estimated: boolean;
   items: SavedItem[];
+  macros?: MealMacros;
 };
 
 /** What Confirm hands to `applyAction`. */
@@ -196,7 +197,14 @@ function rowFor(action: ConfirmedAction, id: string, today: string): Record<stri
     const meal = checkMeal(action);
     if (!meal) return null;
     const { description, calories, estimated, items } = meal;
-    return { id, description, calories, estimated, ...(items.length ? { items } : {}) };
+    return {
+      id,
+      description,
+      calories,
+      estimated,
+      ...(items.length ? { items } : {}),
+      ...knownMacros({ ...NO_MACROS, ...meal.macros }),
+    };
   }
   const safe = validateAction(action, today);
   if (!safe) return null;

@@ -39,6 +39,16 @@ export const SOURCE_LABEL: Record<ItemSource, string> = {
 
 const amount = z.number().positive().max(MAX_GRAMS).nullish();
 
+/** The most grams of one nutrient an item can have; anything else counts as not known. */
+export const MAX_ITEM_MACRO = 500;
+export const MACRO_KEYS = ['protein_g', 'carbs_g', 'fat_g', 'fibre_g'] as const;
+export type MacroKey = (typeof MACRO_KEYS)[number];
+export type MealMacros = Record<MacroKey, number | null>;
+export const NO_MACROS: MealMacros = { protein_g: null, carbs_g: null, fat_g: null, fibre_g: null };
+
+// A bad figure is dropped on its own: it must not cost the meal, and is never made up.
+const macro = z.number().min(0).max(MAX_ITEM_MACRO).nullish().catch(null);
+
 const Item = z.object({
   name: z.string().transform(cleanName).pipe(z.string().min(1)),
   qty: amount,
@@ -47,6 +57,10 @@ const Item = z.object({
   // Grams and calories are the AI's guess, used only for a food the table does not have.
   grams: amount,
   calories: z.number().int().min(0).max(MAX_ITEM_CALORIES).nullish(),
+  protein_g: macro,
+  carbs_g: macro,
+  fat_g: macro,
+  fibre_g: macro,
 });
 const Meal = z.object({ items: z.array(Item).min(1).max(MAX_ITEMS) });
 
@@ -81,6 +95,8 @@ export type DraftItem = {
   typed: boolean;
   /** The AI's guess, kept for a food that is not in the table. */
   ai: { name: string; calories: number; grams: number | null } | null;
+  /** The AI's estimate of the nutrients, and what amount of which food it was for. */
+  macros?: (MealMacros & { name: string; grams: number | null; calories: number | null }) | null;
 };
 
 const BLANK = { foodId: null, grams: '', calories: '', source: 'manual' } as const;
@@ -140,6 +156,17 @@ function toDraftItem(parsed: ParsedItem): DraftItem {
       parsed.calories == null
         ? null
         : { name: parsed.name, calories: parsed.calories, grams: parsed.grams ?? null },
+    macros: MACRO_KEYS.some((key) => parsed[key] != null)
+      ? {
+          name: parsed.name,
+          grams: parsed.grams ?? null,
+          calories: parsed.calories ?? null,
+          protein_g: parsed.protein_g ?? null,
+          carbs_g: parsed.carbs_g ?? null,
+          fat_g: parsed.fat_g ?? null,
+          fibre_g: parsed.fibre_g ?? null,
+        }
+      : null,
   };
   const food = findFood(item.name);
   if (food && item.qty !== null) return fromTable(item, food, item.qty);
@@ -237,6 +264,58 @@ export function portionText(item: DraftItem): string {
   return `${item.qty} ${size}${unit}`.trim();
 }
 
+const tenth = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * An item's nutrients for the amount now shown: the AI's estimate, scaled by weight (else by
+ * calories). Not known once the calories are typed by hand or the food is another one.
+ */
+export function itemMacros(item: DraftItem): MealMacros {
+  const basis = item.macros;
+  if (!basis || item.source === 'manual' || item.name !== basis.name) return NO_MACROS;
+  const grams = parseGrams(item.grams);
+  const calories = Number(item.calories);
+  const factor =
+    grams !== null && basis.grams
+      ? grams / basis.grams
+      : basis.calories && calories > 0
+        ? calories / basis.calories
+        : null;
+  if (factor === null) return NO_MACROS;
+  return Object.fromEntries(
+    MACRO_KEYS.map((key) => {
+      const value = basis[key];
+      return [key, value === null ? null : tenth(value * factor)];
+    }),
+  ) as MealMacros;
+}
+
+/** The meal's nutrients. One item without a figure leaves it unknown: a part sum would undercount. */
+export function mealMacros(items: DraftItem[]): MealMacros {
+  const each = items.map(itemMacros);
+  return Object.fromEntries(
+    MACRO_KEYS.map((key) => [
+      key,
+      each.length > 0 && each.every((one) => one[key] !== null)
+        ? tenth(each.reduce((sum, one) => sum + (one[key] ?? 0), 0))
+        : null,
+    ]),
+  ) as MealMacros;
+}
+
+/** Only the figures that are known, for saving. */
+export const knownMacros = (macros: MealMacros): Partial<MealMacros> =>
+  Object.fromEntries(MACRO_KEYS.filter((key) => macros[key] !== null).map((key) => [key, macros[key]]));
+
+/** Grams typed by hand: '' is not known (null); anything that is not 0 to 500 is wrong (undefined). */
+export function parseMacro(text: string): number | null | undefined {
+  const plain = text.trim();
+  if (plain === '') return null;
+  if (!/^\d+(\.\d)?$/.test(plain)) return undefined;
+  const value = Number(plain);
+  return value <= MAX_ITEM_MACRO ? value : undefined;
+}
+
 /** The items as they would be saved, checked like the AI's own; null if they cannot be. */
 export function checkItems(items: DraftItem[]): MealEstimate | null {
   return validateMealEstimate({
@@ -258,7 +337,7 @@ export type SavedItem = {
   grams: number | null;
   calories: number;
   source: ItemSource;
-};
+} & Partial<MealMacros>;
 
 /** What is stored with the meal. Only for items that have passed checkItems. */
 export function savedItems(items: DraftItem[]): SavedItem[] {
@@ -270,5 +349,6 @@ export function savedItems(items: DraftItem[]): SavedItem[] {
     grams: parseGrams(item.grams),
     calories: Number(item.calories),
     source: item.source,
+    ...knownMacros(itemMacros(item)),
   }));
 }

@@ -1,4 +1,4 @@
-/** A meal priced from the food table, on the Health screen. In-memory tables, a fake AI, no network. */
+/** A meal priced from the food table, on the Calories screen. In-memory tables, a fake AI, no network. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
@@ -6,7 +6,7 @@ import type { PropsWithChildren } from 'react';
 import { findFood, kcalFor } from '@/features/health/foods';
 import { AiBadResponseError } from '@/lib/ai';
 
-import HealthRoute from '../app/more/health';
+import CaloriesRoute from '../app/more/calories';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 
 const mockDb = createFakeHealthTables();
@@ -69,14 +69,14 @@ const preview = () => screen.queryByTestId('meal-confirm');
 
 async function renderScreen() {
   await renderRouter(
-    { index: HealthRoute },
+    { index: CaloriesRoute },
     {
       wrapper: ({ children }: PropsWithChildren) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     },
   );
-  await waitFor(() => expect(screen.getByTestId('water-250')).toBeOnTheScreen());
+  await waitFor(() => expect(screen.getByTestId('meal-text')).toBeOnTheScreen());
   await waitFor(() => expect(screen.queryByTestId('health-loading')).toBeNull());
 }
 

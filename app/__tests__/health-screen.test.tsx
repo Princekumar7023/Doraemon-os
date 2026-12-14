@@ -1,4 +1,4 @@
-/** The Health screen as Prince uses it: in-memory tables and a fake AI. No network. */
+/** Water and meals as Prince logs them, on the Paani and Calories screens. In-memory tables, no network. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
@@ -6,7 +6,8 @@ import { Alert, BackHandler, type AlertButton } from 'react-native';
 
 import { AiBadResponseError, AiOfflineError, AiQuotaError, AiUnavailableError } from '@/lib/ai';
 
-import HealthRoute from '../app/more/health';
+import CaloriesRoute from '../app/more/calories';
+import WaterRoute from '../app/more/water';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 import { DENIED_ERROR, NETWORK_ERROR } from '../test-utils/errors';
 import { glows } from '../test-utils/glows';
@@ -14,6 +15,10 @@ import { glows } from '../test-utils/glows';
 const mockDb = createFakeHealthTables();
 jest.mock('@/lib/supabase', () => ({
   supabase: { from: (name: string) => mockDb.from(name) },
+}));
+
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ session: { user: { id: require('../test-utils/fake-health-tables').FAKE_USER_ID } } }),
 }));
 
 const mockCallAi = jest.fn();
@@ -83,17 +88,24 @@ const progress = (testID: string) => screen.getByTestId(testID).props.accessibil
 const rowIds = () => screen.queryAllByTestId(/^entry-/).map((row) => row.props.testID.slice(6));
 const preview = () => screen.queryByTestId('meal-confirm');
 
-async function renderScreen() {
+async function renderScreen(which: 'water' | 'calories' = 'water') {
   await renderRouter(
-    { index: HealthRoute },
+    { index: which === 'water' ? WaterRoute : CaloriesRoute },
     {
       wrapper: ({ children }: PropsWithChildren) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     },
   );
-  await waitFor(() => expect(screen.getByTestId('water-250')).toBeOnTheScreen());
+  const first = which === 'water' ? 'water-250' : 'meal-text';
+  await waitFor(() => expect(screen.getByTestId(first)).toBeOnTheScreen());
   await waitFor(() => expect(screen.queryByTestId('health-loading')).toBeNull());
+}
+/** Water and meals are on their own screens; this leaves one and opens the other. */
+async function reopen(which: 'water' | 'calories') {
+  await screen.unmount();
+  client.clear();
+  await renderScreen(which);
 }
 
 async function estimate(text: string) {
@@ -127,12 +139,15 @@ describe('totals, goals and list', () => {
     mockDb.settings = { water_goal_ml: 2500, calorie_goal: 1800 };
     await renderScreen();
 
-    expect(screen.getByText('Aaj kuch log nahi hua.')).toBeOnTheScreen();
+    expect(screen.getByText('Aaj paani log nahi hua.')).toBeOnTheScreen();
     shows('water-summary', '0 ml');
     shows('water-summary', '2500 ml ka 0%');
+    expect(screen.queryByTestId('water-undo')).toBeNull();
+
+    await reopen('calories');
+    expect(screen.getByText('Aaj kuch log nahi hua.')).toBeOnTheScreen();
     shows('meal-summary', '0 kcal');
     shows('meal-summary', '1800 kcal ka 0%');
-    expect(screen.queryByTestId('water-undo')).toBeNull();
   });
 
   it('counts only the IST day, lists newest first and hides deleted rows', async () => {
@@ -146,9 +161,13 @@ describe('totals, goals and list', () => {
     shows('water-summary', '500 ml');
     shows('water-summary', '3000 ml ka 17%');
     expect(progress('water-progress')).toBe(17);
+    expect(rowIds()).toEqual(['water-1']);
+
+    await reopen('calories');
     shows('meal-summary', '300 kcal');
-    expect(progress('meal-progress')).toBe(15);
-    expect(rowIds()).toEqual(['meal-4', 'water-1']);
+    shows('meal-summary', '2000 kcal ka 15%');
+    shows('meal-summary', '1700 kcal baaki');
+    expect(rowIds()).toEqual(['meal-4']);
     expect(screen.queryByText('raat ka khana')).toBeNull();
   });
 
@@ -159,9 +178,11 @@ describe('totals, goals and list', () => {
     await renderScreen();
 
     shows('water-summary', 'Goal poora ho gaya.');
-    shows('meal-summary', 'Goal se 150 kcal zyada.');
     // The bar stops at full.
     expect(progress('water-progress')).toBe(100);
+
+    await reopen('calories');
+    shows('meal-summary', 'Goal se 150 kcal zyada.');
   });
 
   it('uses the default goals, and says so, when the settings cannot load', async () => {
@@ -292,7 +313,7 @@ describe('water', () => {
 
 describe('meals by AI estimate', () => {
   it('sends nothing for empty input', async () => {
-    await renderScreen();
+    await renderScreen('calories');
     await press('meal-estimate');
     await type('meal-text', '  \n ');
     await press('meal-estimate');
@@ -303,7 +324,7 @@ describe('meals by AI estimate', () => {
 
   it('previews an estimate and saves nothing before Confirm', async () => {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('  2 roti aur dal ');
 
     await waitFor(() => expect(preview()).toBeOnTheScreen());
@@ -333,7 +354,7 @@ describe('meals by AI estimate', () => {
 
   it('saves once when Confirm is tapped twice', async () => {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     await waitFor(() => expect(preview()).toBeOnTheScreen());
 
@@ -350,7 +371,7 @@ describe('meals by AI estimate', () => {
 
   it('asks only once when Estimate is tapped twice', async () => {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await type('meal-text', 'thali');
 
     const button = screen.getByTestId('meal-estimate');
@@ -364,7 +385,7 @@ describe('meals by AI estimate', () => {
 
   it('saves nothing on Cancel and keeps the text', async () => {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     await waitFor(() => expect(preview()).toBeOnTheScreen());
 
@@ -377,7 +398,7 @@ describe('meals by AI estimate', () => {
 
   it('keeps the preview when saving fails, and a retry does not duplicate', async () => {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     await waitFor(() => expect(preview()).toBeOnTheScreen());
 
@@ -400,7 +421,7 @@ describe('meals by AI estimate', () => {
     ['null', null],
   ])('shows a friendly error and saves nothing when the answer is %s', async (_name, raw) => {
     aiReturns(raw);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
 
     await waitFor(() =>
@@ -413,7 +434,7 @@ describe('meals by AI estimate', () => {
 
   it('says when no food was found', async () => {
     aiReturns({ items: [], total: 0 });
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('hello');
 
     await waitFor(() =>
@@ -429,7 +450,7 @@ describe('meals by AI estimate', () => {
     ['unavailable', new AiUnavailableError()],
   ])('keeps the text when AI is %s, and calories can be typed in', async (_name, error) => {
     mockCallAi.mockRejectedValue(error);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
 
     await waitFor(() =>
@@ -453,7 +474,7 @@ describe('meals by AI estimate', () => {
     mockCallAi.mockImplementation(
       (_task, _input, validate) => new Promise((resolve) => (answer = () => resolve(validate(THALI)))),
     );
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     expect(screen.getByTestId('meal-estimate')).toBeDisabled();
 
@@ -468,7 +489,7 @@ describe('meals by AI estimate', () => {
 
 describe('typing calories', () => {
   it.each(['', '0', '-5', 'abc', '9999'])('refuses to save "%s"', async (calories) => {
-    await renderScreen();
+    await renderScreen('calories');
     await type('meal-text', 'thali');
     await press('meal-manual');
     await type('meal-calories', calories);
@@ -479,7 +500,7 @@ describe('typing calories', () => {
   });
 
   it('needs to know what was eaten', async () => {
-    await renderScreen();
+    await renderScreen('calories');
     await press('meal-manual');
     await type('meal-calories', '300');
 
@@ -489,7 +510,7 @@ describe('typing calories', () => {
   });
 
   it('keeps what was typed when saving fails, and saves once on a double tap', async () => {
-    await renderScreen();
+    await renderScreen('calories');
     await type('meal-text', 'samosa');
     await press('meal-manual');
     await type('meal-calories', '300');
@@ -521,13 +542,14 @@ describe('deleting from the list', () => {
     });
     mockDb.addMeal({ description: 'samosa', calories: 260 });
     mockDb.addWater({ ml: 500, logged_at: EARLIER_TODAY });
-    await renderScreen();
+    await renderScreen('calories');
 
     await press('delete-meal-1');
     expect(mockDb.writes()).toEqual([]);
     await act(async () => buttons[1].onPress!());
     await waitFor(() => expect(screen.queryByText('samosa')).toBeNull());
 
+    await reopen('water');
     await press('delete-water-2');
     await act(async () => buttons[1].onPress!());
     await waitFor(() => shows('water-summary', '0 ml'));
@@ -539,7 +561,7 @@ describe('deleting from the list', () => {
   it('does not blame the internet when the server refuses water or a meal', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     await waitFor(() => expect(preview()).toBeOnTheScreen());
     mockDb.error = DENIED_ERROR;
@@ -548,11 +570,15 @@ describe('deleting from the list', () => {
     await waitFor(() =>
       expect(screen.getByTestId('meal-save-error')).toHaveTextContent(/code 42501/),
     );
-    await press('water-250');
-    await waitFor(() => expect(screen.getByTestId('water-error')).toHaveTextContent(/code 42501/));
-
     expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
     shows('meal-preview', '~350 kcal');
+
+    mockDb.error = null;
+    await reopen('water');
+    mockDb.error = DENIED_ERROR;
+    await press('water-250');
+    await waitFor(() => expect(screen.getByTestId('water-error')).toHaveTextContent(/code 42501/));
+    expect(screen.queryByText(/[Ii]nternet/)).toBeNull();
   });
 
   it('brings the entry back and says so when deleting fails', async () => {
@@ -711,7 +737,8 @@ describe('editing a water entry', () => {
   it('writes nothing when nothing changed, or on Cancel and back', async () => {
     glass();
     await renderScreen();
-    await type('meal-text', 'half typed');
+    await press('water-custom');
+    await type('water-custom-ml', '330');
 
     await press('edit-water-1');
     await press('log-save');
@@ -728,7 +755,7 @@ describe('editing a water entry', () => {
     await saved();
     expect(mockDb.writes()).toEqual([]);
     // The screen underneath was not thrown away.
-    expect(value('meal-text')).toBe('half typed');
+    expect(value('water-custom-ml')).toBe('330');
   });
 
   it('saves once on a double tap', async () => {
@@ -763,7 +790,7 @@ describe('editing a saved meal', () => {
 
   it('changes the description and keeps it an estimate', async () => {
     poha();
-    await renderScreen();
+    await renderScreen('calories');
     await press('edit-meal-1');
     expect(value('log-description')).toBe('poha');
     expect(value('log-calories')).toBe('300');
@@ -785,7 +812,7 @@ describe('editing a saved meal', () => {
 
   it('counts calories typed by hand as no longer an estimate', async () => {
     poha();
-    await renderScreen();
+    await renderScreen('calories');
     await press('edit-meal-1');
     await type('log-calories', '420');
     await pickTime(0, 10);
@@ -809,7 +836,7 @@ describe('editing a saved meal', () => {
     ['poha', '5001'],
   ])('refuses description "%s" with calories "%s"', async (description, calories) => {
     poha();
-    await renderScreen();
+    await renderScreen('calories');
     await press('edit-meal-1');
     await type('log-description', description);
     await type('log-calories', calories);
@@ -823,7 +850,7 @@ describe('editing a saved meal', () => {
 describe('editing the AI estimate before Confirm', () => {
   async function open() {
     aiReturns(THALI);
-    await renderScreen();
+    await renderScreen('calories');
     await estimate('thali');
     await waitFor(() => expect(preview()).toBeOnTheScreen());
     await press('meal-edit-items');
@@ -900,7 +927,7 @@ describe('editing the AI estimate before Confirm', () => {
 });
 
 it('glows only on the one main button showing', async () => {
-  await renderScreen();
+  await renderScreen('calories');
   expect(glows()).toHaveLength(0);
   await type('meal-text', '2 roti');
   expect(glows()).toHaveLength(1);

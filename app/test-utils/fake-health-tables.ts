@@ -1,6 +1,6 @@
 /**
- * In-memory stand-in for `supabase.from(...)` for `water_logs`, `meal_logs` and `user_settings`,
- * covering only the calls the app makes. It enforces the database's columns, check constraints and
+ * In-memory stand-in for `supabase.from(...)` for `water_logs`, `meal_logs`, `user_settings`,
+ * `health_profiles`, `weight_logs` and `workout_logs`, covering only the calls the app makes. It enforces the database's columns, check constraints and
  * defaults (supabase/migrations), so a row the real table would refuse fails here too. A hard
  * delete throws, so any test would catch one.
  */
@@ -18,6 +18,30 @@ export type FakeMeal = {
   logged_at: string;
   deleted_at: string | null;
   items?: unknown;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fibre_g?: number | null;
+};
+export type FakeProfile = {
+  sex: string;
+  birth_year: number;
+  height_cm: number;
+  weight_kg: number;
+  activity: string;
+  goal: string;
+  kcal_override: number | null;
+  deleted_at: string | null;
+};
+export type FakeWeight = { id: string; kg: number; logged_on: string; note: string | null; created_at: string; deleted_at: string | null };
+export type FakeWorkout = {
+  id: string;
+  kind: string;
+  minutes: number;
+  kcal_burned: number | null;
+  logged_on: string;
+  created_at: string;
+  deleted_at: string | null;
 };
 export type FakeSettings = {
   water_goal_ml: number;
@@ -39,7 +63,10 @@ const REMINDER_DEFAULTS = {
 };
 const SWITCHES = ['task_reminders', 'briefing_reminder', 'water_reminders', 'budget_alerts'];
 
-type Name = 'water_logs' | 'meal_logs' | 'user_settings';
+type Name = 'water_logs' | 'meal_logs' | 'user_settings' | 'health_profiles' | 'weight_logs' | 'workout_logs';
+const MACROS = ['protein_g', 'carbs_g', 'fat_g', 'fibre_g'];
+/** Today in India, the database's default for `logged_on`. */
+const indiaDay = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 type Row = Record<string, unknown>;
 type Op = 'select' | 'upsert' | 'update';
 type Call = { table: Name; op: Op; payload?: unknown };
@@ -52,7 +79,10 @@ const SETTINGS_WRITABLE = ['water_goal_ml', 'calorie_goal', 'briefing_time', ...
 
 const COLUMNS: Record<Name, string[]> = {
   water_logs: ['id', 'user_id', 'ml', 'logged_at', 'created_at', 'deleted_at'],
-  meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at', 'items'],
+  meal_logs: ['id', 'user_id', 'description', 'calories', 'estimated', 'logged_at', 'created_at', 'deleted_at', 'items', ...MACROS],
+  health_profiles: ['user_id', 'sex', 'birth_year', 'height_cm', 'weight_kg', 'activity', 'goal', 'kcal_override', 'created_at', 'updated_at', 'deleted_at'],
+  weight_logs: ['id', 'user_id', 'kg', 'logged_on', 'note', 'created_at', 'updated_at', 'deleted_at'],
+  workout_logs: ['id', 'user_id', 'kind', 'minutes', 'kcal_burned', 'logged_on', 'created_at', 'updated_at', 'deleted_at'],
   user_settings: ['user_id', 'water_goal_ml', 'calorie_goal', ...Object.keys(REMINDER_DEFAULTS)],
 };
 
@@ -72,6 +102,26 @@ function violation(table: Name, row: Row): string | null {
     if (items != null && !(Array.isArray(items) && items.length >= 1 && items.length <= 30)) {
       return 'meal_logs_items_check';
     }
+    for (const macro of MACROS) {
+      const grams = row[macro];
+      if (grams != null && !(typeof grams === 'number' && grams >= 0 && grams <= 2000)) return `meal_logs_${macro}_check`;
+    }
+  }
+  const between = (value: unknown, min: number, max: number) => typeof value === 'number' && value >= min && value <= max;
+  if (table === 'health_profiles') {
+    if (row.sex !== 'male' && row.sex !== 'female') return 'health_profiles_sex_check';
+    if (!wholeIn(row.birth_year, 1900, 2100)) return 'health_profiles_birth_year_check';
+    if (!between(row.height_cm, 50, 272)) return 'health_profiles_height_cm_check';
+    if (!between(row.weight_kg, 2, 500)) return 'health_profiles_weight_kg_check';
+    if (!['sedentary', 'light', 'moderate', 'active', 'very_active'].includes(row.activity as string)) return 'health_profiles_activity_check';
+    if (!['lose', 'maintain', 'gain'].includes(row.goal as string)) return 'health_profiles_goal_check';
+    if (row.kcal_override != null && !wholeIn(row.kcal_override, 1, 20000)) return 'health_profiles_kcal_override_check';
+  }
+  if (table === 'weight_logs' && !between(row.kg, 2, 500)) return 'weight_logs_kg_check';
+  if (table === 'workout_logs') {
+    if (!['walk', 'run', 'gym', 'yoga', 'cycle', 'other'].includes(row.kind as string)) return 'workout_logs_kind_check';
+    if (!wholeIn(row.minutes, 1, 1440)) return 'workout_logs_minutes_check';
+    if (row.kcal_burned != null && !wholeIn(row.kcal_burned, 0, 10000)) return 'workout_logs_kcal_burned_check';
   }
   return null;
 }
@@ -81,6 +131,9 @@ export function createFakeHealthTables() {
   const db = {
     water: [] as FakeWater[],
     meals: [] as FakeMeal[],
+    profile: null as FakeProfile | null,
+    weights: [] as FakeWeight[],
+    workouts: [] as FakeWorkout[],
     settings: null as FakeSettings | null,
     calls: [] as Call[],
     /** Every `eq` filter asked for, as [column, value]. */
@@ -120,7 +173,54 @@ export function createFakeHealthTables() {
       return full;
     },
 
+    setProfile(row: Partial<FakeProfile> = {}): FakeProfile {
+      db.profile = {
+        sex: 'male',
+        birth_year: 2001,
+        height_cm: 175,
+        weight_kg: 70,
+        activity: 'moderate',
+        goal: 'maintain',
+        kcal_override: null,
+        deleted_at: null,
+        ...row,
+      };
+      return db.profile;
+    },
+
+    addWeight(row: Partial<FakeWeight> = {}): FakeWeight {
+      const full = {
+        id: `weight-${++nextId}`,
+        kg: 70,
+        logged_on: indiaDay(),
+        note: null,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        ...row,
+      };
+      db.weights.push(full);
+      return full;
+    },
+
+    addWorkout(row: Partial<FakeWorkout> = {}): FakeWorkout {
+      const full = {
+        id: `workout-${++nextId}`,
+        kind: 'walk',
+        minutes: 30,
+        kcal_burned: null,
+        logged_on: indiaDay(),
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        ...row,
+      };
+      db.workouts.push(full);
+      return full;
+    },
+
     reset() {
+      db.profile = null;
+      db.weights = [];
+      db.workouts = [];
       db.water = [];
       db.meals = [];
       db.settings = { water_goal_ml: 3000, calorie_goal: 2000 };
@@ -143,11 +243,14 @@ export function createFakeHealthTables() {
       let single: 'single' | 'maybe' | null = null;
       let selected: string[] | null = null;
       let limit = Infinity;
-      let order: { column: string; ascending: boolean } | null = null;
+      const orders: { column: string; ascending: boolean }[] = [];
 
       const rows = (): Row[] => {
         if (table === 'water_logs') return db.water;
         if (table === 'meal_logs') return db.meals;
+        if (table === 'weight_logs') return db.weights;
+        if (table === 'workout_logs') return db.workouts;
+        if (table === 'health_profiles') return db.profile ? [db.profile] : [];
         return db.settings ? [{ ...REMINDER_DEFAULTS, ...db.settings, user_id: FAKE_USER_ID }] : [];
       };
 
@@ -164,13 +267,20 @@ export function createFakeHealthTables() {
             return { data: null, error: { message, code: 'PGRST204' } };
           }
           const incoming = call.payload as Row & { id: string };
-          const old = rows().find((row) => row.id === incoming.id);
-          const defaults: Row = { logged_at: new Date().toISOString(), deleted_at: null };
+          const old = table === 'health_profiles' ? rows()[0] : rows().find((row) => row.id === incoming.id);
+          const defaults: Row =
+            table === 'water_logs' || table === 'meal_logs'
+              ? { logged_at: new Date().toISOString(), deleted_at: null }
+              : { deleted_at: null };
           if (table === 'meal_logs') defaults.estimated = true;
+          if (table === 'weight_logs') Object.assign(defaults, { logged_on: indiaDay(), note: null, created_at: new Date().toISOString() });
+          if (table === 'workout_logs') Object.assign(defaults, { logged_on: indiaDay(), kcal_burned: null, created_at: new Date().toISOString() });
+          if (table === 'health_profiles') defaults.kcal_override = null;
           const merged: Row = { ...defaults, ...old, ...incoming };
           const bad = violation(table, merged);
           if (bad) return { data: null, error: { message: bad } };
           if (old) Object.assign(old, merged);
+          else if (table === 'health_profiles') db.profile = merged as unknown as FakeProfile;
           else rows().push(merged);
           found = [merged];
         } else {
@@ -194,13 +304,25 @@ export function createFakeHealthTables() {
             const patch = call.payload as Row;
             const bad = found.map((row) => violation(table, { ...row, ...patch })).find(Boolean);
             if (bad) return { data: null, error: { message: bad } };
-            found.forEach((row) => Object.assign(row, patch));
+            found.forEach((row) => {
+              // The database's trigger: new calories without new macros or items clear the old ones.
+              if (table === 'meal_logs' && 'calories' in patch && patch.calories !== row.calories) {
+                if (!('items' in patch) && 'items' in row) row.items = null;
+                if (!MACROS.some((macro) => macro in patch)) {
+                  for (const macro of MACROS) if (macro in row) row[macro] = null;
+                }
+              }
+              Object.assign(row, patch);
+            });
           }
-          if (call.op === 'select' && order) {
-            const { column, ascending } = order;
-            found = [...found].sort(
-              (a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1),
-            );
+          if (call.op === 'select' && orders.length) {
+            found = [...found].sort((a, b) => {
+              for (const { column, ascending } of orders) {
+                const by = String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1);
+                if (by !== 0) return by;
+              }
+              return 0;
+            });
           }
         }
 
@@ -243,7 +365,8 @@ export function createFakeHealthTables() {
           return query;
         },
         upsert(payload: unknown, options?: { onConflict?: string }) {
-          if (options?.onConflict !== 'id') throw new Error('upsert must be on id');
+          const key = table === 'health_profiles' ? 'user_id' : 'id';
+          if (options?.onConflict !== key) throw new Error(`upsert must be on ${key}`);
           call.op = 'upsert';
           call.payload = payload;
           return query;
@@ -271,7 +394,7 @@ export function createFakeHealthTables() {
           where(column, (v) => Date.parse(v as string) < Date.parse(value)),
         order(column: string, options?: { ascending?: boolean }) {
           known(column);
-          order = { column, ascending: options?.ascending ?? true };
+          orders.push({ column, ascending: options?.ascending ?? true });
           return query;
         },
         limit(count: number) {

@@ -17,6 +17,7 @@ import {
   checkItems,
   isChosen,
   isEstimate,
+  mealMacros,
   parseMeal,
   pickSize,
   portionText,
@@ -109,6 +110,7 @@ export function mealToSave({ description, estimate }: MealState): MealToSave | n
     calories: checked.total,
     estimated: isEstimate(estimate.items),
     items: savedItems(estimate.items),
+    macros: mealMacros(estimate.items),
   };
 }
 

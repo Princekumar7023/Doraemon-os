@@ -16,6 +16,7 @@ import {
   isChosen,
   isEstimate,
   MAX_GRAMS,
+  mealMacros,
   newItem,
   parseGrams,
   pickSize,
@@ -57,6 +58,8 @@ type Props = {
 /** The proposed meal. Portions, and if need be the items, can be corrected before it is saved. */
 export function MealPreview({ draft, onChange, disabled }: Props) {
   const total = checkItems(draft.items)?.total;
+  const macros = mealMacros(draft.items);
+  const grams = (value: number | null) => (value === null ? '—' : `${value} g`);
   const badGrams = draft.items.some(
     (item) => hasGrams(item) && parseGrams(item.grams) === null,
   );
@@ -158,6 +161,9 @@ export function MealPreview({ draft, onChange, disabled }: Props) {
           {`~${total} kcal`}
         </AppText>
       )}
+      <AppText testID="meal-macros" variant="caption" tone="text2">
+        {`Protein ${grams(macros.protein_g)} · Carbs ${grams(macros.carbs_g)} · Fat ${grams(macros.fat_g)} · Fibre ${grams(macros.fibre_g)} (AI ka andaaza)`}
+      </AppText>
 
       {!draft.editing && (
         <View style={styles.line}>
