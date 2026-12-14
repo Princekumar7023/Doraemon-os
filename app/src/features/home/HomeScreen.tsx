@@ -6,6 +6,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
 import { BriefingCard } from '@/features/daily/BriefingCard';
 import { LearnCard } from '@/features/daily/LearnCard';
+import { checkMail } from '@/features/google/GoogleSync';
 import { useHabits } from '@/features/habits/queries';
 import { QuickCapture } from '@/features/notes/QuickCapture';
 import { useClock, useToday } from '@/lib/useToday';
@@ -42,6 +43,8 @@ export function HomeScreen() {
   const refresh = async () => {
     setRefreshing(true);
     // A failed reload is shown by its own card, so there is nothing to catch here.
+    // New mail first (at most once per 30 minutes), so the suggestions reload with it.
+    await checkMail();
     await Promise.all(SHOWN.map((key) => client.refetchQueries({ queryKey: [key], type: 'active' })));
     setRefreshing(false);
   };

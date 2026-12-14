@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { BudgetSync } from '@/features/budgets/BudgetSync';
 import { FocusSync } from '@/features/focus/FocusSync';
+import { GoogleSync } from '@/features/google/GoogleSync';
 import { LaunchGate } from '@/features/launch/LaunchGate';
 import { holdSplash } from '@/features/launch/splash';
 import { ReminderSync } from '@/features/notifications/ReminderSync';
@@ -47,6 +48,8 @@ export default function RootLayout() {
           <TrashSync />
           {/* Draws nothing: records a focus session that ended while the app was away. */}
           <FocusSync />
+          {/* Draws nothing: picks up Google and reads new mail into suggestions, when switched on. */}
+          <GoogleSync />
           <FontsProvider>
             <ThemeProvider value={NAVIGATION_THEME}>
               {/* The app is dark only, so the status bar icons stay light. */}

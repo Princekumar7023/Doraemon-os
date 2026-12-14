@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useBills } from '@/features/bills/queries';
+import { useCalendarForBriefing } from '@/features/google/calendar';
 import { OVERALL, percentUsed } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
 import { DEFAULT_GOALS, sumToday } from '@/features/health/logic';
@@ -25,7 +26,7 @@ export const DAILY_KEY = 'daily_cache';
  * Today's stored one, made when there is none. `refresh` makes another and keeps the old one on
  * screen until it has. Neither retries by itself: each try is an AI call.
  */
-function useDaily<T>(
+export function useDaily<T>(
   kind: DailyKind,
   day: string,
   validate: (raw: unknown) => T | null,
@@ -83,6 +84,8 @@ export function useDayFacts(today: string, part: DayPart) {
   const habits = useHabits();
   const logs = useHabitLogs();
   const bills = useBills();
+  // Waits only while an earlier Google connection is being checked or the events are read.
+  const calendar = useCalendarForBriefing(today);
 
   const retry = () => {
     for (const query of [tasks, transactions, water, meals, goals, budgets]) {
@@ -100,7 +103,7 @@ export function useDayFacts(today: string, part: DayPart) {
   const billsRead = bills.data !== undefined || bills.isError;
   if (
     !tasks.data || !transactions.data || !water.data || !meals.data || !goal ||
-    !budgetsRead || !habitsRead || !billsRead
+    !budgetsRead || !habitsRead || !billsRead || calendar === undefined
   ) {
     return { input: null, figures: null, error: lost?.error ?? null, retry };
   }
@@ -128,6 +131,7 @@ export function useDayFacts(today: string, part: DayPart) {
     part,
     habits: summary && { total: summary.total, leftToday: summary.left, bestStreak: summary.bestCurrent },
     bills: bills.data,
+    calendar,
   });
   return { input, figures, error: null, retry };
 }

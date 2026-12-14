@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleRow } from '@/components/ui/ToggleRow';
+import { ConnectionsSection } from '@/features/google/ConnectionsSection';
 import { GoalsForm } from '@/features/settings/GoalsForm';
 import { formatTime } from '@/features/tasks/logic';
 import { useAuth } from '@/lib/auth';
@@ -35,6 +36,7 @@ export function SettingsScreen() {
           keyboardShouldPersistTaps="handled">
           {userId && <GoalsForm userId={userId} />}
           {userId && <Reminders userId={userId} />}
+          <ConnectionsSection />
           <View style={styles.section}>
             <AppText variant="heading" accessibilityRole="header">
               Locked notes

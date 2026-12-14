@@ -1,5 +1,6 @@
 /** The briefing's sums: what the AI is told about the day, and the figures on the chips. */
 import { billsDueSoon, type Bill } from '@/features/bills/logic';
+import type { CalendarBriefing } from '@/features/google/calendar';
 import { sumToday, type Goals, type MealLog, type WaterLog } from '@/features/health/logic';
 import { dailySpend, homeTasks, lastDays } from '@/features/home/logic';
 import { totals, type Transaction } from '@/features/money/logic';
@@ -104,9 +105,11 @@ type Facts = {
   habits?: { total: number; leftToday: number; bestStreak: number } | null;
   /** Unpaid bills; null when unknown. Only counts and names are sent, never amounts. */
   bills?: Bill[] | null;
+  /** Today's and tomorrow's events: counts and titles only. Null when not connected or off. */
+  calendar?: CalendarBriefing | null;
 };
 
-export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part, habits, bills }: Facts) {
+export function briefingInput({ tasks, transactions, water, meals, goals, budgetUsed, today, part, habits, bills, calendar }: Facts) {
   const home = homeTasks(tasks, today);
   const named = home.open.filter((entry) => !looksJunk(entry.task.title));
   const unnamed = home.open.length - named.length;
@@ -146,16 +149,18 @@ export function briefingInput({ tasks, transactions, water, meals, goals, budget
       due.dueIn3Days + due.overdue > 0 && {
         bills: { ...due, names: due.names.slice(0, BILL_NAMES_MAX).map((name) => cut(name, BILL_NAME_CHARS)) },
       }),
+    ...(calendar && calendar.today.count + calendar.tomorrow.count > 0 && { calendar }),
   };
 }
 
 export type BriefingInput = ReturnType<typeof briefingInput>;
 
 /** Nothing to say anything about: no AI call is spent on it. */
-export function isQuiet({ tasks, money, water, calories, habits, bills }: BriefingInput): boolean {
+export function isQuiet({ tasks, money, water, calories, habits, bills, calendar }: BriefingInput): boolean {
   return (
     !habits &&
     !bills &&
+    !calendar &&
     tasks.today.length + tasks.overdue.length + tasks.doneToday + (tasks.unnamed ?? 0) === 0 &&
     money.yesterdaySpent === 0 &&
     money.monthSpent === 0 &&
