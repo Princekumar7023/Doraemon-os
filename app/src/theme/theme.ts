@@ -54,7 +54,56 @@ export const color = {
 
   /** Steel blue: where a suggestion came from, a mail or a shared text. Calendar stays `blue`. */
   slate: '#9DB4CF',
+
+  /** A warning that is not yet "over". */
+  orange: '#FFA14E',
+  /** Water. */
+  sky: '#74D2F5',
+  /** Calories. */
+  coral: '#FF9C78',
 } as const;
+
+/** A #RRGGBB colour laid over another at `alpha`, as the screen mixes them. */
+export function blend(top: string, under: string, alpha: number): string {
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  const mixed = [1, 3, 5].map((at) =>
+    Math.round(channel(top, at) * alpha + channel(under, at) * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return `#${mixed.join('')}`;
+}
+
+/** What each colour is for. Screens name the job, not the hue. */
+export const semantic = {
+  danger: color.danger,
+  good: color.green,
+  warning: color.orange,
+  tasks: color.blue,
+  money: color.pink,
+  health: color.green,
+  water: color.sky,
+  calories: color.coral,
+  notes: color.yellow,
+  habits: color.purple,
+  focus: color.indigo,
+  learn: color.teal,
+  news: color.slate,
+} as const;
+
+export type Tone = keyof typeof semantic;
+
+/** A category's card: the surface with a little of its colour, and a faint 1px edge of it. */
+export const tintMix = { fill: 0.1, border: 0.25 } as const;
+
+const tinted = (value: string) => ({
+  fill: blend(value, color.surface, tintMix.fill),
+  border: blend(value, color.surface, tintMix.border),
+});
+
+export const tint = Object.fromEntries(
+  Object.entries(semantic).map(([name, value]) => [name, tinted(value)]),
+) as Record<Tone, { fill: string; border: string }>;
 
 /** The dark tile of each category. */
 export const tile = {
@@ -66,6 +115,22 @@ export const tile = {
   purple: '#221A3A',
   indigo: '#191C3F',
   slate: '#17202B',
+} as const;
+
+/** The same category colours as cards (`Tile` and `Panel`): tinted surface, faint edge. */
+export const tileTint = Object.fromEntries(
+  (Object.keys(tile) as (keyof typeof tile)[]).map((name) => [name, tinted(color[name])]),
+) as Record<keyof typeof tile, { fill: string; border: string }>;
+
+/**
+ * The four SVG scenes (`components/ui/Scenes.tsx`): flat layers of one hour's colours. Art only:
+ * words over a scene always sit on the scrim.
+ */
+export const scene = {
+  night: { sky: '#0E1430', glow: '#F2E6C2', far: '#1D2A55', near: '#141C3D', front: '#0A1024', speck: '#C9D2F5' },
+  morning: { sky: '#3A2846', glow: '#FFC98A', far: '#6A4562', near: '#402B49', front: '#21162D', speck: '#A77D93' },
+  day: { sky: '#1B426A', glow: '#FFE39A', far: '#2E6284', near: '#1F475E', front: '#11293B', speck: '#7BA3C2' },
+  evening: { sky: '#3F1F40', glow: '#FF9B6B', far: '#6D2F46', near: '#39182F', front: '#1D0C1E', speck: '#9A5268' },
 } as const;
 
 /** The day-arc tile on Home: its tint and its accent follow the hour in India. */
@@ -97,7 +162,7 @@ export const chart = {
 /** The soft gold glow: only behind the orb and the one main button showing. */
 export const glow = { opacity: 0.25, spread: 14 } as const;
 
-/** The page behind a bottom sheet: `base`, mostly opaque. */
+/** The page behind a bottom sheet, and behind words on a scene: `base`, mostly opaque. */
 export const opacity = { scrim: 0.7 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32, xxxl: 48 } as const;
@@ -122,6 +187,7 @@ export const size = {
   checkbox: 26,
   /** The thickness of a progress bar. */
   bar: 12,
+  miniBar: 6,
   /** A goal ring on Home, and the small one for today's tasks. */
   ring: { large: 124, small: 56, mini: 48 },
   ringStroke: { large: 10, small: 6, mini: 5 },
@@ -133,6 +199,25 @@ export const size = {
   /** The Money screen's big spend ring and category donut. */
   spendRing: { diameter: 216, stroke: 16 },
   donut: { diameter: 200, stroke: 28 },
+  /** The Nutrition screen's donut of protein, carbs and fat. */
+  macroDonut: { diameter: 168, stroke: 22 },
+  /** The height of a time-of-day scene at the head of a card. */
+  sceneHeight: 112,
+  /** A news story's picture. */
+  thumb: 72,
+  /** A topic's art on the learning card. */
+  topicArt: 120,
+  /** The narrowest a stat card or a hub tile may be before the row wraps. */
+  statMin: 96,
+  tileMin: 140,
+  /** A day in the week strip. */
+  weekDot: 6,
+  /** A chart of daily figures. */
+  dayChart: { height: 120, barMin: 4, barRadius: 3, baseline: 2 },
+  /** The 30-day weight line. */
+  trendLine: { height: 72, line: 2, dot: 3 },
+  /** A BMI marker bar and its marker. */
+  marker: { bar: 10, width: 4, height: 20 },
   /** The colour key beside a name in the donut's legend. */
   swatch: 14,
   /** A category's six months as a small line. */
@@ -292,5 +377,7 @@ export const motion = {
   },
 } as const;
 
-export type Accent = 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'indigo' | 'slate';
+export type Accent =
+  | 'gold' | 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'indigo' | 'slate'
+  | 'teal' | 'orange' | 'sky' | 'coral' | 'danger';
 export type TileTone = keyof typeof tile;

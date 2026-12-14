@@ -60,6 +60,28 @@ selection stay gold or cream. Big numbers take their category colour. Small text
 Home's greeting follows the hour in India (`dayPartIST()`): subah 5-11, dopahar 11-16, shaam
 16-19, raat 19-5. The briefing card's icon tile takes its tint from `dayTint`.
 
+### What each colour is for, and tinted cards
+
+`semantic` in `theme.ts` names the jobs; screens ask for the job, not the hue.
+
+| Token      | Colour          | Token      | Colour           |
+| ---------- | --------------- | ---------- | ---------------- |
+| `danger`   | danger red      | `calories` | warm orange      |
+| `good`     | green           | `notes`    | yellow           |
+| `warning`  | orange          | `habits`   | purple           |
+| `tasks`    | blue            | `focus`    | indigo           |
+| `money`    | pink            | `learn`    | teal             |
+| `health`   | green           | `news`     | slate (and mail) |
+| `water`    | sky blue        |            |                  |
+
+A category card is **tinted, never a bright fill**: `tint[tone]` is the surface with 10% of the
+colour, and a 1px edge with 25% of it (`TintedCard`, `StatCard`, a `Chip` with a `tone`; `Tile` and
+`Panel` use `tileTint`, the same mix). On a tint, words are `text` or `text2`, the icon and a figure
+may take the colour (4.5:1 or better, tested), and the faint edge is decoration: what a card is must
+come from its icon and words. A control with its own outline (a ghost button) stays off tints.
+
+The solid dark `tile` colours remain for the small icon squares only.
+
 Radii: cards and tiles 24, the Assistant's input pill 28, buttons 18, inputs 16, pill for chips and
 the tab indicator. Spacing comes from `space`. Touch targets are at least `size.touch` (48).
 
@@ -98,6 +120,14 @@ with the phone's font size turned up.
 | `Glow`                 | used by the main button and the orb; not on its own                 |
 | `IconButton`           | icon only; `label` is required                                      |
 | `Press`                | any other tappable thing                                            |
+| `TintedCard`           | a category's card, pressable or still                               |
+| `StatCard`             | icon, figure, name and a mini progress bar; several share a row     |
+| `SectionHeader`        | a card's or section's heading with an icon and one control          |
+| `ProgressRing`         | a ring with its figure in the middle                                |
+| `Donut`                | parts of a whole; every slice is also listed in words               |
+| `MacroBar`             | one nutrient: grams eaten, target, percent, and the bar             |
+| `WeekStrip`            | Monday to Sunday; chosen day solid, today outlined                  |
+| `Scenes`               | the four time-of-day SVG scenes and `SceneHeader`                   |
 | `Tile`                 | a dark tappable block in a category's colour; `detail` for parts    |
 |                        | a screen reader must be able to stop on                             |
 | `Row`                  | a list line with a thin divider                                     |
@@ -132,6 +162,16 @@ The Assistant tab's icon is the robot's face. Selected, it is `assets/mascot/tab
 from `icon.png`) on a dark backing on the gold pill. Unselected, it is the whole head
 (`tab-face-idle.png`, from `happy.png`), dimmed like the line icons: the crop's flat bottom edge must
 not sit bare on the bar.
+
+## Scenes
+
+`Scenes.tsx` draws four original landscapes: `SceneMorning` (subah), `SceneDay` (dopahar),
+`SceneEvening` (shaam) and `SceneNight` (raat: moon, stars, mountains, pines).
+
+- At most one scene on a screen, at the head of a card (`SceneHeader`).
+- Words and controls over it sit on the scrim band. Never put text straight on the art.
+- Flat shapes only: no gradients, no animation (so reduce-motion needs nothing), no image files.
+- No copyrighted or character art, here or anywhere.
 
 ## Every screen has these states
 
@@ -293,7 +333,9 @@ likha woh safe hai." Only promise what the code really does. No exclamation-mark
 
 ## Banned
 
-- Gradients, except inside the orb and the glow component.
+- Gradients, except inside the orb and the glow component. (Tinted cards and scenes are flat fills.)
+- A bright filled category tile.
+- A second scene on a screen.
 - Glows, except behind the orb, the one main button showing and an earned habit badge.
 - Glassmorphism, blur, neon, shadows, elevation, purple-to-blue.
 - A second accent colour, or a second main button on a screen.

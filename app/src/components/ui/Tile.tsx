@@ -2,7 +2,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { motion, radius, space, tile, type TileTone } from '@/theme/theme';
+import { motion, radius, space, stroke, tileTint, type TileTone } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
 import { tick } from './Press';
@@ -45,7 +45,7 @@ export function Tile({ children, tone, onPress, accessibilityLabel, testID, styl
   };
 
   return (
-    <Animated.View style={[styles.tile, { backgroundColor: tile[tone] }, squish, style]}>
+    <Animated.View style={[styles.tile, { backgroundColor: tileTint[tone].fill, borderColor: tileTint[tone].border }, squish, style]}>
       <Pressable
         {...press}
         testID={testID}
@@ -64,7 +64,7 @@ export function Tile({ children, tone, onPress, accessibilityLabel, testID, styl
 }
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: radius.card },
+  tile: { borderRadius: radius.card, borderWidth: stroke.divider },
   main: { padding: space.xl, gap: space.xs },
   above: { paddingBottom: space.md },
   detail: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },

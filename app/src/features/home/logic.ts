@@ -71,11 +71,7 @@ export function ringShare(value: number | undefined, goal: number | undefined): 
   return Math.min(1, value / goal);
 }
 
-/** The circle's length, and the part of it left undrawn, for a share of 0 to 1. */
-export function ringArc(share: number, radius: number): { around: number; gap: number } {
-  const around = 2 * Math.PI * radius;
-  return { around, gap: around * (1 - Math.min(1, Math.max(0, share))) };
-}
+export { ringArc } from '@/components/ui/ProgressRing';
 
 export type HomeTask = { task: Task; overdue: boolean };
 export type HomeTasks = {

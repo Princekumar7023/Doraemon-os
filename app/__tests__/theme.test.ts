@@ -5,7 +5,7 @@ import { inflateSync } from 'node:zlib';
 import { CONTRAST_PAIRS, contrastRatio, MIN } from '@/theme/contrast';
 import { dayPartIST } from '@/theme/dayPart';
 import * as theme from '@/theme/theme';
-import { chart, color, dayTint, motion, radius, size, tile } from '@/theme/theme';
+import { chart, color, dayTint, motion, radius, semantic, size, tile, tileTint, tint, tintMix } from '@/theme/theme';
 
 const appRoot = resolve(__dirname, '..');
 
@@ -49,10 +49,11 @@ describe('contrast', () => {
     expect(missing).toEqual([]);
   });
 
-  it('measures the danger red on every surface and category tile, as words', () => {
+  it('measures the danger red on every surface, category tile and tinted card, as words', () => {
     const red = CONTRAST_PAIRS.filter((pair) => pair.fg === color.danger);
-    expect(red.map((pair) => pair.bg).sort()).toEqual(
-      [color.base, color.surface, color.raised, ...Object.values(tile)].sort(),
+    const fills = [...Object.values(tileTint), ...Object.values(tint)].map((card) => card.fill);
+    expect(new Set(red.map((pair) => pair.bg))).toEqual(
+      new Set([color.base, color.surface, color.raised, ...Object.values(tile), ...fills]),
     );
     for (const pair of red) expect(pair.min).toBe(MIN.body);
   });
@@ -136,6 +137,30 @@ describe('the look: near-black, matte, one warm gold', () => {
     const old = ['#12162B', '#1A1F3B', '#232949', '#2D3459', '#858DB8', '#A87A1E', '#B5B9FF'];
     const values: string[] = [...Object.values(color), ...Object.values(tile)];
     expect(values.filter((value) => old.includes(value))).toEqual([]);
+  });
+});
+
+describe('the semantic colours and their tinted cards', () => {
+  it('names every job the app colours', () => {
+    expect(Object.keys(semantic).sort()).toEqual(
+      ['calories', 'danger', 'focus', 'good', 'habits', 'health', 'learn', 'money', 'news', 'notes', 'tasks', 'warning', 'water'].sort(),
+    );
+    expect(Object.keys(tint).sort()).toEqual(Object.keys(semantic).sort());
+  });
+
+  it('keeps the icon colour at 3:1 or better on its card', () => {
+    for (const [name, value] of Object.entries(semantic)) {
+      expect(contrastRatio(value, tint[name as keyof typeof semantic].fill)).toBeGreaterThanOrEqual(MIN.large);
+    }
+  });
+
+  it('is a dark tint, never a bright fill: surface mixed 8 to 12% with a 25% edge', () => {
+    expect(tintMix.fill).toBeGreaterThanOrEqual(0.08);
+    expect(tintMix.fill).toBeLessThanOrEqual(0.12);
+    expect(tintMix.border).toBe(0.25);
+    for (const card of [...Object.values(tint), ...Object.values(tileTint)]) {
+      expect(contrastRatio(card.fill, color.surface)).toBeLessThan(1.5);
+    }
   });
 });
 

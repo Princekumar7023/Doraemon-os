@@ -9,10 +9,12 @@ type Props = {
   /** What is being measured, for screen readers. */
   label: string;
   testID?: string;
+  /** The thin bar inside a small card. */
+  mini?: boolean;
 };
 
 /** How far along a goal is. The figure must also be written beside it. */
-export function ProgressBar({ percent, tone, label, testID }: Props) {
+export function ProgressBar({ percent, tone, label, testID, mini }: Props) {
   const now = Math.min(100, Math.max(0, Math.round(percent) || 0));
   return (
     <View
@@ -21,7 +23,7 @@ export function ProgressBar({ percent, tone, label, testID }: Props) {
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now }}
-      style={styles.track}>
+      style={[styles.track, mini && styles.mini]}>
       <View style={[styles.fill, { width: `${now}%`, backgroundColor: color[tone] }]} />
     </View>
   );
@@ -35,6 +37,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.border,
     overflow: 'hidden',
   },
+  mini: { height: size.miniBar },
   // Its colour is set on mount and never changes, so Android keeps the rounded corners.
   fill: { height: '100%', borderRadius: radius.pill },
 });

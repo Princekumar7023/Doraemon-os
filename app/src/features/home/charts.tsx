@@ -3,79 +3,22 @@
  * appears. Without motion (reduce-motion, and tests) there is nothing animated at all: the plain
  * shapes are drawn with their final figures.
  */
-import { useEffect, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
+import Svg, { Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/AppText';
+import { useFill } from '@/components/ui/useFill';
 import { useAmounts } from '@/lib/privacy';
-import { chart, color, maxFontScale, motion, size, space, type Accent } from '@/theme/theme';
+import { color, maxFontScale, size, space } from '@/theme/theme';
 import { useMotion } from '@/theme/useMotion';
 
-import { barHeights, ringArc, shortDay, weekday } from './logic';
+import { barHeights, shortDay, weekday } from './logic';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
-/** Goes from 0 to 1 once, from the moment the shape is on screen. */
-export function useFill(moving: boolean) {
-  const progress = useSharedValue(moving ? 0 : 1);
-  useEffect(() => {
-    progress.set(moving ? withTiming(1, { duration: motion.countUpMs }) : 1);
-  }, [moving, progress]);
-  return progress;
-}
-
-type RingProps = PropsWithChildren<{
-  /** 0 to 1. */
-  share: number;
-  tone: Accent;
-  /** A theme colour to draw with instead of the tone's (a chart palette colour). */
-  paint?: string;
-  diameter: number;
-  thickness: number;
-  /** The figure in words, for screen readers. */
-  label: string;
-  testID: string;
-}>;
-
-/** A ring that fills clockwise from the top, with its figure in the middle. */
-export function Ring({ share, tone, paint, diameter, thickness, label, testID, children }: RingProps) {
-  const moving = useMotion();
-  const fill = useFill(moving);
-  const centre = diameter / 2;
-  const radius = (diameter - thickness) / 2;
-  const { around, gap } = ringArc(share, radius);
-  const drawn = useAnimatedProps(() => ({
-    strokeDashoffset: around - (around - gap) * fill.get(),
-  }));
-
-  const circle = { cx: centre, cy: centre, r: radius, fill: 'none', stroke: paint ?? color[tone], strokeWidth: thickness };
-  const arc = {
-    ...circle,
-    testID: `${testID}-arc`,
-    strokeDasharray: `${around} ${around}`,
-    strokeLinecap: 'round' as const,
-  };
-
-  return (
-    <View testID={testID} accessible accessibilityLabel={label} style={{ width: diameter, height: diameter }}>
-      {/* Turned as a whole, so that the arc starts at the top. */}
-      <Svg width={diameter} height={diameter} style={styles.fromTop}>
-        <Circle {...circle} strokeOpacity={chart.trackOpacity} />
-        {/* Nothing for an empty ring: a round end would still leave a dot. */}
-        {share > 0 &&
-          (moving ? (
-            <AnimatedCircle {...arc} animatedProps={drawn} />
-          ) : (
-            <Circle {...arc} strokeDashoffset={gap} />
-          ))}
-      </Svg>
-      <View style={[styles.middle, { padding: thickness + space.xs }]}>{children}</View>
-    </View>
-  );
-}
+export { useFill };
+export { ProgressRing as Ring } from '@/components/ui/ProgressRing';
 
 type SpendBarsProps = {
   /** India dates, oldest first, ending with today. */
@@ -160,8 +103,6 @@ export function Bar({ testID, height, chart: measure, fill: paint, floor = color
 }
 
 const styles = StyleSheet.create({
-  fromTop: { transform: [{ rotate: '-90deg' }] },
-  middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   // Stops short of Home's "+", which floats over the bottom right: today's bar is never under it.
   chart: { flexDirection: 'row', alignItems: 'flex-end', paddingRight: space.lg + size.fab - 2 * space.xl },
   column: { flex: 1, alignItems: 'center', gap: space.xs },

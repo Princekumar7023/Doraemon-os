@@ -1,4 +1,6 @@
-import { chart, color, dayTint, tile } from './theme';
+import { blend, chart, color, dayTint, opacity, scene, semantic, tile, tileTint, tint } from './theme';
+
+export { blend };
 
 /** WCAG relative luminance of a #RRGGBB colour. */
 function luminance(hex: string): number {
@@ -14,17 +16,6 @@ export function contrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** A #RRGGBB colour laid over another at `alpha`, as the screen mixes them. */
-export function blend(top: string, under: string, alpha: number): string {
-  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const mixed = [1, 3, 5].map((at) =>
-    Math.round(channel(top, at) * alpha + channel(under, at) * (1 - alpha))
-      .toString(16)
-      .padStart(2, '0'),
-  );
-  return `#${mixed.join('')}`;
-}
-
 /** WCAG minimums: small text, large text, and the edge of a control. */
 export const MIN = { body: 4.5, large: 3, edge: 3 } as const;
 
@@ -32,7 +23,16 @@ export type Pair = { name: string; fg: string; bg: string; min: number };
 
 const surfaces = { base: color.base, surface: color.surface, raised: color.raised };
 const categories = { blue: color.blue, pink: color.pink, green: color.green, yellow: color.yellow };
-const accents = { ...categories, teal: color.teal, purple: color.purple, indigo: color.indigo, slate: color.slate };
+const accents = {
+  ...categories,
+  teal: color.teal,
+  purple: color.purple,
+  indigo: color.indigo,
+  slate: color.slate,
+  orange: color.orange,
+  sky: color.sky,
+  coral: color.coral,
+};
 const words = { text: color.text, text2: color.text2 };
 const tiles = Object.fromEntries(Object.entries(tile).map(([name, value]) => [`${name} tile`, value]));
 
@@ -47,6 +47,28 @@ const pairs = (
 
 /** Every text/background, icon/background and edge/surface combination the app is allowed to use. */
 export const CONTRAST_PAIRS: Pair[] = [
+  // Tinted cards: cream and secondary words, the category's own figure and icon, the gold action
+  // line and the red "over", on every tint.
+  ...Object.entries(tint).flatMap(([name, card]) =>
+    pairs(
+      { ...words, gold: color.gold, danger: color.danger, [name]: semantic[name as keyof typeof semantic] },
+      { [`${name} card`]: card.fill },
+      MIN.body,
+    ),
+  ),
+  ...Object.entries(tileTint).flatMap(([name, card]) =>
+    pairs(
+      { ...words, gold: color.gold, danger: color.danger, [name]: color[name as keyof typeof tileTint] },
+      { [`${name} tinted tile`]: card.fill },
+      MIN.body,
+    ),
+  ),
+  // Words on a scene sit on the scrim, in cream: measured over every colour a scene can put there.
+  ...Object.entries(scene).flatMap(([name, layers]) =>
+    Object.entries(layers).flatMap(([layer, value]) =>
+      pairs({ text: color.text }, { [`${name} ${layer} scrim`]: blend(color.base, value, opacity.scrim) }, MIN.body),
+    ),
+  ),
   // Cream, secondary text, gold and the category colours, as words or icons on any surface.
   ...pairs({ ...words, gold: color.gold, ...accents }, surfaces, MIN.body),
   // Cream and secondary text on the category tiles and the day-arc tints.
