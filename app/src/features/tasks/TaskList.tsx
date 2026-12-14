@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { ActionSheet } from '@/components/ui/ActionSheet';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, Toast } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
@@ -8,12 +9,19 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
-import { CheckIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@/components/ui/icons';
+import {
+  CheckIcon,
+  DotsThreeVerticalIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import type { Mood } from '@/components/ui/Mascot';
 import { Row } from '@/components/ui/Row';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useDeletedCount } from '@/features/trash/queries';
 import { TrashScreen } from '@/features/trash/TrashScreen';
 import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
@@ -47,6 +55,7 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
   const remove = useDeleteTask();
   const entering = useEntering(tasks.data !== undefined);
   const [search, setSearch] = useState('');
+  const [menu, setMenu] = useState(false);
   const [trash, setTrash] = useState(false);
   // The repeating task just ticked, as it was, and the date it moved to.
   const [moved, setMoved] = useState<{ task: Task; next: string } | null>(null);
@@ -86,7 +95,16 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
   const current = FILTERS.find((f) => f.value === filter)!;
 
   return (
-    <Screen title="Kaam">
+    <Screen
+      title="Kaam"
+      action={
+        <IconButton
+          testID="tasks-menu"
+          icon={DotsThreeVerticalIcon}
+          label="More options"
+          onPress={() => setMenu(true)}
+        />
+      }>
       <View style={styles.filters}>
         {FILTERS.map(({ value, label }) => (
           <Chip
@@ -100,20 +118,12 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
       </View>
 
       <View style={styles.search}>
-        <View style={styles.fill}>
-          <Input
-            testID="task-search"
-            accessibilityLabel="Search tasks"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search"
-          />
-        </View>
-        <IconButton
-          testID="open-trash"
-          icon={TrashIcon}
-          label="Recently Deleted"
-          onPress={() => setTrash(true)}
+        <Input
+          testID="task-search"
+          accessibilityLabel="Search tasks"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search"
         />
       </View>
 
@@ -194,12 +204,31 @@ export function TaskList({ filter, onFilterChange, onAdd, onEdit }: Props) {
         </View>
       )}
 
+      {menu && <TaskMenu onTrash={() => setTrash(true)} onClose={() => setMenu(false)} />}
       {trash && <TrashScreen onClose={() => setTrash(false)} />}
 
       <View style={styles.footer}>
         <Button testID="add-task" label="Add task" icon={PlusIcon} onPress={onAdd} />
       </View>
     </Screen>
+  );
+}
+
+/** The "⋮" of the Tasks screen. Recently Deleted is counted only while it is open. */
+function TaskMenu({ onTrash, onClose }: { onTrash: () => void; onClose: () => void }) {
+  const deleted = useDeletedCount();
+  return (
+    <ActionSheet
+      testID="tasks-menu-sheet"
+      onClose={onClose}
+      sections={[
+        {
+          actions: [
+            { key: 'open-trash', label: 'Recently Deleted', icon: TrashIcon, count: deleted, onPress: onTrash },
+          ],
+        },
+      ]}
+    />
   );
 }
 
@@ -261,13 +290,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingVertical: space.sm,
   },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingBottom: space.sm,
-  },
+  search: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   moved: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -3,12 +3,18 @@ import { useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionSheet } from '@/components/ui/ActionSheet';
 import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
-import { ArrowCounterClockwiseIcon, LockSimpleIcon, TrashIcon } from '@/components/ui/icons';
+import {
+  ArrowCounterClockwiseIcon,
+  DotsThreeVerticalIcon,
+  LockSimpleIcon,
+  TrashIcon,
+} from '@/components/ui/icons';
 import { Row } from '@/components/ui/Row';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { unlock, UNLOCK_PROBLEM, type Unlock } from '@/features/notes/lock';
@@ -26,6 +32,8 @@ export function TrashScreen({ onClose }: { onClose: () => void }) {
   const restore = useRestore();
   const forever = useDeleteForever();
   const [lockProblem, setLockProblem] = useState<Exclude<Unlock, 'ok'> | null>(null);
+  // The row whose "⋮" is open.
+  const [menu, setMenu] = useState<Trashed | null>(null);
 
   const remove = async (item: Trashed) => {
     setLockProblem(null);
@@ -79,11 +87,12 @@ export function TrashScreen({ onClose }: { onClose: () => void }) {
                     label={`Restore ${name}`}
                     onPress={() => restore.mutate(item)}
                   />
+                  {/* Deleting for good is behind the "⋮", clear of the way back. */}
                   <IconButton
-                    testID={`forever-${item.id}`}
-                    icon={TrashIcon}
-                    label={`Delete forever ${name}`}
-                    onPress={() => void remove(item)}
+                    testID={`more-${item.id}`}
+                    icon={DotsThreeVerticalIcon}
+                    label={`More options ${name}`}
+                    onPress={() => setMenu(item)}
                   />
                 </View>
               }>
@@ -138,6 +147,31 @@ export function TrashScreen({ onClose }: { onClose: () => void }) {
           )}
         </ScrollView>
       </View>
+      {menu && (
+        <ActionSheet
+          testID="trash-menu-sheet"
+          title={noteName(menu)}
+          onClose={() => setMenu(null)}
+          sections={[
+            {
+              actions: [
+                {
+                  key: 'trash-restore',
+                  label: 'Wapas lao',
+                  icon: ArrowCounterClockwiseIcon,
+                  onPress: () => restore.mutate(menu),
+                },
+                {
+                  key: `forever-${menu.id}`,
+                  label: 'Delete forever',
+                  icon: TrashIcon,
+                  onPress: () => void remove(menu),
+                },
+              ],
+            },
+          ]}
+        />
+      )}
     </Modal>
   );
 }

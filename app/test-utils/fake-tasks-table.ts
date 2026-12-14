@@ -53,9 +53,12 @@ export function createFakeTasksTable() {
     writes: () => table.calls.filter((call) => call.op !== 'select'),
 
     from(name: string) {
+      // Recently Deleted also asks for notes; this fake has none.
+      if (name === 'notes') return emptyQuery();
       if (name !== 'tasks') throw new Error(`Unexpected table: ${name}`);
       const call: Call = { op: 'select', filters: [] };
       let single = false;
+      const excluded: string[] = [];
 
       const run = () => {
         table.calls.push(call);
@@ -67,7 +70,9 @@ export function createFakeTasksTable() {
         if (call.op === 'insert') {
           found = [table.add(call.payload as { title: string })];
         } else {
-          found = table.rows.filter(matches);
+          found = table.rows.filter(
+            (row) => matches(row) && excluded.every((column) => row[column as keyof FakeRow] !== null),
+          );
           if (call.op === 'update') {
             const bad = found.map((row) => violation({ ...row, ...call.payload })).find(Boolean);
             if (bad) return { data: null, error: { message: bad } };
@@ -104,6 +109,12 @@ export function createFakeTasksTable() {
         eq: filter,
         is: filter,
         order: () => query,
+        limit: () => query,
+        /** Only `not('deleted_at', 'is', null)`, as Recently Deleted asks. */
+        not(column: string) {
+          excluded.push(column);
+          return query;
+        },
         single() {
           single = true;
           return query;
@@ -118,5 +129,20 @@ export function createFakeTasksTable() {
       return query;
     },
   };
+
+  function emptyQuery() {
+    const query = {
+      select: () => query,
+      not: () => query,
+      is: () => query,
+      order: () => query,
+      limit: () => query,
+      then<A>(resolve: (value: { data: never[]; error: null }) => A) {
+        return Promise.resolve({ data: [] as never[], error: null }).then(resolve);
+      },
+    };
+    return query;
+  }
+
   return table;
 }

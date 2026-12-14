@@ -844,6 +844,9 @@ describe('folders, sort and Recently Deleted', () => {
     await press('restore-a');
     await waitFor(() => expect(mockTable.rows[0].deleted_at).toBeNull());
 
+    // Not on the row itself: behind its "⋮".
+    expect(screen.queryByTestId('forever-b')).toBeNull();
+    await press('more-b');
     await press('forever-b');
     expect(__auth.prompts).toHaveLength(1);
     expect(mockTable.rows).toHaveLength(2);

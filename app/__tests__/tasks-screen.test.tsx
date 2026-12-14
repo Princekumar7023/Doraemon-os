@@ -529,3 +529,18 @@ describe('repeating tasks and search', () => {
     });
   });
 });
+
+describe('the "⋮" menu', () => {
+  it('holds Recently Deleted, with its count', async () => {
+    mockTable.add({ title: 'gone', deleted_at: '2026-12-11T00:00:00Z' });
+    await renderScreen();
+    expect(screen.queryByTestId('open-trash')).toBeNull();
+
+    await press('tasks-menu');
+    await waitFor(() => expect(screen.getByTestId('open-trash-count')).toHaveTextContent('1'));
+    await press('open-trash');
+
+    expect(screen.queryByTestId('tasks-menu-sheet')).toBeNull();
+    await waitFor(() => expect(screen.getByText('gone')).toBeOnTheScreen());
+  });
+});
