@@ -470,6 +470,29 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 
 ---
 
+### Task 14c: Money pack (bills, accounts, tags, split, merchants)
+
+**Claude Code run: Model: Sonnet 5.5 · High** (set 2026-12-14). No push, deploy or APK.
+
+**Decisions:**
+- Splits are a `splits` jsonb column on the transaction (one row, saved in one statement), checked by the database: 2 to 5 parts, categories of its kind, adding up to the amount. `category` holds the biggest part's.
+- Tags are a `text[]` column (at most 5, no case-insensitive repeats), saved in lower case without "#".
+- `account_id` is optional; none (old rows, the Assistant) or a removed account counts under the default "Cash", which every user gets and cannot lose.
+- A bill is paid by one database function, so the expense and the next due date save together, once. A repeating bill's days come from its first one (31st: month end, then back to the 31st).
+- Bill reminders: 09:00 IST on the reminder day, the next three cycles, under the "Task reminders" switch.
+- "vs last month" compares the running month with the same days of the last one. Red for up and green for down is Prince's choice and always comes with the words.
+
+**Stages, one commit each:**
+
+- [ ] **1. Database:** migrations `..._accounts_tags_splits` and `..._bills`, pgTAP tests.
+- [ ] **2. Accounts, tags and split:** data layer, editor, Accounts tab, tag filter; split parts in category totals, budgets, donut and briefing.
+- [ ] **3. Bills:** Bills tab, mark as paid, reminders, Home chip, briefing counts and names (prompt: `ai` needs a deploy).
+- [ ] **4. Merchants and visuals:** Merchants tab, category sparkline and chip, spend calendar, top 3.
+- [ ] **5. Verify:** full Jest, typecheck, expo-doctor, export, deno, pgTAP, dry-run lists only the new migrations; STATE.md and the style guide.
+- [ ] **Phone check** (Prince).
+
+---
+
 ### Task 15: Daily briefing, learning card and two assistant fixes
 
 **Claude Code run: Model: Sonnet 5.5 · High** (updated 2026-12-14 to match Prince's prompt)
