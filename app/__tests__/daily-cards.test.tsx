@@ -70,10 +70,16 @@ const BRIEFING = { lines: ['Aaj bank wala kaam pehle.', 'Kal ₹900 khane pe gay
 const CARD = { topic: 'money', title: 'Compound interest', lines: ['Byaaj par byaaj.', 'Jaldi shuru karo.'] };
 const NEXT = { topic: 'technology', title: 'Cache kya hai', lines: ['Paas mein rakhi copy.', 'Isliye tez.'] };
 
-type Replies = { briefing?: unknown[]; learning_card?: unknown[] };
+const NEWS = { items: [{ line: 'Ek khabar', source: 'The Hindu', link: 'https://news.example/1', title: 'Headline' }] };
+
+type Replies = { briefing?: unknown[]; learning_card?: unknown[]; news_digest?: unknown[] };
 /** Each task's answers in turn; the last one repeats. */
-function ai({ briefing = [BRIEFING], learning_card = [CARD] }: Replies = {}) {
-  const queues: Record<string, unknown[]> = { briefing: [...briefing], learning_card: [...learning_card] };
+function ai({ briefing = [BRIEFING], learning_card = [CARD], news_digest = [NEWS] }: Replies = {}) {
+  const queues: Record<string, unknown[]> = {
+    briefing: [...briefing],
+    learning_card: [...learning_card],
+    news_digest: [...news_digest],
+  };
   mockCallAi.mockImplementation(async (task: string, _input, validate) => {
     const queue = queues[task];
     const reply = queue.length > 1 ? queue.shift() : queue[0];

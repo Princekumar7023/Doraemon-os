@@ -1,5 +1,3 @@
-import { Placeholder } from '@/components/Placeholder';
+import { NewsScreen } from '@/features/news/NewsScreen';
 
-export default function NewsScreen() {
-  return <Placeholder title="News" />;
-}
+export default NewsScreen;

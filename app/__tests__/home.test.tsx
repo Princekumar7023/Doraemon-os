@@ -46,6 +46,14 @@ jest.mock('@/lib/supabase', () => ({
   },
 }));
 
+// The news card waits on the AI; it has its own tests (news.test.tsx). Here it has loaded, empty.
+jest.mock('@/features/news/queries', () => ({
+  useNews: () => ({
+    query: { data: { items: [] }, isError: false, refetch: () => {} },
+    refresh: { isPending: false, isError: false, mutate: () => {} },
+  }),
+}));
+
 // The first test compiles the screen, which takes longer than 5 s on a cold Jest cache.
 jest.setTimeout(30_000);
 

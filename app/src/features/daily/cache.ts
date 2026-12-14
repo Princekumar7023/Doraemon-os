@@ -4,7 +4,7 @@
  */
 import { supabase } from '@/lib/supabase';
 
-export type DailyKind = 'briefing' | 'learning_card';
+export type DailyKind = 'briefing' | 'learning_card' | 'news_digest';
 
 async function readDaily(kind: DailyKind, day: string): Promise<unknown> {
   // RLS limits this to the signed-in user's own rows.

@@ -8,6 +8,7 @@ import { BriefingCard } from '@/features/daily/BriefingCard';
 import { LearnCard } from '@/features/daily/LearnCard';
 import { checkMail } from '@/features/google/GoogleSync';
 import { useHabits } from '@/features/habits/queries';
+import { NewsCard } from '@/features/news/NewsCard';
 import { QuickCapture } from '@/features/notes/QuickCapture';
 import { useClock, useToday } from '@/lib/useToday';
 import { dayPartIST } from '@/theme/dayPart';
@@ -36,6 +37,8 @@ export function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // One robot on a screen: the briefing has it when it cannot load.
   const [briefingRobot, setBriefingRobot] = useState(false);
+  // Then the news card, when it cannot load.
+  const [newsRobot, setNewsRobot] = useState(false);
   // Else the habits card, while there is no habit yet; else the tasks card.
   const habits = useHabits().data;
   const habitsRobot = habits !== undefined && !habits.some((habit) => !habit.archived_at);
@@ -74,13 +77,13 @@ export function HomeScreen() {
           <BriefingCard today={today} onRobot={setBriefingRobot} />
         </TileEnter>
         <TileEnter index={1}>
-          <TodayTasksCard today={today} robot={!briefingRobot && !habitsRobot} />
+          <TodayTasksCard today={today} robot={!briefingRobot && !habitsRobot && !newsRobot} />
         </TileEnter>
         <TileEnter index={2}>
           <SuggestionsCard />
         </TileEnter>
         <TileEnter index={3}>
-          <HabitsCard today={today} robot={!briefingRobot} />
+          <HabitsCard today={today} robot={!briefingRobot && !newsRobot} />
         </TileEnter>
         <TileEnter index={4}>
           <TodaySpendCard today={today} />
@@ -92,6 +95,9 @@ export function HomeScreen() {
           <NotesCard />
         </TileEnter>
         <TileEnter index={7}>
+          <NewsCard robot={!briefingRobot} onRobot={setNewsRobot} />
+        </TileEnter>
+        <TileEnter index={8}>
           <LearnCard />
         </TileEnter>
       </ScrollView>
