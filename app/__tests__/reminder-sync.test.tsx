@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { __notifications as Fake } from '../__mocks__/expo-notifications';
+import { createFakeHabitTables } from '../test-utils/fake-habit-tables';
 import { createFakeHealthTables } from '../test-utils/fake-health-tables';
 import { createFakeTasksTable } from '../test-utils/fake-tasks-table';
 import { NETWORK_ERROR } from '../test-utils/errors';
@@ -19,10 +20,14 @@ import { useCreateTask, useDeleteTask, useToggleTask, useUpdateTask } from '@/fe
 
 const mockTasks = createFakeTasksTable();
 const mockSettings = createFakeHealthTables();
+const mockHabits = createFakeHabitTables();
 let mockStatus: 'loading' | 'signedOut' | 'signedIn' = 'signedIn';
 jest.mock('@/lib/supabase', () => ({
   supabase: {
-    from: (name: string) => (name === 'tasks' ? mockTasks.from(name) : mockSettings.from(name)),
+    from: (name: string) => {
+      if (name === 'habits' || name === 'habit_logs') return mockHabits.from(name);
+      return name === 'tasks' ? mockTasks.from(name) : mockSettings.from(name);
+    },
   },
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ status: mockStatus }) }));
@@ -75,6 +80,7 @@ beforeEach(async () => {
   fake.grant();
   mockTasks.reset();
   mockSettings.reset();
+  mockHabits.reset();
   mockStatus = 'signedIn';
   foreground = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
@@ -269,4 +275,37 @@ it('a tap on the briefing reminder opens Home, where the briefing is', async () 
   await act(async () => fake.tap('briefing'));
   expect(navigate).toHaveBeenCalledWith('/');
   navigate.mockRestore();
+});
+
+describe('a habit already ticked today', () => {
+  const habitIds = () => fake.ids().filter((id) => id.startsWith('habit-')).sort();
+  const days = (...numbers: number[]) => numbers.map((day) => `habit-read@2026-12-${day}`);
+
+  it('is not rung today: the coming days are set one by one', async () => {
+    mockHabits.addHabit({ id: 'read', name: 'Padhai', remind_time: '21:00' });
+    mockHabits.tick('read', '2026-12-13');
+    await start();
+    await waitFor(() => expect(habitIds()).toEqual(days(14, 15, 16, 17, 18, 19, 20)));
+  });
+
+  it('gets its daily reminder back once unticked', async () => {
+    mockHabits.addHabit({ id: 'read', name: 'Padhai', remind_time: '21:00' });
+    mockHabits.tick('read', '2026-12-13');
+    await start();
+    await waitFor(() => expect(habitIds()).toHaveLength(7));
+
+    mockHabits.logs.length = 0;
+    await act(() => client.invalidateQueries({ queryKey: ['habit_logs'] }));
+    await settle();
+    expect(habitIds()).toEqual(['habit-read']);
+  });
+
+  it('keeps the daily one when its time has already passed, or it is not ticked', async () => {
+    mockHabits.addHabit({ id: 'read', name: 'Padhai', remind_time: '07:00' });
+    mockHabits.addHabit({ id: 'run', name: 'Daud', remind_time: '21:00' });
+    mockHabits.tick('read', '2026-12-13');
+    mockHabits.tick('run', '2026-12-12');
+    await start();
+    await waitFor(() => expect(habitIds()).toEqual(['habit-read', 'habit-run']));
+  });
 });

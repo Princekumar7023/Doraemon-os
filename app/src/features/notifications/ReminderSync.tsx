@@ -10,10 +10,11 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useBills } from '@/features/bills/queries';
-import { useHabits } from '@/features/habits/queries';
+import { useHabitLogs, useHabits } from '@/features/habits/queries';
 import { useNotes } from '@/features/notes/queries';
 import { useTasks } from '@/features/tasks/queries';
 import { useAuth } from '@/lib/auth';
+import { useToday } from '@/lib/useToday';
 
 import { askPermissionOnce, useWake } from './permissions';
 import { useReminderPrefs } from './prefs';
@@ -43,6 +44,8 @@ function Following() {
   const { data: tasks } = useTasks('all');
   const { data: notes } = useNotes();
   const { data: habits } = useHabits();
+  const { data: habitLogs } = useHabitLogs();
+  const today = useToday();
   const { data: bills } = useBills();
   const { data: prefs } = useReminderPrefs();
   // Runs both passes again when permission may have changed.
@@ -78,10 +81,13 @@ function Following() {
     if (prefs && bills) inBackground(() => syncBillReminders(bills, prefs.task_reminders));
   }, [bills, prefs, wake]);
 
-  // A habit's daily reminder is its own switch: the time on the habit.
+  // A habit's daily reminder is its own switch: the time on the habit. One already ticked today
+  // does not ring today.
   useEffect(() => {
-    if (habits) inBackground(() => syncHabitReminders(habits));
-  }, [habits, wake]);
+    if (!habits || !habitLogs) return;
+    const done = new Set(habitLogs.filter((log) => log.day === today).map((log) => log.habit_id));
+    inBackground(() => syncHabitReminders(habits, done));
+  }, [habits, habitLogs, today, wake]);
 
   return null;
 }

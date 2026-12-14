@@ -401,32 +401,66 @@ const cancelWaterReminders = () =>
     for (const { identifier } of await pendingOf('water')) await cancel(identifier);
   });
 
+/** How many coming days are set for a habit that is ticked before today's time. */
+export const HABIT_DAYS_AHEAD = 7;
+const NO_TICKS: ReadonlySet<string> = new Set();
+
+type HabitTime = { id: string; title: string; hour: number; minute: number };
+
+/** India's `hour:minute`, `days` after today. */
+const istInstant = ({ hour, minute }: { hour: number; minute: number }, days: number) =>
+  Date.parse(istDayRange(todayIST()).from) + days * DAY_MS + hour * HOUR_MS + minute * 60_000;
+
 /**
- * One daily reminder for each habit in use that has a time. `habits` is every habit that is not
- * deleted; an archived one, or one whose time was cleared, loses its reminder.
+ * One reminder for each habit in use that has a time. `habits` is every habit that is not deleted;
+ * an archived one, or one whose time was cleared, loses its reminder.
+ *
+ * It is a daily one, except for a habit in `doneToday` whose time is still to come: a daily trigger
+ * would ring today, so the coming days are set one by one (`habit-<id>@<date>`) instead, and the
+ * daily one returns at the first pass after today's time.
  */
-export function syncHabitReminders(habits: Habit[]): Promise<void> {
+export function syncHabitReminders(habits: Habit[], doneToday: ReadonlySet<string> = NO_TICKS): Promise<void> {
   return inOrder(async () => {
-    const wanted = new Map(
-      habits
-        .flatMap((habit) => {
-          const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(habit.remind_time ?? '');
-          if (!time || habit.archived_at) return [];
-          const istTime = { hour: Number(time[1]), minute: Number(time[2]) };
-          return [[`habit-${habit.id}` as string, { title: habit.name, istTime }] as const];
-        })
-        .slice(0, MAX_HABIT_REMINDERS),
+    const timed: HabitTime[] = habits
+      .flatMap((habit) => {
+        const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(habit.remind_time ?? '');
+        if (!time || habit.archived_at) return [];
+        return [{ id: habit.id, title: habit.name, hour: Number(time[1]), minute: Number(time[2]) }];
+      })
+      .slice(0, MAX_HABIT_REMINDERS);
+
+    const now = Date.now();
+    const skips = (habit: HabitTime) => doneToday.has(habit.id) && istInstant(habit, 0) > now;
+    const daily = new Map(timed.filter((habit) => !skips(habit)).map((habit) => [`habit-${habit.id}`, habit]));
+    const dated = new Map(
+      timed.filter(skips).flatMap((habit) =>
+        Array.from({ length: HABIT_DAYS_AHEAD }, (_, index) => {
+          const at = istInstant(habit, index + 1);
+          const identifier: string = `habit-${habit.id}@${todayIST(new Date(at))}`;
+          return [identifier, { title: habit.title, at }] as const;
+        }),
+      ),
     );
 
     const pending = await pendingOf('habit');
-    for (const { identifier } of pending) {
-      if (!wanted.has(identifier)) await cancel(identifier);
+    for (const { identifier, content } of pending) {
+      if (daily.has(identifier) || dated.has(identifier)) continue;
+      // One whose time has just passed, for a habit still open, is Android being late: left to arrive.
+      const [id, date] = identifier.slice('habit-'.length).split('@');
+      const late = now - Date.parse(String(content.data?.at));
+      if (date && late >= 0 && late < HOUR_MS && daily.has(`habit-${id}`) && !doneToday.has(id)) continue;
+      await cancel(identifier);
     }
 
-    if (wanted.size === 0 || !(await hasNotificationPermission())) return;
+    if (daily.size + dated.size === 0 || !(await hasNotificationPermission())) return;
     await ensureChannel();
-    for (const [id, { title, istTime }] of wanted) {
-      await putDaily(id, title, 'habit', istTime, pending);
+    for (const [id, { title, hour, minute }] of daily) {
+      await putDaily(id, title, 'habit', { hour, minute }, pending);
+    }
+    const byId = new Map(pending.map((request) => [request.identifier, request]));
+    for (const [identifier, { title, at }] of dated) {
+      if (armed.has(identifier) && isSame(byId.get(identifier), title, new Date(at).toISOString())) continue;
+      await putEntry('habit', { identifier, title, at, style: 'alarm' });
     }
   });
 }
