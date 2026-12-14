@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { ChipRow } from '@/components/ui/ChipRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
 import { IconButton } from '@/components/ui/IconButton';
@@ -128,11 +129,7 @@ export function NotesScreen() {
         />
       </View>
 
-      <ScrollView
-        horizontal
-        style={styles.folders}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.chips}>
+      <ChipRow testID="folder-chips" contentStyle={styles.chips}>
         <Chip
           testID="filter-all"
           label={`Sab notes · ${folderData.total}`}
@@ -148,7 +145,7 @@ export function NotesScreen() {
             onPress={() => setPicked(name)}
           />
         ))}
-      </ScrollView>
+      </ChipRow>
 
       <View style={styles.tools}>
         <Button
@@ -229,6 +226,9 @@ export function NotesScreen() {
 
       {list.data ? (
         <FlatList
+          testID="notes-list"
+          // Takes what is left below the chips, however long the list is.
+          style={styles.fill}
           data={list.data}
           keyExtractor={(note) => note.id}
           keyboardShouldPersistTaps="handled"
@@ -355,8 +355,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   top: { paddingHorizontal: space.xl, paddingTop: space.sm },
-  folders: { flexGrow: 0 },
-  chips: { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md },
+  chips: { paddingHorizontal: space.xl, paddingVertical: space.md },
   tools: {
     flexDirection: 'row',
     flexWrap: 'wrap',

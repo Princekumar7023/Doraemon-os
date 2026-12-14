@@ -1,8 +1,6 @@
 /** Where a note is saved: no folder, or one of the folders. */
-import { ScrollView, StyleSheet } from 'react-native';
-
 import { Chip } from '@/components/ui/Chip';
-import { space } from '@/theme/theme';
+import { ChipRow } from '@/components/ui/ChipRow';
 
 import { folderLabel } from './logic';
 
@@ -17,11 +15,7 @@ type Props = {
 
 export function FolderPicker({ folders, picked, onPick, prefix, disabled }: Props) {
   return (
-    <ScrollView
-      horizontal
-      style={styles.folders}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.chips}>
+    <ChipRow testID={`${prefix}-row`}>
       {folders.map((name) => (
         <Chip
           key={name}
@@ -33,11 +27,6 @@ export function FolderPicker({ folders, picked, onPick, prefix, disabled }: Prop
           disabled={disabled}
         />
       ))}
-    </ScrollView>
+    </ChipRow>
   );
 }
-
-const styles = StyleSheet.create({
-  folders: { flexGrow: 0 },
-  chips: { gap: space.sm },
-});
