@@ -1,5 +1,4 @@
 import DateTimePicker from '@expo/ui/community/datetime-picker';
-import { uuid } from 'expo';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -18,19 +17,18 @@ import type { Repeat, RemindStyle } from '@/lib/repeat';
 import { useToday } from '@/lib/useToday';
 import { space } from '@/theme/theme';
 
+import { FolderNameSheet } from './FolderNameSheet';
 import { FolderPicker } from './FolderPicker';
 import { isUnlocking, unlock, UNLOCK_PROBLEM, type Unlock } from './lock';
 import {
   cleanDraft,
-  DEFAULT_FOLDER,
-  FOLDER_MAX,
   noteProblem,
   TITLE_MAX,
   tooLongMessage,
   type Note,
 } from './logic';
 import { closeUnlessDirty, NoteSheet } from './NoteSheet';
-import { useCreateFolder, useSaveNote } from './queries';
+import { useSaveNote } from './queries';
 
 const DEFAULT_TIME = '09:00';
 
@@ -43,10 +41,10 @@ type Props = {
 export function NoteEditor({ note, folders, onClose }: Props) {
   const today = useToday();
   const save = useSaveNote();
-  const makeFolder = useCreateFolder();
   const [title, setTitle] = useState(note.title);
   const [body, setBody] = useState(note.body);
   const [folder, setFolder] = useState(note.folder);
+  const [namingFolder, setNamingFolder] = useState(false);
   const [locked, setLocked] = useState(note.locked ?? false);
   // As picked; an untouched reminder is saved exactly as it was.
   const [saved] = useState(() => {
@@ -97,10 +95,6 @@ export function NoteEditor({ note, folders, onClose }: Props) {
     if (!dirty) return onClose();
     saving.current = true;
     const clean = cleanDraft(draft, folders);
-    // A folder named here is kept even if the note later leaves it.
-    if (clean.folder !== DEFAULT_FOLDER && !folders.includes(clean.folder)) {
-      makeFolder.mutate({ id: uuid.v4(), name: clean.folder });
-    }
     // Only what changed beyond the words is sent, so the rest stays as the database has it.
     const extras = {
       ...(lockChanged && { locked }),
@@ -270,21 +264,24 @@ export function NoteEditor({ note, folders, onClose }: Props) {
             <View style={styles.fields}>
               <FolderPicker
                 prefix="pick-folder"
-                folders={folders}
+                // One just made may not be in the list yet.
+                folders={folders.includes(folder) ? folders : [...folders, folder]}
                 picked={folder}
                 onPick={setFolder}
                 disabled={save.isPending}
-              />
-              <Input
-                testID="note-folder"
-                accessibilityLabel="Folder"
-                value={folder === DEFAULT_FOLDER ? '' : folder}
-                onChangeText={setFolder}
-                editable={!save.isPending}
-                maxLength={FOLDER_MAX}
-                placeholder="Ya naye folder ka naam"
+                onNew={() => setNamingFolder(true)}
               />
             </View>
+          )}
+          {namingFolder && (
+            <FolderNameSheet
+              folders={folders}
+              onClose={() => setNamingFolder(false)}
+              onDone={(name) => {
+                setNamingFolder(false);
+                setFolder(name);
+              }}
+            />
           )}
 
           <Input

@@ -82,6 +82,19 @@ const menu = async (choice: string) => {
   await press('notes-menu');
   await press(choice);
 };
+/** Which folder chip is chosen in the editor. */
+const chosenFolder = () =>
+  screen
+    .getAllByTestId(/^pick-folder-(?!row|new)/)
+    .find((chip) => chip.props.accessibilityState.selected)
+    ?.props.testID.slice('pick-folder-'.length);
+/** Makes a folder from inside the editor. */
+const newFolder = async (name: string) => {
+  await press('pick-folder-new');
+  await type('folder-name', name);
+  await press('folder-save');
+  await waitFor(() => expect(screen.queryByTestId('folder-sheet')).toBeNull());
+};
 const editor = () => screen.queryByTestId('note-editor');
 const sheet = () => screen.queryByTestId('capture-sheet');
 
@@ -288,7 +301,8 @@ describe('editor', () => {
   it('moves a note into a new folder', async () => {
     await openNote();
     await type('note-title', '  Reading list ');
-    await type('note-folder', 'Books');
+    await newFolder('  Books ');
+    expect(chosenFolder()).toBe('Books');
     await type('note-body', 'Deep Work');
     await press('save-note');
 
@@ -302,9 +316,27 @@ describe('editor', () => {
 
   it('lets another folder be picked', async () => {
     await openNote({ id: 'a', title: 'a', folder: 'Work' });
-    expect(value('note-folder')).toBe('Work');
+    expect(chosenFolder()).toBe('Work');
     await press('pick-folder-Inbox');
-    expect(value('note-folder')).toBe('');
+    expect(chosenFolder()).toBe('Inbox');
+  });
+
+  it('makes no folder from typing, and refuses a name already taken', async () => {
+    mockTable.add({ id: 'w', title: 'w', folder: 'Work' });
+    await openNote();
+    expect(screen.queryByTestId('note-folder')).toBeNull();
+
+    await press('pick-folder-new');
+    await type('folder-name', ' work ');
+    expect(screen.getByText('Is naam ka folder pehle se hai.')).toBeOnTheScreen();
+    expect(screen.getByTestId('folder-save')).toBeDisabled();
+    await press('folder-cancel');
+    await answerAlert('Discard');
+
+    expect(editor()).toBeOnTheScreen();
+    expect(chosenFolder()).toBe('Inbox');
+    expect(mockTable.folders).toEqual([]);
+    expect(mockTable.writes()).toEqual([]);
   });
 
   it('does not save a note that has been emptied', async () => {
@@ -331,13 +363,13 @@ describe('editor', () => {
   it('keeps what was typed when saving fails, and saves it on the next try', async () => {
     await openNote();
     await type('note-title', 'T');
-    await type('note-folder', 'Work');
+    await newFolder('Work');
     await type('note-body', 'long thought');
     mockTable.error = { message: 'offline' };
     await press('save-note');
 
     await waitFor(() => expect(screen.getByTestId('note-error')).toBeOnTheScreen());
-    expect([value('note-title'), value('note-folder'), value('note-body')]).toEqual([
+    expect([value('note-title'), chosenFolder(), value('note-body')]).toEqual([
       'T',
       'Work',
       'long thought',
