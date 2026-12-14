@@ -4,12 +4,14 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 
 ## Routes (`app/app/`)
 
-- `_layout.tsx`: providers (query client, auth, fonts, theme), `ReminderSync`, `BudgetSync`,
-  `TrashSync`, `FocusSync`, `LaunchGate`, and the signed-in / signed-out guard.
+- `_layout.tsx`: the gesture root (swipes need it), providers (query client, auth, fonts, theme),
+  `ReminderSync`, `BudgetSync`, `TrashSync`, `FocusSync`, `LaunchGate`, and the signed-in /
+  signed-out guard.
 - `(auth)/sign-in.tsx`: email and password, no signup.
 - `(tabs)/`: `index` (Home), `tasks`, `money`, `assistant`, `more`.
 - `more/`: built: `notes`, `health`, `habits`, `focus`, `learn`, `settings`. Placeholders: `news`,
-  `mail`. Listed in `@/lib/more-screens.ts` (one entry per file).
+  `mail`. Listed in `@/lib/more-screens.ts` (one entry per file). `notes` hides the stack's header
+  and draws `ScreenHeader`.
 
 ## Feature folders (`src/features/`)
 
@@ -18,7 +20,7 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 - `daily`: `BriefingCard`, `LearnCard`, `LearnScreen`, `parts` (shimmer, could-not-load), `queries`,
   `cache` (`getOrCreateDaily` over `daily_cache`), `logic` (the AI's input, chip figures), `learn`,
   `validators`.
-- `tasks`: `TaskList` (search over title and notes, Recently Deleted button), `TaskForm` (notes,
+- `tasks`: `TaskList` (search over title and notes; "⋮" holds Recently Deleted), `TaskForm` (notes,
   repeat, style), both inside the Tasks tab; `queries` (`tickPatch`: a repeating task moves to its
   next date instead of being done), `logic`. Adding is the footer button; the "+" is quick capture.
 - `money`: `MoneyScreen`, `AddByText` (AI text to preview), `EntryEditor` (preview, hand add, edit)
@@ -31,12 +33,16 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 - `bills`: `BillsTab`, `BillForm`, `PayBill` (the preview), `logic` (dates, statuses, reminder
   times), `queries` (`usePayBill` calls `pay_bill`).
 - `budgets`: see Money below.
-- `notes`: `NotesScreen` (folders, sort remembered on the phone, search), `NoteEditor` (reminder,
-  lock), `NoteSheet`, `FolderPicker`, `FolderNameSheet`, `QuickCapture` (the "+" on Home and Notes),
-  `lock` (`expo-local-authentication`; app-level only, not encryption; a locked note's text is never
-  shown in lists, Home, search or notifications, and the AI is never given notes).
-- `trash`: `TrashScreen` (Recently Deleted for notes and tasks), `TrashSync` (on sign-in, removes
-  rows deleted over 30 days ago with `purge_deleted`).
+- `notes`: `NotesScreen` (header "⋮", search, one strip of folder chips with a "+", the sort as a
+  caption, cards), `NoteCard` (swipe left deletes with "Undo" for 5 s; a long press or a screen
+  reader action gives Lock/Unlock, Move to folder, Delete), `NoteMenus` (the sheets), `NoteEditor`
+  (reminder, lock, folder chips), `NoteSheet`, `FolderPicker`, `FolderNameSheet` (the only way a
+  folder is made), `QuickCapture` (the "+" on Home and Notes), `lock` (`expo-local-authentication`;
+  app-level only, not encryption; a locked note's text is never shown in lists, Home, search or
+  notifications, and the AI is never given notes). The sort is remembered on the phone.
+- `trash`: `TrashScreen` (Recently Deleted for notes and tasks; a row has restore and a "⋮" with
+  "Delete forever"), `TrashSync` (on sign-in, removes rows deleted over 30 days ago with
+  `purge_deleted`).
 - `habits`: `HabitsScreen`, `HabitDetail` (in place; back closes it), `HabitForm`, `logic` (streaks
   by IST day), `motivation` (the line bank and its picker), `useTicking` (tick, haptic, once-a-day
   burst), `Celebration`, `parts`, `icons` (the twelve), `queries`.
@@ -77,7 +83,8 @@ Paths are under `app/` unless they start with `supabase/`, `scripts/` or `docs/`
 `Fab`; `IconButton`; `Press` other tappables; `Input`; `Chip`; `Row` list line; `ToggleRow` switch
 line; `Tile` category block; `Panel` the same block with nothing to press; `Badge` a word on a line;
 `ProgressBar`; `BigNumber` counting total; `EmptyState`; `Banner` and
-`Toast`; `Skeleton`; `Enter`/`useEntering` list stagger; `Glow` gold glow; `Mascot` robot (renders
+`Toast` (may carry an action, such as "Undo"); `ChipRow` the one sideways strip; `ActionSheet` the
+"⋮" and long-press choices; `ScreenHeader` back, title and one control; `Skeleton`; `Enter`/`useEntering` list stagger; `Glow` gold glow; `Mascot` robot (renders
 nothing if the picture is missing); `TabBar`; `icons.ts` (Phosphor only); `launching.ts` context.
 `components/Placeholder.tsx` stands in for unbuilt screens.
 
@@ -193,7 +200,8 @@ reads the new columns. The installed app keeps working after the push.
 ## Tests
 
 - `__tests__/`: one or more files per feature. `motion.test.tsx` covers animated behaviour (motion is
-  off elsewhere). `test-utils/`: in-memory fakes `fake-{tasks,transactions,notes,habit}-table(s)`,
+  off elsewhere). `notes-layout.test.tsx` holds the flex rules of the Notes screen (Jest lays
+  nothing out) and draws the real swipe; other tests mock `ReanimatedSwipeable`. `test-utils/`: in-memory fakes `fake-{tasks,transactions,notes,habit}-table(s)`,
   `fake-{health,money}-tables`, `fake-daily-db`, `fake-assistant-db` (they enforce database constraints; a hard delete
   throws), `errors` (network and denied errors), `glows` (count glows), `png`.
 - `__mocks__/`: `expo-notifications`, `expo-secure-store`, `expo-local-authentication`, CSS. `jest.setup.js` mocks AsyncStorage,
@@ -208,6 +216,10 @@ reads the new columns. The installed app keeps working after the push.
 ## Known quirks
 
 - Full Jest run: use `--maxWorkers=4`; several screen tests also set a 30 s timeout.
+- A `ScrollView` shrinks by default: a sideways strip above a list is cut in half. Use `ChipRow`
+  (a test refuses any other `horizontal`).
+- The real swipeable under Jest needs `GestureHandlerRootView` and listeners patched onto
+  Reanimated's mock shared values (see `notes-layout.test.tsx`).
 - Development builds and Expo Go draw a floating gear: the Assistant header leaves room for it.
 - `npm run lint` is declared but ESLint is not installed or configured.
 - `@react-native-google-signin/google-signin` is installed, not yet imported.

@@ -99,6 +99,9 @@ with the phone's font size turned up.
 |                        | a screen reader must be able to stop on                             |
 | `Row`                  | a list line with a thin divider                                     |
 | `Input`, `Chip`        | fields and choices; a chosen chip is solid cream                    |
+| `ChipRow`              | one line of chips that scrolls sideways; never another strip        |
+| `ActionSheet`          | the extra actions behind a "⋮", a long press or a sort caption      |
+| `ScreenHeader`         | back, title and "⋮", where the screen draws its own header          |
 | `EmptyState`           | empty and could-not-load states, with an optional mascot and action |
 | `Banner`, `Toast`      | errors, warnings, offline; a short success word                     |
 | `ToggleRow`            | a setting that is on or off; the whole line is the switch           |
@@ -110,6 +113,9 @@ with the phone's font size turned up.
 | `Mascot`               | the robot                                                           |
 
 Use spacing and thin dividers before reaching for a container. Most content needs no card.
+
+A screen shows its main button and at most a "⋮" for the rest. Don't line quiet buttons up over a
+list: they wrap, crowd and compete.
 
 Icons are Phosphor only, imported one at a time in `ui/icons.ts`.
 
@@ -190,9 +196,16 @@ Most tests run with motion off, so anything animated also needs a case in
 
 ## Notes, tasks and Recently Deleted
 
-- Folders are chips with their counts, "Sab notes" first. A locked note shows its title and a lock,
-  never its text.
-- Recently Deleted (notes and tasks) is a full-screen sheet with "Wapas lao" and "Delete forever".
+- Header: back, "Notes", "⋮" (new folder, sort, Recently Deleted with a count, and the chosen
+  folder's rename and delete). Then search, one strip of folder chips with their counts ("Sab
+  notes" first, a "+" chip last) and the current sort as a small caption.
+- Notes are cards with a thin yellow edge: title, two lines of preview, then folder tag, date and a
+  bell. A locked note shows its title and a lock only, never its text.
+- Swipe left deletes, with "Note delete hua" and "Undo" for 5 seconds. A long press and the screen
+  reader's actions give Delete too, so the swipe is never the only way. No bin on a card.
+- A folder is made only from a "Naya folder" control, never from typed text.
+- Recently Deleted (notes and tasks) is a full-screen sheet; a row has restore and a "⋮" with
+  "Delete forever".
 
 ## Money
 
