@@ -130,6 +130,8 @@ export const CONTRAST_PAIRS: Pair[] = [
   ...pairs({ base: color.base }, { 'blue check': color.blue }, MIN.edge),
   // The tab face's dark backing on the gold pill.
   ...pairs({ 'tab face backing': color.onGold }, { gold: color.gold }, MIN.edge),
+  // Settings' cards hold outlined buttons, inputs and switches.
+  ...pairs({ edge: color.edge }, { 'news card': tint.news.fill }, MIN.edge),
   // Control edges, the filled shapes of the buttons, pill and chips, and the proposal's outline.
   // The focus outline is gold too.
   ...pairs(

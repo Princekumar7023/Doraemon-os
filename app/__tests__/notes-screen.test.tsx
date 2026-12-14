@@ -662,10 +662,11 @@ describe('locked notes', () => {
     expect(__auth.prompts).toEqual(['Note lock karo']);
   });
 
-  it('never draws the text on Home', async () => {
+  it('shows nothing of it on Home, which lists no notes', async () => {
     mockTable.add(secret);
     await render(HomeTab);
-    await waitFor(() => expect(screen.getByText('Bank')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByTestId('quick-note')).toBeOnTheScreen());
+    expect(screen.queryByText('Bank')).toBeNull();
     expect(screen.queryByText(/4321/)).toBeNull();
   });
 });

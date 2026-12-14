@@ -26,7 +26,7 @@ import { TrashScreen } from '@/features/trash/TrashScreen';
 import { failureKind, failureText } from '@/lib/errors';
 import { useToday } from '@/lib/useToday';
 import { REPEAT_LABELS } from '@/lib/repeat';
-import { color, radius, size, space, stroke } from '@/theme/theme';
+import { color, radius, semantic, size, space, stroke } from '@/theme/theme';
 
 import { formatDue, matchesTask, PRIORITY_LABELS, type Task, type TaskFilter } from './logic';
 import { tickPatch, useDeleteTask, usePutBackTask, useTasks, useToggleTask } from './queries';
@@ -247,6 +247,7 @@ function TaskRow({ task, today, onToggle, onEdit, onDelete }: RowProps) {
 
   return (
     <Row
+      tone="tasks"
       testID={`toggle-${task.id}`}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done }}
@@ -304,11 +305,11 @@ const styles = StyleSheet.create({
     height: size.checkbox,
     borderRadius: radius.pill,
     borderWidth: stroke.mark,
-    borderColor: color.blue,
+    borderColor: semantic.tasks,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checked: { backgroundColor: color.blue },
+  checked: { backgroundColor: semantic.tasks },
   struck: { textDecorationLine: 'line-through' },
   actions: { flexDirection: 'row' },
 });

@@ -7,6 +7,7 @@ import { useWindowDimensions, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BigNumber } from '@/components/ui/BigNumber';
 import { WarningCircleIcon } from '@/components/ui/icons';
+import { TintedCard } from '@/components/ui/TintedCard';
 import {
   daysLeft,
   monthLabel,
@@ -18,7 +19,7 @@ import {
 import { Ring } from '@/features/home/charts';
 import { ringShare } from '@/features/home/logic';
 import { useAmounts } from '@/lib/privacy';
-import { color, maxFontScale, size, space } from '@/theme/theme';
+import { color, maxFontScale, size, space, stroke } from '@/theme/theme';
 
 type Props = {
   month: string;
@@ -43,7 +44,8 @@ export function SpendSummary({ month, today, spent, income, limit, budgetKnown }
   const { width, fontScale } = useWindowDimensions();
   // The ring grows with the phone's font size, up to a point, and never past the screen.
   const scale = Math.min(maxFontScale.chart, Math.max(1, fontScale));
-  const diameter = Math.min(size.spendRing.diameter * scale, width - 2 * space.xl);
+  // The card keeps a margin and a padding of its own on each side.
+  const diameter = Math.min(size.spendRing.diameter * scale, width - 4 * space.lg - 2 * stroke.divider);
 
   const whole = (amount: number) => Math.round(amount);
   const show = (amount: number | undefined) => (amount === undefined ? '₹—' : money.show(whole(amount)));
@@ -66,7 +68,7 @@ export function SpendSummary({ month, today, spent, income, limit, budgetKnown }
   const excess = over ? `Budget se ${money.show(whole(spent - limit))} over` : null;
 
   return (
-    <View style={styles.box}>
+    <TintedCard tone="money" containerStyle={styles.card} style={styles.box}>
       <Ring
         testID="spend-ring"
         share={ringShare(spent, limit)}
@@ -121,7 +123,7 @@ export function SpendSummary({ month, today, spent, income, limit, budgetKnown }
           Purana mahina bhi aaj ke budget se naapa gaya hai.
         </AppText>
       )}
-    </View>
+    </TintedCard>
   );
 }
 
@@ -141,7 +143,8 @@ function Figure({ testID, name, value, spoken }: FigureProps) {
 }
 
 const styles = StyleSheet.create({
-  box: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingTop: space.sm },
+  card: { marginHorizontal: space.lg },
+  box: { alignItems: 'center', gap: space.md },
   figure: { alignSelf: 'stretch', alignItems: 'center' },
   centre: { textAlign: 'center' },
   shrink: { flexShrink: 1 },

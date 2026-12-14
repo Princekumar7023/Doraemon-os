@@ -609,6 +609,16 @@ Assistant call: `callAi('assistant', { messages (last 10), context, today }, raw
 - [ ] **Step 3: Build** `eas build -p android --profile preview` and install.
 - [ ] **Step 4: Commit and tag** `git commit -am "chore: V1 hardening" && git tag v1.0`
 
+## V1.1: Health 2.0 and visual pass (2026-12-15)
+
+- [x] Stage 1: semantic colour tokens, tinted cards, shared pieces, four SVG scenes.
+- [x] Stage 2: health profile, targets, macros, weight, workouts, weekly report, pgTAP.
+- [x] Stage 3: Home rebuilt (week strip, scene briefing, stat cards, chips, quick actions).
+- [x] Stage 4: news categories, thumbnails, BBC World, bookmarks; Learn topics and quick bites.
+- [x] Stage 5: ticked habit does not ring; ImageBackground warning; test timeouts and open handle;
+  Tasks, Money, Notes and Settings restyled; versionCode 5.
+- [ ] Prince: `db push --remote`, then `functions deploy ai`, new APK, phone check.
+
 ## V1 done when
 
 All tests pass; APK 2 runs on Prince's phone with all 16 features; the Opus review of Tasks 2, 4, 9 and 17 has no open security issue; Prince has used it for a day.

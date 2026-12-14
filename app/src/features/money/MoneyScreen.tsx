@@ -12,6 +12,7 @@ import { Enter, useEntering } from '@/components/ui/Enter';
 import { EyeIcon, EyeSlashIcon, TargetIcon } from '@/components/ui/icons';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { TintedCard } from '@/components/ui/TintedCard';
 import { AccountForm } from '@/features/accounts/AccountForm';
 import type { Account } from '@/features/accounts/logic';
 import { AccountsTab } from '@/features/accounts/AccountsTab';
@@ -27,7 +28,7 @@ import { formatDay } from '@/features/tasks/logic';
 import { failureKind, failureText } from '@/lib/errors';
 import { setHideAmounts, useAmounts } from '@/lib/privacy';
 import { useToday } from '@/lib/useToday';
-import { color, space, stroke } from '@/theme/theme';
+import { color, space } from '@/theme/theme';
 
 import { AddByText } from './AddByText';
 import { CategoriesTab } from './CategoriesTab';
@@ -224,22 +225,17 @@ export function MoneyScreen() {
 
       {/* Kept mounted on the other tabs, so an answer on its way from the AI is not lost. */}
       <View style={tab !== 'transactions' && styles.away}>
-        {month === current && (
-          <View testID="total-today" style={styles.hero}>
-            <AppText variant="label" tone="text2">
-              Aaj ka kharch
-            </AppText>
-            <BigNumber
-              value={day?.expense}
-              format={money.show}
-              say={money.say}
-              tone="pink"
-            />
-          </View>
-        )}
-        <View style={styles.month}>
+        <TintedCard tone="money" containerStyle={styles.figures}>
+          {month === current && (
+            <View testID="total-today">
+              <AppText variant="label" tone="text2">
+                Aaj ka kharch
+              </AppText>
+              <BigNumber value={day?.expense} format={money.show} say={money.say} tone="pink" />
+            </View>
+          )}
           <Total testID="total-net" label="Bacha (kamai − kharch)" value={sums?.net} />
-        </View>
+        </TintedCard>
 
         <AddByText
           text={text}
@@ -395,15 +391,12 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, padding: space.md },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl },
   budgetError: { paddingTop: space.sm, gap: space.sm, alignItems: 'center' },
-  hero: { paddingHorizontal: space.xl, paddingTop: space.md },
-  month: { paddingHorizontal: space.xl, paddingBottom: space.md },
+  figures: { marginHorizontal: space.lg, marginVertical: space.md },
   total: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
     paddingVertical: space.xs,
-    borderBottomWidth: stroke.divider,
-    borderBottomColor: color.border,
   },
   dayHeader: {
     flexDirection: 'row',

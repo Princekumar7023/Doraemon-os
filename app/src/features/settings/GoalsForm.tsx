@@ -107,20 +107,16 @@ export function GoalsForm({ userId }: { userId: string }) {
         maxLength={6}
       />
       {!valid && (
-        <View style={styles.banner}>
-          <Banner>{`Goal 1 se ${MAX_GOAL} ke beech likho.`}</Banner>
-        </View>
+        <Banner flush>{`Goal 1 se ${MAX_GOAL} ke beech likho.`}</Banner>
       )}
       {save.isError && (
-        <View style={styles.banner}>
-          <Banner testID="goal-error">
-            {failureText(
-              save.error,
-              'Goal save nahi hua.',
-              'Goal save nahi hua. Internet check karke Save dabao.',
-            )}
-          </Banner>
-        </View>
+        <Banner testID="goal-error" flush>
+          {failureText(
+            save.error,
+            'Goal save nahi hua.',
+            'Goal save nahi hua. Internet check karke Save dabao.',
+          )}
+        </Banner>
       )}
       <Button
         testID="goal-save"
@@ -136,6 +132,4 @@ export function GoalsForm({ userId }: { userId: string }) {
 
 const styles = StyleSheet.create({
   form: { gap: space.sm },
-  // Banner brings its own side margin, for lists; here the page already has one.
-  banner: { marginHorizontal: -space.xl },
 });

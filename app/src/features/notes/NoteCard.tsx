@@ -9,7 +9,7 @@ import { BellIcon, LockSimpleIcon, TrashIcon } from '@/components/ui/icons';
 import { Press, tick } from '@/components/ui/Press';
 import { formatDue } from '@/features/tasks/logic';
 import { REPEAT_LABELS } from '@/lib/repeat';
-import { color, radius, size, space, stroke } from '@/theme/theme';
+import { color, radius, semantic, size, space, stroke, tint } from '@/theme/theme';
 
 import { cut, DEFAULT_FOLDER, formatUpdated, nextReminder, noteName, shortName, type Note } from './logic';
 
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
     paddingLeft: space.xl,
     borderRadius: radius.card,
     borderWidth: stroke.divider,
-    borderColor: color.border,
-    backgroundColor: color.surface,
+    borderColor: tint.notes.border,
+    backgroundColor: tint.notes.fill,
   },
   edge: {
     position: 'absolute',
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     bottom: space.lg,
     width: size.cardEdge,
     borderRadius: radius.pill,
-    backgroundColor: color.yellow,
+    backgroundColor: semantic.notes,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   shrink: { flexShrink: 1 },

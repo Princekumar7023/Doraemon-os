@@ -11,6 +11,10 @@ import { createFakeSuggestionsTable } from '../test-utils/fake-suggestions-table
 
 jest.setTimeout(30_000);
 
+// Cleared after each test: a cache timer left running keeps the Jest worker alive.
+let client: QueryClient | null = null;
+afterEach(() => client?.clear());
+
 const mockDb = createFakeSuggestionsTable();
 jest.mock('@/lib/supabase', () => ({ supabase: { from: (name: string) => mockDb.from(name) } }));
 const mockCallAi = jest.fn();
@@ -94,7 +98,9 @@ describe('cardForShare', () => {
 
 describe('ShareSync', () => {
   async function show() {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+    });
     await render(
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
         <QueryClientProvider client={client}>

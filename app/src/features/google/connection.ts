@@ -91,10 +91,13 @@ export async function restoreGoogle(): Promise<GoogleState> {
       return googleState();
     }
     // A restore that never answers must not hold up the briefing, which waits for it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const result = await Promise.race([
       library.GoogleSignin.signInSilently(),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('restore timed out')), RESTORE_MS)),
-    ]);
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('restore timed out')), RESTORE_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
     if (result.type !== 'success') set({ status: 'expired', email: null });
     else if (!hasScopes(result.data.scopes)) set({ status: 'expired', email: result.data.user.email });
     else set({ status: 'connected', email: result.data.user.email });

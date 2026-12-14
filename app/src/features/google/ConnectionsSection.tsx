@@ -6,6 +6,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { GoogleLogoIcon } from '@/components/ui/icons';
+import { TintedCard } from '@/components/ui/TintedCard';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { color, size, space } from '@/theme/theme';
 
@@ -49,7 +50,7 @@ export function ConnectionsSection() {
   const message = result ? RESULT_TEXT[result] : undefined;
 
   return (
-    <View style={styles.section}>
+    <TintedCard tone="news">
       <AppText variant="heading" accessibilityRole="header">
         Connections
       </AppText>
@@ -121,12 +122,11 @@ export function ConnectionsSection() {
         kabhi nahi. Calendar ke aaj aur kal ke event titles briefing ke liye. Google ka token sirf
         phone ki memory mein rehta hai.
       </AppText>
-    </View>
+    </TintedCard>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: space.xxl, gap: space.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
   flex: { flex: 1 },
 });

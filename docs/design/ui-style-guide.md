@@ -57,8 +57,8 @@ Category colour says what something is about. It is not a second accent: buttons
 selection stay gold or cream. Big numbers take their category colour. Small text on a tile stays
 `text` or `text2`.
 
-Home's greeting follows the hour in India (`dayPartIST()`): subah 5-11, dopahar 11-16, shaam
-16-19, raat 19-5. The briefing card's icon tile takes its tint from `dayTint`.
+Home's greeting and the briefing's scene follow the hour in India (`dayPartIST()`): subah 5-11,
+dopahar 11-16, shaam 16-19, raat 19-5.
 
 ### What each colour is for, and tinted cards
 
@@ -78,7 +78,8 @@ A category card is **tinted, never a bright fill**: `tint[tone]` is the surface 
 colour, and a 1px edge with 25% of it (`TintedCard`, `StatCard`, a `Chip` with a `tone`; `Tile` and
 `Panel` use `tileTint`, the same mix). On a tint, words are `text` or `text2`, the icon and a figure
 may take the colour (4.5:1 or better, tested), and the faint edge is decoration: what a card is must
-come from its icon and words. A control with its own outline (a ghost button) stays off tints.
+come from its icon and words. A control with its own outline (a ghost button) stays off tints,
+except the `news` tint, where `edge` still reaches 3:1 (Settings).
 
 The solid dark `tile` colours remain for the small icon squares only.
 
@@ -202,32 +203,46 @@ Most tests run with motion off, so anything animated also needs a case in
 
 ## Home
 
-- Greeting and date, the briefing card, five tiles: today's tasks (blue), habits (purple), spending
-  (pink), water and calories (green), notes (yellow); then the learning card. The "+" is quick capture, and the
-  only glow.
-- Briefing (`features/daily/BriefingCard.tsx`): the day part and its icon in a tinted tile, a
-  refresh icon (one turn, a light haptic), the sentences fading in one after another, a gold nudge
-  with an arrow, and three chips with small rings (tasks, today's spending, water) that open their
-  screens. Chips wrap at large fonts. Money in the sentences is masked when amounts are hidden.
-- Learning card (`LearnCard.tsx`): "Din ka card", a teal picture, a topic chip, the title in Rozha
-  One, 2 to 3 lines, and a quiet "Aur ek": the old card leaves to the left, the new one comes in
-  from the right.
-- Each card loads, fails and retries on its own. The category tiles' loading is a still shape; the
-  briefing and learning cards, which wait for the AI, shimmer (bars brightening in turn: the only
-  thing that loops on Home, and still under reduce motion). A failed card is on `surface` with a
-  retry; a failed reload keeps the figures and says they are old.
-- One robot: on the briefing when it cannot load; else on the habits tile while there is no habit;
-  else on the Today card when nothing is left to do.
-- Habits tile: the best current streak, today's ring, one motivation line, a tickable chip per habit
-  (solid purple with a check once done) and a quiet "Focus timer" button.
-- Suggestions tile (slate): the count, counted up once, and the newest title. Then, after notes,
-  "Aaj ki khabar": five one-line items, each with its source as a chip and opening the story; a
-  refresh icon; shimmer while loading; the robot when it cannot load if the briefing does not have it.
-- Overdue is the word "Overdue" with an icon. Today's bar is brighter and labelled "Aaj".
-- Rings (`features/home/charts.tsx`): the figure in the middle, the name under it, full at 100% or
-  more. They grow with the font size up to 1.4 and wrap to one above the other.
-- Motion: tiles fade and rise, done within 300 ms (`features/home/TileEnter.tsx`); numbers count,
-  rings and bars fill, once. Under the splash a tile only rises. Reduce motion: all of it in place.
+In this order, with `space.lg` around and between: greeting and date with search and bell; the week
+strip; the briefing card; three `StatCard`s; four chips; "Aaj ke kaam"; the next bill's chip; "Aaj
+ki khabar"; "Din ka card"; the quick actions. The "+" is quick capture, and the only glow.
+
+- Week strip: Monday to Sunday. A tapped day's tasks show in the tasks card under "Kal ke kaam",
+  "Friday ke kaam" and so on. A dot means work is open that day.
+- Briefing (`features/daily/BriefingCard.tsx`): the scene of India's time of day with the day part
+  and a refresh icon on its scrim, the sentences as a checklist fading in one after another, and a
+  gold nudge with an arrow. Money in the sentences is masked when amounts are hidden.
+- Figures: "Kaam baaki", "Aaj ka kharcha" against the month budget, "Pani" against the goal, each with
+  a mini bar. Chips: Habits, Health (kcal today against the target), Learn, Suggestions with a count.
+- Tasks card: the first three, ticked in place, "+N aur", and "+" for a new one.
+- Quick actions: Focus Timer, Add Task, Add Expense, Log Water, Add Note.
+- News on Home shows three stories and "Sab khabar".
+- Each part loads, fails and retries on its own; loading is a still shape, the AI's cards shimmer. A
+  failed reload keeps the figures and says they are old.
+- One robot: on the briefing when it cannot load, else on the tasks card when nothing is left.
+- Motion: parts fade and rise, done within 300 ms (`features/home/TileEnter.tsx`); numbers count and
+  bars fill once. Reduce motion: all of it in place.
+
+## Health
+
+- The hub: six tiles (Calories, Nutrition, Paani, Workout, Weight, Reports), "Your Plan" (kcal,
+  protein, carbs, fat and a BMI chip; a tap edits the profile), three quick actions, a Monday to
+  Sunday row (a day is ticked when any food was logged) and one Hinglish suggestion from rules.
+- Calories: a ring (eaten, left, goal), Today, Week and Month, the log, Estimate and Khud likho.
+- Nutrition: a donut and three bars. Protein green, carbs amber, fat blue; every one is also named
+  with its grams and percent. An entry without macros shows a dash and is left out, and the screen
+  says so. No figure is ever made up.
+- Every screen that advises says "Ye andaaza hai, doctor ya dietitian ki salah nahi." Under 18 there
+  is BMI and maintenance only.
+
+## News and Learn
+
+- News: chips for Aaj ki khabar, India, Tech, Business, World and Saved. A story is a picture (or its
+  category's tinted icon tile), category, headline up to three lines, source pill, how long ago and a
+  bookmark. Pictures never hold up the list.
+- Learn: a line under the header, "Din ka card", five tinted topic tiles (a tap opens that topic's
+  card of the day under them), then "Quick bites": Recent and Saved. Card art is drawn per topic
+  (`daily/TopicArt.tsx`), never a photo.
 
 ## Habits and Focus
 
@@ -245,7 +260,9 @@ Most tests run with motion off, so anything animated also needs a case in
 - Header: back, "Notes", "⋮" (new folder, sort, Recently Deleted with a count, and the chosen
   folder's rename and delete). Then search, one strip of folder chips with their counts ("Sab
   notes" first, a "+" chip last) and the current sort as a small caption.
-- Notes are cards with a thin yellow edge: title, two lines of preview, then folder tag, date and a
+- Task rows are cards tinted `tasks`; the list has no dividers then.
+- Settings is one tinted (`news`) card per section; Money's figures sit on `money` cards.
+- Notes are cards tinted `notes` with a thin yellow edge: title, two lines of preview, then folder tag, date and a
   bell. A locked note shows its title and a lock only, never its text.
 - Swipe left deletes, with "Note delete hua" and "Undo" for 5 seconds. A long press and the screen
   reader's actions give Delete too, so the swipe is never the only way. No bin on a card.

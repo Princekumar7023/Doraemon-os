@@ -8,6 +8,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { TintedCard } from '@/components/ui/TintedCard';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { ConnectionsSection } from '@/features/google/ConnectionsSection';
 import { GoalsForm } from '@/features/settings/GoalsForm';
@@ -34,10 +35,18 @@ export function SettingsScreen() {
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: space.xl + insets.bottom }]}
           keyboardShouldPersistTaps="handled">
-          {userId && <GoalsForm userId={userId} />}
-          {userId && <Reminders userId={userId} />}
+          {userId && (
+            <TintedCard tone="news">
+              <GoalsForm userId={userId} />
+            </TintedCard>
+          )}
+          {userId && (
+            <TintedCard tone="news">
+              <Reminders userId={userId} />
+            </TintedCard>
+          )}
           <ConnectionsSection />
-          <View style={styles.section}>
+          <TintedCard tone="news">
             <AppText variant="heading" accessibilityRole="header">
               Locked notes
             </AppText>
@@ -46,12 +55,12 @@ export function SettingsScreen() {
               dikhta hai; uska text Home, search, reminder ya AI ko nahi jaata. Yeh encryption nahi
               hai.
             </AppText>
-          </View>
-          <View style={styles.account}>
+          </TintedCard>
+          <TintedCard tone="news">
             <AppText variant="caption" tone="text2">
               Signed in as
             </AppText>
-            <AppText variant="strong" style={styles.email}>
+            <AppText variant="strong">
               {session?.user?.email}
             </AppText>
             <Button
@@ -64,7 +73,7 @@ export function SettingsScreen() {
                 signOut();
               }}
             />
-          </View>
+          </TintedCard>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -263,9 +272,7 @@ function TestReminder() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  body: { padding: space.xl },
-  section: { marginTop: space.xxl, gap: space.sm },
+  body: { padding: space.xl, gap: space.lg },
+  section: { gap: space.sm },
   off: { gap: space.sm },
-  account: { marginTop: space.xxl },
-  email: { marginBottom: space.xxl },
 });

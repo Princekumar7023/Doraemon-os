@@ -14,10 +14,15 @@ let mockNative: unknown = null;
 jest.mock('@/features/google/native', () => ({ googleLibrary: () => mockNative, resetGoogleLibrary: () => {} }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
+let client: QueryClient | null = null;
+
 async function show(node: React.ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Cleared after each test: a cache timer left running keeps the Jest worker alive.
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
+
+afterEach(() => client?.clear());
 
 beforeEach(async () => {
   mockNative = null;
