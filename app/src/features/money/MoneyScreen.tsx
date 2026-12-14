@@ -8,11 +8,13 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Enter, useEntering } from '@/components/ui/Enter';
-import { IconButton } from '@/components/ui/IconButton';
-import { EyeIcon, EyeSlashIcon, TargetIcon, TrashIcon } from '@/components/ui/icons';
-import { Row } from '@/components/ui/Row';
+import { EyeIcon, EyeSlashIcon, TargetIcon } from '@/components/ui/icons';
 import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { AccountForm } from '@/features/accounts/AccountForm';
+import type { Account } from '@/features/accounts/logic';
+import { AccountsTab } from '@/features/accounts/AccountsTab';
+import { useAccounts } from '@/features/accounts/queries';
 import { BudgetsScreen } from '@/features/budgets/BudgetsScreen';
 import { monthOf, OVERALL } from '@/features/budgets/logic';
 import { limitOf, useBudgets } from '@/features/budgets/queries';
@@ -32,10 +34,13 @@ import {
   type Draft,
   type EntrySource,
 } from './EntryEditor';
+import { EntryRow } from './EntryRow';
 import { groupByDay, monthTotals, totals, type Transaction } from './logic';
 import { MonthSwitcher } from './MonthSwitcher';
 import { useDeleteTransaction, useTransactions } from './queries';
 import { SpendSummary } from './SpendSummary';
+import { TagFilter } from './TagFilter';
+import { withTag } from './tags';
 import { TrendsTab } from './TrendsTab';
 
 type Editing = { drafts: Draft[]; source: EntrySource; skipped: number };
@@ -44,6 +49,7 @@ const TABS = [
   { key: 'transactions', label: 'Transactions' },
   { key: 'categories', label: 'Categories' },
   { key: 'trends', label: 'Trends' },
+  { key: 'accounts', label: 'Accounts' },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 
@@ -54,6 +60,8 @@ export function MoneyScreen() {
   const list = useTransactions();
   const remove = useDeleteTransaction();
   const budgets = useBudgets();
+  // Read now, so that the add form and the Accounts tab have them when they open.
+  useAccounts();
   const money = useAmounts();
   const entering = useEntering(list.data !== undefined);
   const [tab, setTab] = useState<Tab>('transactions');
@@ -61,6 +69,10 @@ export function MoneyScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   const closePlanning = useCallback(() => setPlanning(false), []);
+  const [tagPicked, setTag] = useState<string | null>(null);
+  // Set while an account is being added (null) or changed.
+  const [account, setAccount] = useState<{ account: Account | null } | null>(null);
+  const closeAccount = useCallback(() => setAccount(null), []);
 
   const close = useCallback(() => setEditing(null), []);
   const saved = () => {
@@ -82,6 +94,7 @@ export function MoneyScreen() {
   }
 
   if (planning) return <BudgetsScreen onClose={closePlanning} />;
+  if (account) return <AccountForm account={account.account} onClose={closeAccount} />;
 
   const rows = list.data;
   const current = monthOf(today);
@@ -89,6 +102,11 @@ export function MoneyScreen() {
   const sums = rows && monthTotals(rows, month);
   const day = rows && totals(rows.filter((row) => row.occurred_on === today));
   const monthRows = rows?.filter((row) => monthOf(row.occurred_on) === month);
+  // A tag whose last entry has gone no longer narrows anything.
+  const tag = tagPicked && rows?.some((row) => row.tags?.includes(tagPicked)) ? tagPicked : null;
+  const listed = tag && monthRows ? withTag(monthRows, tag) : monthRows;
+  // These tabs follow the chosen month; the others are about now.
+  const monthly = tab !== 'accounts';
   // The ring arrives once both have answered, so it fills with its real figures.
   const settling = (!rows && !list.isError) || (!budgets.data && !budgets.isError);
 
@@ -111,12 +129,14 @@ export function MoneyScreen() {
   // Scrolls with the list, so large font sizes and the keyboard never squeeze the entries out.
   const header = (
     <View>
-      <MonthSwitcher
-        month={month}
-        today={today}
-        onChange={(next) => setPicked(next >= current ? null : next)}
-      />
-      {settling ? (
+      {monthly && (
+        <MonthSwitcher
+          month={month}
+          today={today}
+          onChange={(next) => setPicked(next >= current ? null : next)}
+        />
+      )}
+      {!monthly ? null : settling ? (
         <Skeleton testID="summary-loading" />
       ) : (
         <SpendSummary
@@ -197,7 +217,19 @@ export function MoneyScreen() {
         />
       </View>
 
-      {tab !== 'transactions' && !rows && (list.isError ? loadFailed : <Skeleton testID="money-loading" />)}
+      {tab === 'transactions' && rows && monthRows && (
+        <TagFilter rows={rows} monthRows={monthRows} tag={tag} onChange={setTag} />
+      )}
+
+      {monthly && tab !== 'transactions' && !rows && (list.isError ? loadFailed : <Skeleton testID="money-loading" />)}
+      {tab === 'accounts' && (
+        <AccountsTab
+          rows={rows}
+          rowsFailed={list.isError}
+          onRetryRows={() => void list.refetch()}
+          onEdit={(picked) => setAccount({ account: picked })}
+        />
+      )}
       {tab === 'categories' && rows && <CategoriesTab rows={rows} month={month} budgets={budgets.data} />}
       {tab === 'trends' && rows && <TrendsTab rows={rows} month={month} today={today} />}
 
@@ -217,7 +249,7 @@ export function MoneyScreen() {
   return (
     <Screen title="Kharcha">
       <SectionList
-        sections={tab === 'transactions' && monthRows ? groupByDay(monthRows) : []}
+        sections={tab === 'transactions' && listed ? groupByDay(listed) : []}
         keyExtractor={(row) => row.id}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
@@ -298,37 +330,6 @@ function DayTotals({ expense, income }: { expense: number; income: number }) {
     <AppText variant="caption" tone="text2" accessibilityLabel={money.spoken(shown)}>
       {shown}
     </AppText>
-  );
-}
-
-type EntryRowProps = { row: Transaction; onEdit: () => void; onDelete: () => void };
-
-function EntryRow({ row, onEdit, onDelete }: EntryRowProps) {
-  const money = useAmounts();
-  const income = row.kind === 'income';
-  const amount = `${income ? '+' : '-'}${money.show(row.amount)}`;
-  return (
-    <Row
-      testID={`edit-${row.id}`}
-      onPress={onEdit}
-      trailing={
-        <IconButton
-          testID={`delete-${row.id}`}
-          icon={TrashIcon}
-          label={`Delete ${row.note || row.category}`}
-          onPress={onDelete}
-        />
-      }>
-      <View style={styles.fill}>
-        <AppText variant="strong">{row.note || row.category}</AppText>
-        <AppText variant="caption" tone="text2">
-          {row.category}
-        </AppText>
-      </View>
-      <AppText variant="amount" tone={income ? 'green' : 'pink'} accessibilityLabel={money.spoken(amount)}>
-        {amount}
-      </AppText>
-    </Row>
   );
 }
 

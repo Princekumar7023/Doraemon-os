@@ -2,6 +2,7 @@
 import { sumToday, type Goals, type MealLog, type WaterLog } from '@/features/health/logic';
 import { dailySpend, homeTasks, lastDays } from '@/features/home/logic';
 import { totals, type Transaction } from '@/features/money/logic';
+import { partsOf } from '@/features/money/split';
 import { cut } from '@/features/notes/logic';
 import type { Task } from '@/features/tasks/logic';
 import type { DayPart } from '@/theme/dayPart';
@@ -37,7 +38,7 @@ function topCategory(rows: Transaction[]): string | undefined {
   const spent = new Map<string, number>();
   for (const row of rows) {
     if (row.kind !== 'expense') continue;
-    spent.set(row.category, (spent.get(row.category) ?? 0) + Number(row.amount));
+    for (const part of partsOf(row)) spent.set(part.category, (spent.get(part.category) ?? 0) + part.amount);
   }
   return [...spent].sort((a, b) => b[1] - a[1])[0]?.[0];
 }

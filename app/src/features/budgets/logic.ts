@@ -4,6 +4,7 @@
  * India's (`occurred_on`, `useToday()`), so no time zone is involved here.
  */
 import { totals, type Transaction } from '@/features/money/logic';
+import { partsOf } from '@/features/money/split';
 import { CATEGORIES } from '@/lib/categories';
 
 /** The budget for the whole month, stored beside the category budgets. */
@@ -12,7 +13,7 @@ export const BUDGET_CATEGORIES: readonly string[] = [OVERALL, ...CATEGORIES.expe
 export const TREND_MONTHS = 6;
 
 export type Budget = { category: string; monthly_limit: number };
-type Spend = Pick<Transaction, 'kind' | 'amount' | 'category' | 'occurred_on'>;
+type Spend = Pick<Transaction, 'kind' | 'amount' | 'category' | 'occurred_on' | 'splits'>;
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -84,7 +85,9 @@ export type CategorySpend = { category: string; amount: number };
 export function categorySpend(rows: Spend[], month: string): CategorySpend[] {
   const sums = new Map<string, number>();
   for (const row of rows.filter(inMonth(month))) {
-    if (row.kind === 'expense') sums.set(row.category, (sums.get(row.category) ?? 0) + paise(Number(row.amount)));
+    if (row.kind !== 'expense') continue;
+    // A split entry counts under each of its parts' categories.
+    for (const part of partsOf(row)) sums.set(part.category, (sums.get(part.category) ?? 0) + paise(part.amount));
   }
   return [...sums]
     .filter(([, sum]) => sum > 0)

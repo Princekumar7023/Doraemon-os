@@ -1,3 +1,4 @@
+import type { Split } from './split';
 import type { Kind } from './validators';
 
 export type Transaction = {
@@ -8,6 +9,11 @@ export type Transaction = {
   note: string | null;
   occurred_on: string;
   source: 'manual' | 'ai';
+  /** None counts under the default account. */
+  account_id?: string | null;
+  tags?: string[];
+  /** 2 to 5 parts adding up to `amount`; none for an ordinary entry. */
+  splits?: Split[] | null;
 };
 
 type Row = Pick<Transaction, 'kind' | 'amount' | 'occurred_on'>;

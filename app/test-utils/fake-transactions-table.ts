@@ -14,6 +14,9 @@ export type FakeTransaction = {
   occurred_on: string;
   source: string;
   deleted_at: string | null;
+  account_id?: string | null;
+  tags?: string[];
+  splits?: { category: string; amount: number }[] | null;
 };
 
 type Op = 'select' | 'upsert' | 'update';
@@ -25,6 +28,27 @@ const violation = (row: FakeTransaction): string | null => {
   if (!(Math.round(row.amount * 100) / 100 > 0)) return 'transactions_amount_check';
   if (!(CATEGORIES[row.kind] as readonly string[] | undefined)?.includes(row.category)) {
     return 'transactions_category_check';
+  }
+  const tags = row.tags ?? [];
+  if (
+    row.tags === null ||
+    tags.length > 5 ||
+    new Set(tags.map((tag) => tag.toLowerCase())).size !== tags.length ||
+    tags.some((tag) => !/^[^\s#,]{1,30}$/u.test(tag))
+  ) {
+    return 'transactions_tags_check';
+  }
+  if (row.splits) {
+    const names: readonly string[] = CATEGORIES[row.kind];
+    const paise = row.splits.reduce((sum, part) => sum + Math.round(part.amount * 100), 0);
+    if (
+      row.splits.length < 2 ||
+      row.splits.length > 5 ||
+      row.splits.some((part) => !(part.amount > 0) || !names.includes(part.category)) ||
+      paise !== Math.round(row.amount * 100)
+    ) {
+      return 'transactions_splits_check';
+    }
   }
   return null;
 };
@@ -50,6 +74,9 @@ export function createFakeTransactionsTable() {
         note: '',
         source: 'manual',
         deleted_at: null,
+        account_id: null,
+        tags: [],
+        splits: null,
         ...row,
       };
       table.rows.push(full);

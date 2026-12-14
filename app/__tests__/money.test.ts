@@ -223,6 +223,9 @@ describe('money hooks', () => {
       note: 'chai',
       occurred_on: TODAY,
       source: 'ai',
+      account_id: null,
+      tags: [],
+      splits: null,
     });
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
   });

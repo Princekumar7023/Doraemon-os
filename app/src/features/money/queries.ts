@@ -3,15 +3,25 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { supabase } from '@/lib/supabase';
 
 import type { Transaction } from './logic';
+import { readSplits, type Split } from './split';
 import type { ParsedEntry } from './validators';
 
 /** The id is chosen on the phone before the first attempt, so a retry cannot save twice. */
-export type NewEntry = ParsedEntry & { id: string };
+export type NewEntry = ParsedEntry & {
+  id: string;
+  account_id?: string | null;
+  tags?: string[];
+  splits?: Split[] | null;
+};
 export type NewTransactions = { entries: NewEntry[]; source: Transaction['source'] };
 
 const KEY = ['transactions'] as const;
-const COLUMNS = 'id, kind, amount, category, note, occurred_on, source';
+const COLUMNS = 'id, kind, amount, category, note, occurred_on, source, account_id, tags, splits';
 const WRITE = { mutationKey: KEY, scope: { id: 'transactions' } };
+
+function toTransaction(row: Transaction): Transaction {
+  return { ...row, tags: row.tags ?? [], splits: readSplits(row.splits) };
+}
 
 // Read page by page: the month views and the six-month trend need every entry, not the newest
 // thousand. The page is the server's own row limit; the page cap only stops a runaway loop.
@@ -31,7 +41,7 @@ async function fetchTransactions(): Promise<Transaction[]> {
       .order('id')
       .range(page * PAGE, (page + 1) * PAGE - 1);
     if (error) throw error;
-    rows.push(...(data as Transaction[]));
+    rows.push(...(data as Transaction[]).map(toTransaction));
     if (data.length < PAGE) break;
   }
   return rows;
@@ -56,7 +66,8 @@ function reloadWhenIdle(client: QueryClient) {
 export function useAddTransactions() {
   const client = useQueryClient();
   const toRows = ({ entries, source }: NewTransactions): Transaction[] =>
-    entries.map(({ id, kind, amount, category, note, date }) => ({
+    // Every row names every column: in one statement a missing one would be written as null.
+    entries.map(({ id, kind, amount, category, note, date, account_id, tags, splits }) => ({
       id,
       kind,
       amount,
@@ -64,6 +75,9 @@ export function useAddTransactions() {
       note,
       occurred_on: date,
       source,
+      account_id: account_id ?? null,
+      tags: tags ?? [],
+      splits: splits ?? null,
     }));
 
   return useMutation({
@@ -88,16 +102,17 @@ export function useUpdateTransaction() {
   const client = useQueryClient();
   return useMutation({
     ...WRITE,
-    mutationFn: async ({ id, kind, amount, category, note, date }: NewEntry) => {
+    // What is left out (undefined) is not sent, and so stays as it is.
+    mutationFn: async ({ id, kind, amount, category, note, date, account_id, tags, splits }: NewEntry) => {
       const { data, error } = await supabase
         .from('transactions')
-        .update({ kind, amount, category, note, occurred_on: date })
+        .update({ kind, amount, category, note, occurred_on: date, account_id, tags, splits })
         .eq('id', id)
         .is('deleted_at', null)
         .select(COLUMNS)
         .single();
       if (error) throw error;
-      return data as Transaction;
+      return toTransaction(data as Transaction);
     },
     onMutate: () => client.cancelQueries({ queryKey: KEY }),
     onSuccess: (saved) => edit(client, (rows) => rows.map((r) => (r.id === saved.id ? saved : r))),
